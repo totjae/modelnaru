@@ -1,5 +1,35 @@
 # ModelNaru 배포 실행서
 
+## R4 승인 운영 배포 (2026-11-27)
+
+적용 대상은 기존 `/home/totquf4171/modelnaru-git`/Compose `modelnaru-git`, baseline674dfaf/migration21이다. user 승인 범위는 기존 데이터·설정 유지, 배포 전 backup/verify/restore-check, 배포 후 정상 동작 검증이다. 새 설치·reset·실키 유료호출·timer 활성화는 포함하지 않는다.
+
+전용 도구는 tracked release archive를 `/tmp/modelnaru-r4-deploy-20261127/release`로 추출하고 baseline 이후 commit만 든 `release.bundle`을 그 상위에 둔 상태에서 사용한다. SSH 사용자에게 기존 Docker/Git/root 접근 권한과 여유 공간이 있어야 한다. release40자리 hash를 확인한 뒤 `python3 /tmp/modelnaru-r4-deploy-20261127/release/scripts/deploy-r4.py build <release>` → `deploy <release>` → `smoke <release>` 순서로 실행한다. 앞 명령의 성공 검증이 끝나기 전 다음 명령을 실행하지 않는다. secret/실제설정은 전송하지 않는다.
+
+build는 제한된 별도 builder로 Linux API/Web/admin을 만들며 운영을 유지한다. deploy는 유휴 확인 후 gateway/API/Web만 잠시 중지하고 기존 backup.py로 비공개 백업 및 격리 복원을 검증한다. 기존 테이블의 원래 열별 전체 행 hash, 첨부파일 hash, config/secrets/.env/.runtime.env 바이트를 저장하고 Git ff-only 및 추가 migration 이후 대조한다. PostgreSQL 컨테이너는 유지하고 API/Web만 no-deps로 교체한다. smoke는 실제 TLS/Nginx를 거쳐 임시 사용자/모의 Provider로 무료 동작 검증 후 생성 UUID만 정리한다. 원래 DB 데이터·설정은 수정하지 않는다.
+
+중단: baseline/설정 변경, 진행중 작업, 백업·복구·보존 불일치 또는 health 실패. migration 전 실패는 보존한 이미지로 서비스 재개하며 source가 변경됐다면 state와 Git을 확인한다. migration 후 실패는 gateway를 중지해 진단한다. 자동 구버전 실행/DB 초기화는 하지 않는다. private `tmp/r4-deploy-20261127/state.json`과 `modelnaru-r4-rollback-<service>:20261127` 이미지·검증된 backup을 보존하고, 필요한 복구는 이 문서의 기존 복구 절차를 따른다. 소스 전송 폴더와 builder/시험 컨테이너는 완료 후 정리한다. 완료 여부와 정확한 release/backup/검증 한계는 TEST_PLAN이 원장이다.
+
+## R4 최종 업데이트·복구 인계 (2026-11-27, 로컬 구현·검증 완료)
+
+R4 소스에는 추가형 migration0022~0028과 API/Web/백업 스크립트가 함께 필요하다. 기존 데이터·설정/암호키·이전migration checksum을 유지하며 새 설치 init/reset을 실행하지 않는다. 현재 checkout 업데이트의 명령은 아래 Git 기반 운영 절의 `./bin/modelnaru update`다. 이 작업에서는 운영 checkout/서비스/DB를 갱신하지 않았다.
+
+실제 반영을 요청받으면 기존 설치 root에서 현재 config/secrets와 검증된 release를 보존하고, 모든 생성·비교대기(queued)·제목/첨부처리가 종료된 뒤 README 순서의 backup→backup-verify→restore-check로 복구 가능성을 확인한다. 새 코드의 추가 migration 적용 후 기존 계정/Provider/대화/설정과 기본생성·비교/수정·내보내기를 확인한다. schema를 삭제하거나 migration checksum을 바꾸는 복구는 금지한다. 새 데이터를 생성한 후에는 과거 backup 복원이 그 이후 데이터를 잃게 하므로, 장애 대응 시 먼저 현행 DB/파일 사본을 보존하고 구체적인 복구 지점을 결정한다. 자동 downgrade migration은 제공하지 않는다.
+
+백업의 ACTIVE_SQL은 queued/pending/streaming·pending title·processing attachment를 모두 검사한다. 비교 대기만 남아도 백업을 거부하고 실행 중 서비스 집합을 유지한다. 검증은 TEST_PLAN R4-09, 운영 예약 활성화/배포와 실제 유료 Provider 인수는 별도 범위다.
+
+## R4-BACKUP 로컬 백업·격리 복구 계약 (2026-11-26, 로컬 구현·검증 완료)
+
+범위는 표준 Docker Compose 설치와 config v2다. Python3 표준 라이브러리와 기존 Docker/Compose를 사용한다. 외부 DB, root 밖/절대 config 경로, 추가 app bind mount, symlink는 지원하지 않으며 중지 전 거부한다. 관리자/운영자는 실행 중 config/secret/소스 변경이나 수동 Docker 쓰기를 하지 않는다. backup 및 start/stop/restart/update는 동일 host flock으로 상호 배제한다. 활성 생성/비교 대기/제목/첨부 처리 발견 시 중지 전에 실패한다. gateway→api→web을 중지하고 다시 작업 상태를 확인하여 경합 시 백업을 실패시킨다. stop은 Compose의 grace period를 사용한다.
+
+복구 세트는 PostgreSQL custom dump, config.yaml·secrets·runtime/env/Compose/deploy 설정, data(물리 postgres·backup 제외)의 원본 파일과 SHA256 manifest다. manifest에는 release/실행 image ID/적용 migration/테이블 행 수·생성 시각을 기록하고 원문 비밀값은 출력하지 않는다. config/secret 변경은 복사 전후 hash를 비교해 거부한다. 공간은 DB 크기+파일 크기의2배와64MiB 여유를 요구한다. 임시 세트 검증→원래 실행 app만 재개/health→완료 세트 rename 순서이며 실패 세트는 완료로 표시하지 않는다. app 재개 실패는 exit nonzero로 알려 수동 복구가 필요하다. 중단 잔재 `.partial-*`는 자동 삭제하지 않는다.
+
+backup root는 data/backups(0700), 파일0600. 정상 검증된 최근7세트만 유지하며 손상/불완전/임의 파일은 자동 삭제하지 않는다. checksum은 손상 검출이며 백업의 출처 인증 또는 암호화가 아니다. 세트에 인증/복호화 비밀값이 포함되므로 접근 제한과 별도 보호가 필요하다. 같은 디스크의 사본은 호스트/디스크 손실 보호가 아니며 외부 보관은 보류한다.
+
+명령 계약(배포 root, 기존 컨테이너/설정과 Python3/Docker 필요): `./bin/modelnaru backup` 생성, `./bin/modelnaru backup-status` 완료/손상/불완전 상태, `./bin/modelnaru backup-verify <세트명>` checksum, `./bin/modelnaru restore-check <세트명>` 격리 복구. 세트명은 root 밖 경로를 받지 않는다. restore-check는 실행 중 서비스와 DB를 변경하지 않는다. 동일 PostgreSQL image로 임시 network-none 컨테이너를 만들고 pg_restore→migration/행 수→Provider credential 복호화→ready 첨부 파일 존재/크기를 검증한 뒤 컨테이너·volume·임시 파일을 제거한다. API/worker를 실행하지 않으므로 세션·대기 job을 재실행하지 않는다. 실제 로그인은 시험 fixture의 비밀번호 hash 검증으로 확인하고 운영 비밀번호를 요구하지 않는다. 운영 덮어쓰기 복원 명령은 제공하지 않는다.
+
+자동화는 제공하는 systemd service/timer 템플릿을 운영 경로와 사용자에 맞게 설치할 때만 활성화된다. 기본 매일03:00 host 시간·정상7세트, 시간은 운영자가 변경한다. 이 작업에서 운영 timer를 설치/활성화하지 않는다. 검증 완료/제한의 원장은 TEST_PLAN R4-01이다.
+
 ## 템플릿 헤더 순서 운영 적용 (2026-11-05)
 
 제품3677af6을 clean ff-only 후 제한 builder(CPU1.5/RAM3GiB)로 빌드하고 Web만 no-deps 교체했다. 새 템플릿 왼쪽/새로고침 오른쪽 정정이며 API/DB container·설정 hash 보존, migration 없음. nginx 검사/reload·health와 외부 HTTPS 검증 통과. 복구 태그 modelnaru-r3-header-rollback-web, 서버 보존 state는 tmp/r3-header-3677af6/state.json이다. 복구는 이전 Web 태그를 modelnaru-git-web으로 복원→Web만 no-deps 교체→gateway reload/health의 기존 절차를 따른다. 상세 검증은 TEST_PLAN 최신 절을 따른다. 운영 명령/설치 절차 변경은 없다.

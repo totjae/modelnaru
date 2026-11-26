@@ -14,6 +14,7 @@ const defaults: TemplateSettings = {
   systemPrompt: '',
   historyMessageLimit: 0,
   contextTokenLimit: 100000,
+  imageTokenEstimate: 4096,
   requestTraceLimit: 3,
   responseTimeoutSeconds: 120,
   webSearchEnabled: false,
@@ -98,6 +99,7 @@ export function ChatTemplateManager() {
     for (const key of [
       'historyMessageLimit',
       'contextTokenLimit',
+      'imageTokenEstimate',
       'requestTraceLimit',
       'responseTimeoutSeconds',
     ] as const) {
@@ -335,6 +337,12 @@ export function ChatTemplateManager() {
             [
               ['historyMessageLimit', '이력 메시지 수', 0, 10000],
               ['contextTokenLimit', '문맥 토큰 한도', 1000, 2000000],
+              [
+                'imageTokenEstimate',
+                '이미지 한 장당 예약 토큰',
+                1024,
+                2147483647,
+              ],
               ['requestTraceLimit', '전송 기록 수', 0, 3],
               ['responseTimeoutSeconds', '응답 대기 시간(초)', 1, 1800],
             ] as const

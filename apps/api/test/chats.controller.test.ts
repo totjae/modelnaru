@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AuthenticatedRequest } from '../src/auth.guard.js';
 import type { ChatExecutionService } from '../src/chat-execution.service.js';
-import { ChatsController } from '../src/chats.controller.js';
+import { ChatsController, parseUpdate } from '../src/chats.controller.js';
 import type { ChatsService } from '../src/chats.service.js';
 
 const principal = {
@@ -78,6 +78,7 @@ describe('ChatsController', () => {
     );
     expect(chats.create).toHaveBeenCalledWith(principal, {
       contextTokenLimit: 100_000,
+      imageTokenEstimate: 4096,
       defaultProviderModelId: null,
       generationParameters: {},
       historyMessageLimit: 0,
@@ -232,6 +233,24 @@ describe('ChatsController', () => {
       ),
     ).rejects.toBeInstanceOf(HttpException);
     expect(chats.activateBranch).not.toHaveBeenCalled();
+  });
+
+  it('validates common image reservations while preserving omitted settings', async () => {
+    expect(
+      parseUpdate({ settingsRevision: '1', imageTokenEstimate: 8192 }),
+    ).toEqual({ settingsRevision: '1', imageTokenEstimate: 8192 });
+    for (const value of [null, '4096', 0, 1023, 1024.5, 2147483648]) {
+      expect(
+        parseUpdate({ settingsRevision: '1', imageTokenEstimate: value }),
+      ).toBeUndefined();
+      const controller = new ChatsController({} as ChatsService, execution);
+      await expect(
+        controller.create({ imageTokenEstimate: value }, request(), response()),
+      ).rejects.toBeInstanceOf(HttpException);
+    }
+    expect(
+      parseUpdate({ settingsRevision: '1', title: 'unchanged' }),
+    ).not.toHaveProperty('imageTokenEstimate');
   });
 
   it('requires a valid model identifier for regeneration', async () => {

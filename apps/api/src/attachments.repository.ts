@@ -74,7 +74,7 @@ export class AttachmentsRepository {
     >`SELECT a.id FROM attachments a JOIN conversations c ON c.id=a.conversation_id
       WHERE a.id=${id} AND c.id=${conversationId} AND c.user_id IS NOT DISTINCT FROM ${principal.type === 'user' ? principal.id : null}::uuid
         AND c.guest_id IS NOT DISTINCT FROM ${principal.type === 'guest' ? principal.id : null}::uuid
-        AND (a.message_id IS NOT NULL OR EXISTS(SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('pending','streaming')))`;
+        AND (a.message_id IS NOT NULL OR EXISTS(SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('queued','pending','streaming')))`;
     if (row) throw new AttachmentBusyError();
   }
 
@@ -249,7 +249,7 @@ export class AttachmentsRepository {
             WHERE a.id = ${attachmentId}
               AND a.conversation_id = ${conversationId}
               AND a.message_id IS NULL
-              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('pending','streaming'))
+              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('queued','pending','streaming'))
               AND a.conversation_id = c.id
               AND c.user_id = ${principal.id}
             RETURNING a.id, a.original_name, a.media_type, a.file_kind,
@@ -264,7 +264,7 @@ export class AttachmentsRepository {
             WHERE a.id = ${attachmentId}
               AND a.conversation_id = ${conversationId}
               AND a.message_id IS NULL
-              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('pending','streaming'))
+              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('queued','pending','streaming'))
               AND a.conversation_id = c.id
               AND c.guest_id = ${principal.id}
             RETURNING a.id, a.original_name, a.media_type, a.file_kind,
@@ -295,7 +295,7 @@ export class AttachmentsRepository {
             WHERE a.conversation_id = ${conversationId}
               AND c.user_id = ${principal.id}
               AND a.message_id IS NULL
-              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('pending','streaming'))
+              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('queued','pending','streaming'))
             ORDER BY a.created_at, a.id
           `
         : await sql<RawAttachmentRow[]>`
@@ -309,7 +309,7 @@ export class AttachmentsRepository {
             WHERE a.conversation_id = ${conversationId}
               AND c.guest_id = ${principal.id}
               AND a.message_id IS NULL
-              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('pending','streaming'))
+              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('queued','pending','streaming'))
             ORDER BY a.created_at, a.id
           `;
     if (rows.length === 0) {
@@ -335,7 +335,7 @@ export class AttachmentsRepository {
             WHERE a.id = ${attachmentId}
               AND a.conversation_id = ${conversationId}
               AND a.message_id IS NULL
-              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('pending','streaming'))
+              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('queued','pending','streaming'))
               AND a.conversation_id = c.id
               AND c.user_id = ${principal.id}
             RETURNING a.id, a.original_name, a.media_type, a.file_kind,
@@ -351,7 +351,7 @@ export class AttachmentsRepository {
             WHERE a.id = ${attachmentId}
               AND a.conversation_id = ${conversationId}
               AND a.message_id IS NULL
-              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('pending','streaming'))
+              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.id=a.in_use_job_id AND j.status IN ('queued','pending','streaming'))
               AND a.conversation_id = c.id
               AND c.guest_id = ${principal.id}
             RETURNING a.id, a.original_name, a.media_type, a.file_kind,

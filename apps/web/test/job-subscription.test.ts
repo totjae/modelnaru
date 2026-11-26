@@ -224,3 +224,37 @@ describe('job recovery', () => {
     ).toThrow('Revision gap');
   });
 });
+
+it('restores committed citations across state revisions and terminal without duplicating content', () => {
+  const citations = {
+    sources: [
+      { url: 'https://example.test/a', title: '한글', provider: 'gemini' },
+    ],
+    truncated: false,
+  };
+  const next = applyJobEvent(base, 'state', {
+    revision: '2',
+    status: 'streaming',
+    citations,
+  });
+  expect(next.content).toBe(base.content);
+  expect(next.citations).toEqual(citations);
+  expect(applyJobEvent(next, 'state', { revision: '2', citations })).toBe(next);
+  expect(
+    applyJobEvent(next, 'terminal', {
+      revision: '3',
+      text: '끝',
+      status: 'cancelled',
+    }).citations,
+  ).toEqual(citations);
+  expect(
+    applyJobEvent(base, 'state', {
+      revision: '2',
+      citations: {
+        sources: [
+          { url: 'javascript:alert(1)', title: 'bad', provider: 'openai' },
+        ],
+      },
+    }).citations?.sources,
+  ).toEqual([]);
+});

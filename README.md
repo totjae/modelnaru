@@ -1,5 +1,70 @@
 # ModelNaru
 
+## R4 기존 운영 설치 배포 검증
+
+2026-11-27 기존 설치에 대한 승인 배포는 추가 migration0022~0028만 적용한다. 표준 백업·복원 검증 명령은 아래 운영 절차를 따른다. 이번 배포의 `scripts/deploy-r4.py`/`scripts/r4-deployment-smoke.mjs`는 지정 baseline/root를 검사하는 일회용 운영 도구이며 일반 설치 명령이 아니다. 실행 위치·순서·보존/중단 조건은 [배포 실행서](./DEPLOYMENT_RUNBOOK.md)의 R4 승인 운영 배포 절을 따른다.
+
+## 현재 기능과 문서 읽기 (2026-11-26)
+
+ModelNaru는 관리자·사용자·게스트 인증, 여러 Provider와 커스텀 연결, 지속 생성/재접속, 재생성 답변 선택, 제목 검색·고정·모델 즐겨찾기, 자동 요약·제목, PDF OCR/이미지 첨부, 관리자 템플릿과 사용량·로그 관리를 제공한다. 최신 구현/검증 상태는 [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md), 실제 시험 근거는 [TEST_PLAN.md](./TEST_PLAN.md)를 따른다.
+
+현재 소스에서는 Provider 카드의 수정으로 이름·API 키를 변경하고, 삭제로 연결 목록에서 제거하며 키를 폐기할 수 있다. 빈 키는 기존 키 유지이며 활성/비활성 전환은 별도다. 삭제 후 기존 대화·사용량은 유지되고 대화 모델은 다시 선택한다. 제목/요약·템플릿 추천 모델에 대한 영향은 삭제 확인에 표시된다. R4-02 로컬 검증 완료이며 운영 적용에는 migration0022/API/Web 업데이트가 필요하다.
+
+커스텀 Provider의 모델 관리에서는 수동 추가·자동 조회 모델 모두 ID/표시 이름/컨텍스트·출력 한도를 수정하고 개별 삭제할 수 있다. 수정값과 삭제는 목록 동기화 후에도 유지되며 삭제한 ID는 수동 추가로 다시 등록할 수 있다. 기존 대화/사용량은 유지한다. 내장/커스텀 모두 모델 검색에 `gp` 등을 입력하면 ID 또는 표시 이름에 해당 문자열이 있는 모델만 표시한다. R4-02M 로컬 검증 완료, 적용에는 migration0023/API/Web 업데이트가 필요하다.
+
+모델 관리의 추론 설정에서 자동 판별 또는 protocol별 지원 방식·허용 수준/토큰 범위를 지정할 수 있다. OpenAI 호환 별칭도 지원하며 사용자는 대화 설정에서 유효한 추론량을 선택한다. 자동/미설정은 기존 동작을 유지한다. R4-03 로컬 검증 완료, 적용에는 migration0024/API/Web 업데이트가 필요하다.
+
+대화 설정에서 이미지 한 장당 예약 토큰을 공통 관리한다. 모델을 바꿔도 유지되며 관리자 모델 화면에서는 이미지 입력 checkbox만 직접 설정한다. 새 대화 기본4,096, 기존 대화는 이전 모델 예약값의 최댓값 이상으로 이행한다. 실제 청구 토큰이 아닌 문맥 추정값이며 큰 값은 텍스트 공간을 줄이므로 필요 시 대화 설정에서 조정한다. 템플릿은 지정한 경우에만 바꾼다. R4-03I 검증 완료, 적용에는 migration0025/API/Web 업데이트가 필요하다.
+
+사용자 질문의 박스 아래 수정·삭제·복사 아이콘을 제공한다. 수정하여 전송은 새 답변을 생성하므로 사용량이 추가될 수 있다. 삭제는 질문과 이후 메시지를 현재 경로에서 제거하며 원본 이력·다른 답변 경로·첨부는 유지한다. 원본 전체 제거는 대화 삭제를 사용한다. R4-04 검증 완료, 적용에는 migration0026/API/Web 업데이트가 필요하다.
+
+대화 목록의 본문 검색에서 내 대화의 현재 선택된 질문·답변 전체를 찾을 수 있다. 결과의 원문 위치 보기는 주변 메시지와 함께 읽기 전용으로 열리며, 현재 대화 열기로 작업 화면에 돌아간다. 제목 검색은 그대로 유지한다. R4-05 검증 완료, API/Web 업데이트가 필요하며 추가 DB 변경은 없다.
+
+대화 상단 내보내기에서 현재 경로 전체를 Markdown 또는 JSON으로 내려받을 수 있다. 시스템 프롬프트는 체크한 경우만 포함하고 첨부는 파일 정보만 담는다. 생성 중에는 완료/중지 후 사용하며 최대10,000메시지·본문8MiB를 넘으면 크기 오류를 안내한다. API/Web 업데이트가 필요하며 추가 DB 변경은 없다. 검증 상태는 IMPLEMENTATION_STATUS R4-06을 따른다.
+
+Provider가 구조화해 반환한 웹 출처는 답변 아래 링크 목록으로 표시하고 새로고침·답변 선택·내보내기에서도 유지한다. 출처가 없는 응답은 출처 정보 없음으로 표시하며 링크를 자동 방문하지 않는다. 적용에는 migration0027/API/Web 업데이트가 필요하다. 검증 상태는 IMPLEMENTATION_STATUS R4-07을 따른다.
+
+입력창 비교에서 서로 다른 두 모델의 답변을 같은 질문·문맥으로 순차 생성할 수 있다. 두 답변과 필요한 자동 요약의 사용량이 발생한다. 완료 후 이 답변으로 계속을 선택하면 이후 대화가 선택한 답변을 따른다. 모바일은 탭으로 비교하며 중지·새로고침 복원을 지원한다. 대화의 모델/설정은 그대로 유지한다. 적용에는 migration0028/API/Web 업데이트가 필요하며 검증 상태는 IMPLEMENTATION_STATUS R4-08을 따른다.
+
+파일 관리 확장은 추후 RAG 업데이트로 보류하며 분기 관리와 사용자 계정 관리 확장은 이번 범위에 포함하지 않는다. 전체 요구는 [REFACTOR_V4.md](./REFACTOR_V4.md)를 따른다.
+
+마지막 확인된 배포 기록은 2026-11-05 Web `3677af6`/API `a087c3f`다. 11-26 현재 운영을 실시간 재검증한 표시가 아니다. 기존 데이터·설정을 보존하며 아래 과거 재설치의 초기화 승인은 재사용하지 않는다. 기존 설치의 운영 명령은 아래 Git 기반 설치 절과 [배포 실행서](./DEPLOYMENT_RUNBOOK.md)를 따른다.
+
+## 로컬 백업과 복구 검사 (R4, 로컬 검증 완료)
+
+Linux 설치 폴더에서 Python3·Docker Compose·util-linux의 `flock`을 사용할 수 있어야 한다. 기존 config v2와 앱/DB 컨테이너, admin-tool 이미지가 필요하다. 활성 생성·비교 대기·제목 생성·첨부 처리가 없는 시간에 실행한다. 지원 경로·일시 중지·복구/보관 계약은 [배포 실행서 R4-BACKUP](./DEPLOYMENT_RUNBOOK.md)을 따른다.
+
+```bash
+cd /home/totquf4171/modelnaru-git
+./bin/modelnaru backup
+./bin/modelnaru backup-status
+# backup 결과의 created 세트명을 아래 SET_NAME 대신 사용한다.
+./bin/modelnaru backup-verify SET_NAME
+./bin/modelnaru restore-check SET_NAME
+```
+
+backup은 원래 실행 중이던 앱을 잠시 중지하고 DB·첨부·설정·키를 `data/backups`에 보관한 뒤 재개한다. 기본 정상7세트 유지이며 `backup --keep 14`처럼 변경할 수 있다. 실패 시 기존 정상 세트는 유지한다. restore-check는 별도 DB에서 검사하고 제거하며 운영 DB를 덮어쓰지 않는다. `.partial-*`는 완료 세트가 아니다. 실패 뒤 `status`와 `health`를 확인한다.
+
+자동 실행은 `deploy/modelnaru-backup.service`의 사용자/설치 경로를 수정한 사본과 timer를 `/etc/systemd/system`에 설치한 뒤 활성화한다. 기본 시간은 host03:00이며 운영 시간이 맞는지 먼저 확인한다. 서비스 사용자는 설치 소유자/Docker 실행 권한을 가져야 한다. 설치는 운영자가 선택할 때만 수행한다.
+
+```bash
+# 위 service의 두 placeholder를 실제 값으로 바꾼 뒤, 설치 폴더에서 실행
+sudo install -m 0644 deploy/modelnaru-backup.service /etc/systemd/system/modelnaru-backup.service
+sudo install -m 0644 deploy/modelnaru-backup.timer /etc/systemd/system/modelnaru-backup.timer
+sudo systemctl daemon-reload
+sudo systemctl enable --now modelnaru-backup.timer
+systemctl list-timers modelnaru-backup.timer
+journalctl -u modelnaru-backup.service --since today
+# 예약 중지
+sudo systemctl disable --now modelnaru-backup.timer
+```
+
+설정·키가 포함된 세트는 디렉터리0700/파일0600으로 보호한다. 같은 디스크의 사본이므로 디스크 손실에 대비한 외부 백업은 별도로 필요하다. 이번 구현 작업은 운영 예약을 활성화하지 않는다.
+
+## 과거 배포·UI 변경 기록
+
+다음 날짜별 절은 당시 기록이다. 같은 항목의 후속 배포 완료가 앞선 로컬 미반영 상태를 대체한다. 현재 작업 진입점은 위 상태/시험 문서다.
+
 ## 템플릿 헤더 버튼 순서 정정 (2026-11-05)
 
 운영 Web 제품3677af6에서 시스템 프롬프트 템플릿 상단 버튼을 **새 템플릿 왼쪽 · 새로고침 오른쪽**으로 정정했습니다. 새로고침하면 적용된 화면을 확인할 수 있습니다. 기존 버튼 기능과 설정은 유지됩니다. 아래 이전 배포·미반영 표기는 당시 기록이며 최신 검증은 TEST_PLAN, 배포·복구 기록은 DEPLOYMENT_RUNBOOK의 최신 절을 따릅니다.

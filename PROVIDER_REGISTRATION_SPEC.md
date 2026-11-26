@@ -1,5 +1,38 @@
 # AI 서비스 제공자 등록 명세
 
+## R4-IMAGE 관리자 모델 (2026-11-26, 구현·검증 완료)
+
+이미지 입력 checkbox는 내장/custom 모두 모델 token 사전 설정 없이 직접 켜고 끈다. 모델 토큰 입력 UI는 제거하며 기존 API/DB값은 호환·이행을 위해 보존한다. 새 계산은 대화별 값만 사용한다. 관리자 체크는 실제 Provider 지원 보증이 아니며 capability·파일 형식/byte 제한은 유지한다. 상세 계약 AI_INTEGRATION_SPEC R4-IMAGE.
+
+## R4-REASONING 등록·관리 (2026-11-26, 구현·검증 완료)
+
+모델의 reasoningConfig는 내장/custom, manual/discovered 모두 관리자 capability PATCH에서 관리한다. 모델 동기화와 정보 수정은 이를 덮어쓰지 않으며 null로 자동 판별 복원 가능하다. protocol/허용값은 AI_INTEGRATION_SPEC R4-REASONING 단일 계약을 따른다. 활성 호출/대기 job 중 변경은 거부하며, 유료 custom 채팅 진단도 모델 설정을 전달하되 사용자 추론량을 임의 선택하지 않는다. 기존 등록/자격증명·호출 확인 정책은 유지한다.
+
+## R4-MODEL — 커스텀 전체 모델 CRUD (2026-11-26, 로컬 구현·검증 완료)
+
+목적: custom Provider의 manual/discovered 모델 모두 관리하며 기존 대화·권한·즐겨찾기와 모델 UUID를 보존한다. builtin 모델의 ID/이름/한도 수정과 개별 삭제는 금지하고 기존 capability 변경은 유지한다. 목록은 기존 Provider GET을 재사용한다.
+
+- 생성은 기존 manual POST에 표시 이름을 추가 노출한다. 비활성 custom Provider에도 생성/정보 수정/삭제 가능하며 삭제된 Provider는 404다. 모델은 기본 비활성이다. 입력 ID 1~255자(앞뒤 공백·제어문자 금지), 표시 이름 최대255자(빈값은 null), 한도는 null 또는1~2147483647 정수다. 기존 추가 API의 생략 필드는 null이다.
+- PATCH의 ID/이름/한도 중 하나라도 있으면 custom 정보 수정이다. omitted는 유지, nullable 필드의 null은 해제. UUID/source/권한/즐겨찾기/템플릿 참조는 유지하고 is_customized=true로 표시한다. 동기화는 이 모델의 ID/이름/한도/가용성을 덮어쓰지 않는다. 관리자가 명시 수정한 모델은 조회 누락만으로 사용할 수 없게 하지 않는다.
+- ID 변경은 이전 ID를 제외 목록에 넣어 다음 조회에서 중복 재생성을 막는다. 새 ID에 있던 제외는 제거한다. live ID 중복은409이며 전 변경을 rollback한다. 삭제는 제외 목록 등록+deleted_at 설정·비활성/사용불가 처리다. 같은 삭제 재요청은204, 목록/새 호출에서 제외한다. 명시 추가로 같은 문자열을 재등록하면 제외가 해제되고 새 UUID를 사용한다. 기존 UUID 이력은 그대로 남는다.
+- 삭제 시 해당 모델을 참조한 summary/title 모델 선택과 template 추천만 null로 바꾸고 revision을 올린다. 나머지 옵션·대화 기본 모델 UUID·메시지/사용량은 보존한다. 기존 대화는 사용 가능한 모델을 다시 선택한다. 화면 확인에는 이 영향을 설명하며 취소는 무변경이다.
+- 정보 수정/삭제는 부모 Provider FOR UPDATE 잠금과 R4-PROVIDER의 호출/대기 job 검사로409 PROVIDER_IN_USE를 반환한다. 삭제/동기화/생성도 같은 부모 잠금으로 직렬화한다. 네트워크 호출 중 lock을 유지하지 않는다. builtin 직접 요청은403 PROVIDER_MODEL_READ_ONLY다. 관리자 session/CSRF/no-store·감사는 기존 규칙을 따른다.
+- 내장/커스텀 Provider별 로컬 검색: ID/표시 이름, trim+소문자 literal includes. 빈값 전체, 빈 결과 안내와 표시/전체 개수. 접기/전환 시 해당 Provider 검색어를 보존하고 화면 재진입 시 초기화한다. 검색은 네트워크 요청/상태 저장을 발생시키지 않는다.
+
+검증: 실제 격리 DB의 기존 행 보존·manual/discovered CRUD·builtin403·중복 rollback·busy·sync 유지·명시 재등록·참조 정리, API 입력/권한, 브라우저 두 테마/모바일 편집·삭제 취소·필터 경계. 외부 Provider 실호출/운영 배포는 범위 밖이다. 미결정 항목 없음; 동기화 override 초기화 UI는 이번 범위 밖이다.
+
+## R4-PROVIDER 수정·삭제 계약 (2026-11-26, 로컬 구현·검증 완료)
+
+내장/커스텀에 이름·키 수정과 삭제를 제공한다. 빈 키는 유지하며 표시용 마스크를 key로 받지 않는다. 이름/키는 한 transaction으로 저장하고 실패 시 기존 키/모델 UUID/권한/즐겨찾기를 유지한다. 저장 자체로 외부 인증 시험이나 유료 호출을 하지 않는다. 키/목적지/인증 변경은 진단값을 초기화한다. 커스텀의 기존 주소/인증 편집을 유지하며 읽은 행 version과 저장 시 행 version이 다르면409로 거부한다.
+
+삭제는 `deleted_at` tombstone이다. 목록/선택에서 제거·is_enabled=false·credential 세 필드와 hint를 NULL 처리하며 대화/메시지/사용량/모델/권한/즐겨찾기 이력은 삭제하지 않는다. 이름은 재사용할 수 있지만 재등록 UUID는 새로 부여한다. 삭제한 연결의 활성화/동기화/모델 설정 변경은404다. 같은 ID의 DELETE 재시도는204이며 중복 audit를 만들지 않는다. 모델 snapshot은 그대로 표시한다. 선택된 모델이 사라진 기존 대화는 자동으로 다른 Provider를 선택하지 않고 재선택을 요구한다.
+
+삭제 확인에는 이름·모델 수·사용 대화/템플릿 수·제목/요약 사용 여부를 표시한다. 제목/요약 모델 지정은 해제하되 나머지 설정은 유지하고 설정 version을 증가시킨다. 템플릿의 추천 모델만 해제하고 version을 증가시킨다. 기존 대화의 선택 모델 UUID는 유지하여 명시적 재선택이 필요함을 보존한다.
+
+키/목적지/인증 교체와 삭제는 Provider 행 lock 아래에서 pending/streaming chat job·pending 제목 task·실제 Provider 호출 등록을 검사하고 사용 중이면409 PROVIDER_IN_USE다. chat 시작도 같은 Provider 행을 공유 잠근 뒤 job을 기록한다. 실제 채팅/요약/제목/진단/모델 조회는 network 호출 전에 짧은 transaction으로 사용을 등록하고 finally에서 해제한다. 등록 후 credential을 다시 읽으므로 이전 키 snapshot으로 새 호출하지 않는다. 비정상 종료의 호출 등록은 단일 API 시작 시 지운다. 현행 단일 API 인스턴스 배포가 전제이며 여러 replica로 확대하는 계약은 이번 범위가 아니다. 네트워크 전체에 DB transaction을 유지하지 않는다.
+
+API/DB 세부 형식은 각각 API_SPEC/DATABASE_SCHEMA R4-PROVIDER, 실제 시험은 TEST_PLAN R4-02를 따른다. 사용자/게스트는 관리자 API에 접근할 수 없으며 raw key/암호문/등록 데이터는 응답·audit에 기록하지 않는다.
+
 ## R3 파라미터 표시 보완 (2026-11-05, 구현)
 
 파라미터 정책은 현재 모델 profile과 실제 전송 protocol을 함께 반영한다. OpenAI 호환 중계에서 전달하지 않는 native thinking/outputEffort/topK 항목은 이유를 표시하고 명시 저장을 거부한다. Anthropic thinking 종속 표시/샘플링 충돌을 UI·서버에 맞추고 NovelAI thinkingBudget은 enable_thinking으로 전송되는0/1 선택임을 표시한다. 등록·credential·model 동기화 정책은 변경하지 않는다. 전체 설정 경로는 REFACTOR_V3 §7, 출력 예산 원장은 AI_INTEGRATION_SPEC R3-OUTPUT다.

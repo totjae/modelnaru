@@ -8,6 +8,7 @@ const labels: Record<string, string> = {
   ...parameterLabels,
   historyMessageLimit: '이력 메시지 수',
   contextTokenLimit: '문맥 토큰 한도',
+  imageTokenEstimate: '이미지 한 장당 예약 토큰',
   requestTraceLimit: '전송 기록 수',
   responseTimeoutSeconds: '응답 대기 시간(초)',
   webSearchEnabled: '웹 검색',

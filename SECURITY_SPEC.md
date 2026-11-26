@@ -1,5 +1,45 @@
 # ModelNaru 보안 상세 명세
 
+## R4-COMPARE — 비교 권한·중지 (2026-11-27, 구현·검증 완료)
+
+원장은 CHAT_STATE_SPEC R4-COMPARE와 API_SPEC이다. 사용자/게스트 소유권·현재 경로·CSRF·revision을 검사한다. 두 모델 권한/xmin/부모 Provider 잠금과 두 quota 예약은 전체 접수의 전제다. principal advisory lock·기존 실행 slot/unique index를 유지하고 queued도 busy로 처리한다. 세션/권한 재검사·명시 취소·재시작으로 두 번째 미실행 요청을 정리하며 자동 재호출하지 않는다. 레거시 message 생성 경로도 비교 중/선택 전 우회 호출을 막는다.
+
+비교 조회는 기존 이력처럼 권한이 바뀌어도 본인의 저장 답변을 볼 수 있으나 신규 실행에는 현재 모델 권한이 필요하다. 비교 원문·설정·API키를 새 로그에 추가하지 않는다. 출처 안전성은 R4-CITATIONS, 첨부 원본 보호는 FILE_PROCESSING_SPEC를 따른다. 검증은 TEST_PLAN R4-08, 운영/실키 시험 제외·미결정 없음.
+
+## R4-CITATIONS 외부 입력 (2026-11-27, 구현·검증 완료)
+
+출처 URL/title은 신뢰하지 않는 외부 입력이며 AI_INTEGRATION_SPEC R4-CITATIONS의 whitelist/상한을 적용한다. 서버 자동 fetch·favicon/이미지 미리보기·HTML 삽입 없음. HTTP(S) 링크만 사용자 클릭으로 열고 새창 noopener/noreferrer와 no-referrer를 사용한다. 제목은 React text, Markdown export에서는 escape한다. 암호화 검색 payload/HTML/검색어/인용문 전체를 정규화 기록에 넣지 않는다. 출처 목록은 검증된 사실이나 사이트 안전성을 보증하지 않는다.
+
+
+## R4-EXPORT 보호 (2026-11-27, 구현·검증 완료)
+
+CHAT_STATE_SPEC R4-EXPORT 계약에 따라 소유권을 repeatable-read snapshot에서 확인한다. raw DB row·storage key·첨부 추출문·사용자/대화 UUID·request parameters·credential은 반환하지 않는다. 메시지 본문과 선택된 시스템 프롬프트에 사용자가 직접 적은 정보는 원문으로 포함한다. 첨부 binary와 다른 경로는 제외한다. no-store/nosniff·안전한 파일명·전체 크기 상한·DB statement3초를 적용하며 연결 종료 후 단계 사이 abort를 확인한다. 삭제/수정/로그 추가가 없는 읽기 전용 기능이다.
+
+
+## R4-SEARCH 보안 (2026-11-26, 구현·검증 완료)
+
+소유 대화를 먼저 제한한 recursive path로 본문을 검색하고 원문 열기에서도 소유권과 현재 경로를 재검사한다. 검색 문자 %, _, 역슬래시를 패턴 연산자로 사용하지 않는다. query는200자·cursor1024자·page50개·statement3초·원문JSON16MiB로 제한한다. cursor owner/query fingerprint는 일치성 검증이며 접근권한을 대체하지 않는다. query/body를 새 로그 필드에 기록하지 않고 HTML로 삽입하거나 자동 외부 fetch하지 않는다. 계약 CHAT_STATE_SPEC R4-SEARCH.
+
+## R4-MESSAGE 보안 (2026-11-26, 구현·검증 완료)
+
+메시지 수정/현재 경로 삭제는 기존 인증·CSRF/no-store와 대화 소유권을 재검사한다. 대상은 현재 경로의 완료 사용자 메시지로 한정하며 타인/경로 밖 ID를 사용할 수 없다. edit job fingerprint는 원본 ID를 포함하고 일반 job fingerprint는 기존 형식을 유지한다. Provider/대화 잠금·quota/job/branch·첨부 링크를 같은 transaction으로 처리한다. 첨부 링크에 사용자 임의 파일 ID를 받지 않는다. 보관 이력의 물리 삭제는 기존 대화 삭제 정책이다. 계약 CHAT_STATE_SPEC R4-MESSAGE.
+
+## R4-REASONING (2026-11-26, 구현·검증 완료)
+
+관리자 capability 설정은 제한된 mode/enum/숫자 객체만 수용하며 알 수 없는 필드·임의 요청 body/header·protocol 불일치를 거부한다. session/CSRF/no-store와 R4-PROVIDER 잠금/활성 작업 검사를 재사용한다. 기존 credential과 대화 원문은 설정 응답/감사에 추가하지 않는다. job의 model xmin 검증으로 설정 변경 경합을 접수 전에 거부한다. 상세 계약은 AI_INTEGRATION_SPEC R4-REASONING이다.
+
+## R4-MODEL (2026-11-26, 로컬 구현·검증 완료)
+
+모델 정보 PATCH/DELETE는 관리자 mutation guard·CSRF/no-store를 적용한다. custom 여부를 서버에서 검증하고 builtin 정보 변경은403으로 거부한다. 부모 Provider lock을 얻은 뒤 모델 상태를 새 statement로 읽어 잠금 대기 중 삭제된 모델의 접수/실행을 차단한다. 삭제 시 credential·대화 내용을 응답/감사에 넣지 않는다. 원장은 PROVIDER_REGISTRATION_SPEC R4-MODEL이다.
+
+## R4-PROVIDER (2026-11-26, 로컬 구현·검증 완료)
+
+관리자 session/CSRF/no-store·AES-GCM 저장·고정 내장 endpoint·커스텀 destination 검증을 유지한다. 수정은 기존 키를 반환하지 않으며 빈 입력 유지/마스크 거부다. 삭제 시 credential/hint를 폐기하고 tombstone을 일반 목록에서 제외한다. 실제 호출과 key/delete 경합은 PROVIDER_REGISTRATION_SPEC R4-PROVIDER의 단일 API·DB 호출 등록 계약을 따른다. read-only resolve는 호출 등록이 아니며 실제 network 직전에 acquire하고 finally에서 해제한다. 저장으로 외부 인증/유료 생성을 자동 수행하지 않는다.
+
+## R4 백업 보안 (2026-11-26, 로컬 구현·검증 완료)
+
+백업의 단일 계약은 DEPLOYMENT_RUNBOOK R4-BACKUP이다. 세트에는 config·인증 hash/TOTP·Provider master key와 암호문이 함께 포함되므로0700/0600, symlink/경로 이탈 거부, 비밀 stdout 금지를 적용한다. checksum은 암호화/출처 인증이 아니다. 복구 시험은 network-none 임시 DB와 readonly 세트만 사용하며 앱·job을 시작하지 않는다. 운영 덮어쓰기/외부 전송/예약 활성화는 이번 로컬 도구 실행에 포함되지 않는다. fixture용 코드 전송은 사용자 승인 후 별도 임시 경로에서만 수행한다.
+
 ## R3 템플릿 보안 (2026-11-05, 로컬 구현)
 
 조회는 기존 인증 session/no-store, 변경·preview/apply는 기존 CSRF mutation guard를 재사용한다. 관리 CRUD는 admin 전용이며 사용자·게스트는 활성 템플릿 조회/자신의 대화 적용만 가능하다. 비허용 권장 모델 UUID를 사용자 목록에서 제거하고 modelUnavailable로만 안내한다. 선택 모델의 권한은 적용 transaction에서 다시 확인한다. previewToken은 결과 변경 탐지용 hash이며 인증 권한을 부여하지 않는다. 입력 whitelist/범위·버전 CAS·소유 대화 잠금·활성 생성 검사 후 원자 저장한다. 템플릿 내용은 사용자/게스트에게 공개되는 공유 설정이므로 관리자 키/비밀값 보관 용도가 아니다. 감사에는 내용 대신 ID/version만 남긴다. 검증/한계는 TEST_PLAN R3.

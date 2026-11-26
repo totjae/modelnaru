@@ -22,6 +22,7 @@ import { SummarizationService } from '../src/summarization.service.js';
 import { TitleGenerationRepository } from '../src/title-generation.repository.js';
 import { TitleGenerationService } from '../src/title-generation.service.js';
 import type { ChatProviderService } from '../src/chat-provider.service.js';
+import { ProviderActivityService } from '../src/provider-activity.service.js';
 import type { AttachmentsService } from '../src/attachments.service.js';
 import type { RequestTraceService } from '../src/request-trace.service.js';
 import { providerTemplateById } from '../src/provider-catalog.js';
@@ -92,7 +93,12 @@ describe('N08 isolated PostgreSQL auxiliary calls and title races', () => {
         VALUES (${connection},'openai','N08 fixture','https://api.openai.com/v1',decode('aa','hex'),decode(repeat('00',12),'hex'),decode(repeat('00',16),'hex'))`;
         await sql`INSERT INTO provider_models(id,provider_connection_id,model_id,is_enabled) VALUES (${mainModel},${connection},'main',true),(${helperModel},${connection},'helper',true)`;
         await sql`INSERT INTO user_model_permissions(user_id,provider_model_id) VALUES (${user},${mainModel})`;
+        const activity = new ProviderActivityService(database);
         const providers = {
+          async acquire(id: string) {
+            const release = await activity.acquire({ modelId: id });
+            return { runtime: await this.resolve(id), release };
+          },
           resolve: (id: string) =>
             Promise.resolve({
               providerModelId: id,

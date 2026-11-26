@@ -15,6 +15,7 @@ import {
   type ProviderGenerationParameters,
 } from './provider-parameter-policy.js';
 import { contextBudget } from './context-budget.js';
+import type { ModelReasoningConfig } from './model-reasoning.js';
 
 export type TemplateSettings = Omit<
   UpdateConversationInput,
@@ -122,7 +123,7 @@ export class ChatTemplatesRepository {
         input.settingsRevision,
       );
       const active =
-        await sql`SELECT id FROM chat_jobs WHERE conversation_id=${conversationId} AND status IN ('pending','streaming')`;
+        await sql`SELECT id FROM chat_jobs WHERE conversation_id=${conversationId} AND status IN ('queued','pending','streaming')`;
       if (active.length) templateError('CHAT_CONVERSATION_BUSY', 409);
       await this.access.assertModelAllowed(
         principal,
@@ -136,6 +137,7 @@ export class ChatTemplatesRepository {
           {
             systemPrompt: current.systemPrompt,
             contextTokenLimit: current.contextTokenLimit,
+            imageTokenEstimate: current.imageTokenEstimate,
             historyMessageLimit: current.historyMessageLimit,
             responseTimeoutSeconds: current.responseTimeoutSeconds,
             requestTraceLimit: current.requestTraceLimit,
@@ -181,20 +183,31 @@ export class ChatTemplatesRepository {
         max_output_tokens: number | null;
         context_window: number | null;
         supports_web_search: boolean;
+        reasoning_config: ModelReasoningConfig | null;
       }[]
     >`
-      SELECT c.template_id,m.model_id,m.max_output_tokens,m.context_window,m.supports_web_search FROM provider_models m JOIN provider_connections c ON c.id=m.provider_connection_id WHERE m.id=${modelId}`;
+      SELECT c.template_id,m.model_id,m.max_output_tokens,m.context_window,m.supports_web_search,m.reasoning_config FROM provider_models m JOIN provider_connections c ON c.id=m.provider_connection_id WHERE m.id=${modelId}`;
     const provider = model && providerTemplateById(model.template_id);
     if (!provider) templateError('ACCESS_MODEL_FORBIDDEN', 404);
-    const policy = providerParameterPolicy(provider, model.model_id);
+    const policy = providerParameterPolicy(
+      provider,
+      model.model_id,
+      model.reasoning_config,
+    );
     const accepted: ProviderGenerationParameters = {};
     const excluded: string[] = [];
     for (const [key, value] of Object.entries(
       (settings.generationParameters ?? {}) as Record<string, unknown>,
     )) {
+      const field = policy.fields.find((f) => f.key === key);
       if (
-        !policy.fields.some((f) => f.key === key) ||
-        policy.disabledFields?.some((f) => f.key === key)
+        !field ||
+        policy.disabledFields?.some((f) => f.key === key) ||
+        (field.options &&
+          (typeof value !== 'string' || !field.options.includes(value))) ||
+        (typeof value === 'number' &&
+          ((field.minimum !== undefined && value < field.minimum) ||
+            (field.maximum !== undefined && value > field.maximum)))
       ) {
         excluded.push(key);
         continue;
@@ -205,6 +218,7 @@ export class ChatTemplatesRepository {
       provider,
       model.model_id,
       accepted,
+      model.reasoning_config,
     );
     for (const key of Object.keys(accepted))
       if (!Object.hasOwn(parameters, key)) excluded.push(key);

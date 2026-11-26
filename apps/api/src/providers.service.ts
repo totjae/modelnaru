@@ -7,6 +7,7 @@ import {
   type ProviderTemplate,
 } from './provider-catalog.js';
 import { ProviderCredentialService } from './provider-credentials.js';
+import { ProviderActivityService } from './provider-activity.service.js';
 import {
   normalizeCustomDestination,
   resolveCustomDestination,
@@ -23,11 +24,14 @@ import {
   ProviderNotFoundError,
   ProviderInUseError,
   ProviderDiagnosticStaleError,
+  ProviderModelReadOnlyError,
   ProvidersRepository,
   type ProviderAuditContext,
   type ProviderConnectionRecord,
   type ProviderModelRecord,
+  type ProviderModelPatch,
 } from './providers.repository.js';
+import { ModelReasoningInputError } from './model-reasoning.js';
 
 export type ProviderErrorCode =
   | 'PROVIDER_AUTH_FAILED'
@@ -37,6 +41,7 @@ export type ProviderErrorCode =
   | 'PROVIDER_NETWORK_ERROR'
   | 'PROVIDER_NOT_FOUND'
   | 'PROVIDER_IN_USE'
+  | 'PROVIDER_MODEL_READ_ONLY'
   | 'PROVIDER_RATE_LIMITED'
   | 'PROVIDER_RESPONSE_INVALID'
   | 'PROVIDER_TEMPLATE_UNAVAILABLE'
@@ -45,7 +50,7 @@ export type ProviderErrorCode =
 export class ProviderError extends Error {
   constructor(
     readonly code: ProviderErrorCode,
-    readonly status: 400 | 404 | 409 | 422 | 429 | 502,
+    readonly status: 400 | 403 | 404 | 409 | 422 | 429 | 502,
     message: string,
   ) {
     super(message);
@@ -64,6 +69,7 @@ export class ProvidersService {
     private readonly repository: ProvidersRepository,
     private readonly credentials: ProviderCredentialService,
     private readonly discovery: ProviderDiscoveryService,
+    private readonly activity: ProviderActivityService,
   ) {}
 
   templates(): readonly ProviderTemplate[] {
@@ -181,7 +187,7 @@ export class ProvidersService {
         connectionId,
         {
           modelId: input.modelId,
-          displayName: input.displayName ?? null,
+          displayName: input.displayName || null,
           contextWindow: input.contextWindow ?? null,
           maxOutputTokens: input.maxOutputTokens ?? null,
         },
@@ -191,6 +197,19 @@ export class ProvidersService {
   }
 
   async testCustom(
+    id: string,
+    stage: 'network' | 'models' | 'chat',
+    providerModelId: string | undefined,
+    audit: ProviderAuditContext,
+  ) {
+    return this.mapNotFound(() =>
+      this.activity.using(id, () =>
+        this.testCustomActive(id, stage, providerModelId, audit),
+      ),
+    );
+  }
+
+  private async testCustomActive(
     id: string,
     stage: 'network' | 'models' | 'chat',
     providerModelId: string | undefined,
@@ -236,6 +255,7 @@ export class ProvidersService {
             apiKey,
             baseUrl: custom.destination.baseUrl,
             modelId: model.modelId,
+            reasoningConfig: model.reasoningConfig,
             messages: [{ role: 'user', content: 'Reply with OK.' }],
             parameters: { maxOutputTokens: 16 },
             systemPrompt: '',
@@ -391,6 +411,15 @@ export class ProvidersService {
     id: string,
     audit: ProviderAuditContext,
   ): Promise<ProviderConnectionRecord> {
+    return this.mapNotFound(() =>
+      this.activity.using(id, () => this.syncModelsActive(id, audit)),
+    );
+  }
+
+  private async syncModelsActive(
+    id: string,
+    audit: ProviderAuditContext,
+  ): Promise<ProviderConnectionRecord> {
     const custom = await this.repository.findCustom(id);
     if (custom) {
       if (!custom.isEnabled) throw this.notFound();
@@ -429,7 +458,7 @@ export class ProvidersService {
       }
       return this.publicConnection(
         await this.mapNotFound(() =>
-          this.repository.syncModels(id, models, audit),
+          this.repository.syncModels(id, models, audit, custom.version),
         ),
       );
     }
@@ -439,15 +468,74 @@ export class ProvidersService {
     const apiKey = await this.credentials.decrypt(connection);
     const models = await this.discover(template, apiKey, connection.baseUrl);
     return this.mapNotFound(() =>
-      this.repository.syncModels(id, models, audit),
+      this.repository.syncModels(id, models, audit, connection.version),
     );
   }
 
   async update(
     id: string,
-    patch: { isEnabled?: boolean; name?: string },
+    patch: {
+      isEnabled?: boolean;
+      name?: string;
+      apiKey?: string;
+      baseUrl?: string;
+      authMode?: 'bearer' | 'none';
+      destinationKind?: 'public' | 'local';
+      approvedLocalIp?: string;
+      approvedLocalPort?: number;
+    },
     audit: ProviderAuditContext,
   ): Promise<ProviderConnectionRecord> {
+    patch = { ...patch };
+    if (patch.apiKey !== undefined) {
+      patch.apiKey = patch.apiKey.trim();
+      if (!patch.apiKey) delete patch.apiKey;
+      else if (/^[*•●]/u.test(patch.apiKey))
+        throw new ProviderError(
+          'PROVIDER_INPUT_INVALID',
+          400,
+          'Enter a new API key, not a mask.',
+        );
+    }
+    const customFields =
+      patch.baseUrl !== undefined ||
+      patch.authMode !== undefined ||
+      patch.destinationKind !== undefined ||
+      patch.approvedLocalIp !== undefined ||
+      patch.approvedLocalPort !== undefined;
+    if (customFields || patch.apiKey !== undefined) {
+      const custom = await this.repository.findCustom(id);
+      if (custom) return this.updateCustom(id, patch, audit);
+      const existing = await this.repository.findCredential(id);
+      if (!existing) throw this.notFound();
+      if (customFields)
+        throw new ProviderError(
+          'PROVIDER_INPUT_INVALID',
+          400,
+          'Destination fields are only supported for custom Providers.',
+        );
+      this.validateCredential(
+        this.availableTemplate(existing.templateId),
+        patch.apiKey!,
+      );
+      const credential = await this.credentials.encrypt(patch.apiKey!);
+      return this.publicConnection(
+        await this.mapNotFound(() =>
+          this.repository.update(
+            id,
+            {
+              ...(patch.name !== undefined ? { name: patch.name } : {}),
+              ...(patch.isEnabled !== undefined
+                ? { isEnabled: patch.isEnabled }
+                : {}),
+              credential,
+              credentialHint: patch.apiKey!.slice(-4),
+            },
+            audit,
+          ),
+        ),
+      );
+    }
     return this.publicConnection(
       await this.mapNotFound(() => this.repository.update(id, patch, audit)),
     );
@@ -507,10 +595,10 @@ export class ProvidersService {
               existing.destination.approvedLocalPort),
       });
       if (
-        patch.baseUrl !== undefined ||
-        patch.destinationKind !== undefined ||
-        patch.approvedLocalIp !== undefined ||
-        patch.approvedLocalPort !== undefined
+        destination.baseUrl !== existing.destination.baseUrl ||
+        destination.destinationKind !== existing.destination.destinationKind ||
+        destination.approvedLocalIp !== existing.destination.approvedLocalIp ||
+        destination.approvedLocalPort !== existing.destination.approvedLocalPort
       )
         await resolveCustomDestination(destination);
     } catch (error) {
@@ -561,6 +649,7 @@ export class ProvidersService {
                   ? patch.apiKey.slice(-4)
                   : existing.credentialHint,
             connectionChanged,
+            expectedVersion: existing.version,
           },
           audit,
         ),
@@ -570,17 +659,24 @@ export class ProvidersService {
 
   updateModel(
     id: string,
-    patch: {
-      isEnabled?: boolean;
-      supportsImageInput?: boolean;
-      supportsWebSearch?: boolean;
-      imageTokenEstimate?: number | null;
-    },
+    patch: ProviderModelPatch,
     audit: ProviderAuditContext,
   ): Promise<ProviderModelRecord> {
     return this.mapNotFound(() =>
       this.repository.updateModel(id, patch, audit),
     );
+  }
+
+  deletionImpact(id: string) {
+    return this.mapNotFound(() => this.repository.deletionImpact(id));
+  }
+
+  deleteModel(id: string, audit: ProviderAuditContext): Promise<void> {
+    return this.mapNotFound(() => this.repository.deleteModel(id, audit));
+  }
+
+  delete(id: string, audit: ProviderAuditContext): Promise<void> {
+    return this.mapNotFound(() => this.repository.delete(id, audit));
   }
 
   private availableTemplate(id: string): ProviderTemplate {
@@ -638,6 +734,20 @@ export class ProvidersService {
       return await operation();
     } catch (error) {
       if (error instanceof ProviderNotFoundError) throw this.notFound();
+      if (error instanceof ModelReasoningInputError)
+        throw new ProviderError('PROVIDER_INPUT_INVALID', 400, error.message);
+      if (error instanceof ProviderModelReadOnlyError)
+        throw new ProviderError(
+          'PROVIDER_MODEL_READ_ONLY',
+          403,
+          'Builtin model identity is read-only.',
+        );
+      if (error instanceof ProviderDiagnosticStaleError)
+        throw new ProviderError(
+          'PROVIDER_CONNECTION_CONFLICT',
+          409,
+          'Provider connection changed; refresh and retry.',
+        );
       if (error instanceof ProviderInUseError)
         throw new ProviderError(
           'PROVIDER_IN_USE',

@@ -7,6 +7,43 @@ import {
 } from '../app/provider-parameter-fields';
 
 describe('provider parameter request', () => {
+  it('keeps explicit none and zero distinct from unset model reasoning defaults', () => {
+    const effort = {
+      profile: 'openai-reasoning',
+      fields: [
+        {
+          key: 'reasoningEffort',
+          type: 'select' as const,
+          options: ['none', 'low'],
+        },
+      ],
+    };
+    expect(
+      providerParameterRequest(
+        parameterValuesFromRequest({ reasoningEffort: 'none' }),
+        effort,
+      ),
+    ).toEqual({ reasoningEffort: 'none' });
+    expect(providerParameterRequest({}, effort)).toEqual({});
+    const budget = {
+      profile: 'gemini',
+      fields: [
+        {
+          key: 'thinkingBudget',
+          type: 'integer' as const,
+          minimum: 0,
+          maximum: 32768,
+        },
+      ],
+    };
+    expect(
+      providerParameterRequest(
+        parameterValuesFromRequest({ thinkingBudget: 0 }),
+        budget,
+      ),
+    ).toEqual({ thinkingBudget: 0 });
+    expect(providerParameterRequest({}, budget)).toEqual({});
+  });
   it('restores persisted numbers and string lists into form values', () => {
     expect(
       parameterValuesFromRequest({

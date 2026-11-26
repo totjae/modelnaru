@@ -8,6 +8,7 @@ data/
 .env.*
 !.env.example
 .runtime.env
+.modelnaru-maintenance.lock
 
 # JavaScript / TypeScript
 node_modules/

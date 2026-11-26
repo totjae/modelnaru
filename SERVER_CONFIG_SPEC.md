@@ -1,5 +1,9 @@
 # 서버 시작 설정 명세
 
+## R4 백업 설정 보존 (2026-11-26, 로컬 구현·검증 완료)
+
+config schema/값을 변경하지 않는다. 지원 배포 경로·명령·오류 계약은 DEPLOYMENT_RUNBOOK R4-BACKUP을 따른다. 기존 config 로더로 v2를 확인하고 표준 로컬 Compose DB·root 내부 상대 data/secrets 경로만 백업한다. 지원하지 않는 외부 경로는 변환 없이 중단한다. 저장된 설정/키 byte를 유지하며 복사 전후 변경 시 정상 세트를 만들지 않는다.
+
 ## N12 패키징 설정 (2026-10-01, 구현·격리 인수 완료)
 
 render-env는 config의 shutdownGraceSeconds에 10초를 더한 APICHAT_STOP_GRACE_SECONDS를 생성하며 Compose API stop_grace_period에 사용한다(기본 40초, 최대 310초). shutdown은 DB close 이전 hook에서 접수를 차단하고 upstream 중단·최종 저장·제목 정리를 기다린다. grace 초과 작업은 다음 시작에서 재시작 실패로 정리한다. Docker JSON 로그는 서비스별 10 MiB×3으로 순환한다. 출력/구독 한도는 N02 설정 원장을 그대로 사용한다.

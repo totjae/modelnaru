@@ -21,6 +21,71 @@ function response() {
 }
 
 describe('ProvidersController', () => {
+  it('validates custom model identity patches and exposes deletion', async () => {
+    const id = '10000000-0000-4000-8000-000000000001';
+    const providers = {
+      updateModel: vi.fn(() => Promise.resolve({ id })),
+      deleteModel: vi.fn(() => Promise.resolve()),
+    };
+    const controller = new ProvidersController(
+      providers as unknown as ProvidersService,
+      { hashIpAddress: vi.fn() } as unknown as AuthService,
+    );
+    const patch = {
+      modelId: 'custom/gp',
+      displayName: null,
+      contextWindow: 8192,
+      maxOutputTokens: null,
+    };
+    await controller.updateModel(id, patch, request(), response());
+    expect(providers.updateModel).toHaveBeenCalledWith(
+      id,
+      patch,
+      expect.any(Object),
+    );
+    for (const invalid of [
+      { modelId: ' bad' },
+      { modelId: 'bad\n' },
+      { modelId: '' },
+      { displayName: 7 },
+      { contextWindow: 0 },
+      { maxOutputTokens: 1.5 },
+      { contextWindow: 2147483648 },
+    ])
+      await expect(
+        controller.updateModel(id, invalid, request(), response()),
+      ).rejects.toBeInstanceOf(HttpException);
+    expect(providers.updateModel).toHaveBeenCalledTimes(1);
+    const res = response();
+    await controller.deleteModel(id, request(), res);
+    expect(providers.deleteModel).toHaveBeenCalledWith(id, expect.any(Object));
+    expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+  });
+  it('routes builtin key edits through the common service and DELETE through deletion', async () => {
+    const id = '10000000-0000-4000-8000-000000000001';
+    const providers = {
+      update: vi.fn(() => Promise.resolve({ id })),
+      delete: vi.fn(async () => {}),
+    };
+    const controller = new ProvidersController(
+      providers as unknown as ProvidersService,
+      { hashIpAddress: vi.fn() } as unknown as AuthService,
+    );
+    await controller.update(
+      id,
+      { name: ' Renamed ', apiKey: 'fixture-new-key' },
+      request(),
+      response(),
+    );
+    expect(providers.update).toHaveBeenCalledWith(
+      id,
+      { name: 'Renamed', apiKey: 'fixture-new-key' },
+      expect.any(Object),
+    );
+    await controller.delete(id, request(), response());
+    expect(providers.delete).toHaveBeenCalledWith(id, expect.any(Object));
+    expect(providers.update).toHaveBeenCalledTimes(1);
+  });
   it('rejects malformed registration before testing the credential', async () => {
     const providers = { create: vi.fn() };
     const controller = new ProvidersController(

@@ -1,3 +1,5 @@
+import { type Citations, emptyCitations } from './chat-citations.js';
+import { forkBeforeUserMessage } from './chat-message-revisions.js';
 import { contextBudget } from './context-budget.js';
 import { randomUUID } from 'node:crypto';
 
@@ -10,6 +12,7 @@ import { DatabaseService } from './database.service.js';
 import { AccessRepository } from './access.repository.js';
 import { providerTemplateById } from './provider-catalog.js';
 import { normalizeProviderParameters } from './provider-parameter-policy.js';
+import type { ModelReasoningConfig } from './model-reasoning.js';
 import type { DatabaseTransaction } from '@modelnaru/database';
 import {
   conversationFingerprint,
@@ -27,7 +30,8 @@ export interface ConversationRecord {
   activeJob: {
     id: string;
     kind: 'turn' | 'regenerate';
-    status: 'pending' | 'streaming';
+    status: 'queued' | 'pending' | 'streaming';
+    comparisonId?: string | null;
     revision: string;
     branchId: string;
     userMessageId: string | null;
@@ -35,6 +39,7 @@ export interface ConversationRecord {
   } | null;
   activeBranchId: string;
   contextTokenLimit: number;
+  imageTokenEstimate: number;
   createdAt: Date;
   defaultProviderModelId: string | null;
   generationParameters: ChatParameters;
@@ -63,6 +68,7 @@ export interface ConversationBranchRecord {
 }
 
 export interface MessageRecord {
+  citations: Citations;
   attachments: MessageAttachmentRecord[];
   branchId: string;
   completedAt: Date | null;
@@ -123,6 +129,7 @@ export interface MessagePageInput {
 export interface CreateConversationInput {
   titleSource?: 'default' | 'manual';
   contextTokenLimit: number;
+  imageTokenEstimate?: number;
   defaultProviderModelId: string | null;
   generationParameters: ChatParameters;
   historyMessageLimit: number;
@@ -137,6 +144,7 @@ export interface UpdateConversationInput {
   settingsRevision?: string;
   isPinned?: boolean;
   contextTokenLimit?: number;
+  imageTokenEstimate?: number;
   defaultProviderModelId?: string | null;
   generationParameters?: ChatParameters;
   historyMessageLimit?: number;
@@ -154,6 +162,7 @@ interface RawConversationRow {
   title_status?: ConversationRecord['titleStatus'];
   active_branch_id: string;
   context_token_limit: number;
+  image_token_estimate: number;
   created_at: Date;
   default_provider_model_id: string | null;
   generation_parameters: ChatParameters;
@@ -178,6 +187,7 @@ interface RawBranchRow {
 }
 
 interface RawMessageRow {
+  citations: Citations;
   branch_id: string;
   completed_at: Date | null;
   content: string;
@@ -227,6 +237,7 @@ function mapConversation(row: RawConversationRow): ConversationRecord {
     activeJob: null,
     activeBranchId: row.active_branch_id,
     contextTokenLimit: row.context_token_limit,
+    imageTokenEstimate: row.image_token_estimate,
     createdAt: row.created_at,
     defaultProviderModelId: row.default_provider_model_id,
     generationParameters: row.generation_parameters,
@@ -255,6 +266,7 @@ function mapMessage(
     branchId: row.branch_id,
     completedAt: row.completed_at,
     content: row.content,
+    citations: row.citations ?? emptyCitations(),
     createdAt: row.created_at,
     errorCode: row.error_code,
     id: row.id,
@@ -275,7 +287,7 @@ function mapMessage(
 
 const conversationColumns = `
   c.id, c.title, c.is_pinned, c.title_source, c.title_status, c.system_prompt, c.history_message_limit,
-  c.context_token_limit, c.default_provider_model_id,
+  c.context_token_limit, c.image_token_estimate, c.default_provider_model_id,
   c.generation_parameters, c.request_trace_limit, c.response_timeout_seconds,
   c.settings_revision,
   c.web_search_enabled,
@@ -332,8 +344,9 @@ export class ChatsRepository {
         model_id: string;
         max_output_tokens: number | null;
         context_window: number | null;
+        reasoning_config: ModelReasoningConfig | null;
       }[]
-    >`SELECT c.template_id,m.model_id,m.max_output_tokens,m.context_window FROM provider_models m
+    >`SELECT c.template_id,m.model_id,m.max_output_tokens,m.context_window,m.reasoning_config FROM provider_models m
       JOIN provider_connections c ON c.id=m.provider_connection_id WHERE m.id=${modelId}`;
     const template = model && providerTemplateById(model.template_id);
     if (!template) throw new Error('CHAT_PARAMETER_INVALID');
@@ -347,6 +360,7 @@ export class ChatsRepository {
           template,
           model.model_id,
           { [key]: value },
+          model.reasoning_config,
         );
         Object.assign(parameters, normalized);
         if (!Object.hasOwn(normalized, key)) removed.push(key);
@@ -360,6 +374,7 @@ export class ChatsRepository {
           template,
           model.model_id,
           explicit,
+          model.reasoning_config,
         );
         if (
           Object.keys(explicit).some((key) => !Object.hasOwn(normalized, key))
@@ -385,6 +400,7 @@ export class ChatsRepository {
       template,
       model.model_id,
       parameters,
+      model.reasoning_config,
     );
     for (const key of Object.keys(parameters))
       if (!Object.hasOwn(normalized, key)) removed.push(key);
@@ -444,15 +460,16 @@ export class ChatsRepository {
         id: string;
         conversation_id: string;
         kind: 'turn' | 'regenerate';
-        status: 'pending' | 'streaming';
+        status: 'queued' | 'pending' | 'streaming';
+        comparisonId?: string | null;
         revision: string;
         branch_id: string;
         user_message_id: string | null;
         assistant_message_id: string;
       }>
     >`
-      SELECT id, conversation_id, kind, status, revision, branch_id, user_message_id, assistant_message_id
-      FROM chat_jobs WHERE conversation_id = ANY(${ids}::uuid[]) AND status IN ('pending', 'streaming')
+      SELECT id, conversation_id, kind, status, revision, branch_id, user_message_id, assistant_message_id, comparison_id AS "comparisonId"
+      FROM chat_jobs WHERE conversation_id = ANY(${ids}::uuid[]) AND status IN ('queued', 'pending', 'streaming') ORDER BY CASE WHEN status='queued' THEN 0 ELSE 1 END
     `;
     const byConversation = new Map(
       records.map((record) => [record.id, record]),
@@ -468,6 +485,7 @@ export class ChatsRepository {
           branchId: job.branch_id,
           userMessageId: job.user_message_id,
           assistantMessageId: job.assistant_message_id,
+          comparisonId: job.comparisonId ?? null,
         };
     }
   }
@@ -511,7 +529,7 @@ export class ChatsRepository {
       const rows = await transaction<RawConversationRow[]>`
         INSERT INTO conversations (
           id, user_id, guest_id, title, title_source, system_prompt,
-          history_message_limit, context_token_limit, default_provider_model_id,
+          history_message_limit, context_token_limit, image_token_estimate, default_provider_model_id,
           generation_parameters, request_trace_limit, response_timeout_seconds,
           active_branch_id, web_search_enabled
         ) VALUES (
@@ -519,13 +537,13 @@ export class ChatsRepository {
           ${principal.type === 'user' ? principal.id : null},
           ${principal.type === 'guest' ? principal.id : null},
           ${input.title}, ${input.titleSource ?? (input.title === '새 대화' ? 'default' : 'manual')}, ${input.systemPrompt}, ${input.historyMessageLimit},
-          ${input.contextTokenLimit}, ${input.defaultProviderModelId},
+          ${input.contextTokenLimit}, ${input.imageTokenEstimate ?? 4096}, ${input.defaultProviderModelId},
           ${transaction.json(input.generationParameters as unknown as JSONValue)},
           ${input.requestTraceLimit}, ${input.responseTimeoutSeconds},
           ${branchId}, ${input.webSearchEnabled}
         )
         RETURNING id, title, is_pinned, title_source, title_status, system_prompt, history_message_limit,
-          context_token_limit, default_provider_model_id,
+          context_token_limit, image_token_estimate, default_provider_model_id,
           generation_parameters, request_trace_limit, response_timeout_seconds,
           active_branch_id, web_search_enabled, settings_revision,
           created_at, updated_at,
@@ -566,7 +584,8 @@ export class ChatsRepository {
     const branchRows = await sql<RawBranchRow[]>`
       SELECT b.id, b.parent_branch_id, b.forked_from_message_id, b.created_at,
         (
-          b.parent_branch_id IS NULL
+          b.id = ${row.active_branch_id}
+          OR b.parent_branch_id IS NULL
           OR EXISTS (
             SELECT 1
             FROM messages selectable
@@ -576,7 +595,7 @@ export class ChatsRepository {
           )
         ) AS is_selectable
       FROM conversation_branches b
-      WHERE b.conversation_id = ${id}
+      WHERE b.conversation_id = ${id} AND NOT b.is_archived
       ORDER BY b.created_at, b.id
     `;
     const activePage = await this.activeMessagePage(
@@ -590,13 +609,14 @@ export class ChatsRepository {
       latest?.role === 'assistant' && latest.parentMessageId
         ? await sql<RawMessageRow[]>`
             SELECT id, branch_id, parent_message_id, sequence_number, role,
-              status, content, provider_model_id,
+              status, content, citations, provider_model_id,
               provider_template_id_snapshot, model_id_snapshot,
               request_parameters, input_tokens, output_tokens, error_code,
               created_at, updated_at, completed_at,
               (SELECT j.id FROM chat_jobs j WHERE j.assistant_message_id = messages.id) AS job_id
             FROM messages
-            WHERE conversation_id = ${id}
+            WHERE NOT EXISTS (SELECT 1 FROM conversation_branches archived WHERE archived.id=messages.branch_id AND archived.is_archived)
+              AND conversation_id = ${id}
               AND role = 'assistant'
               AND parent_message_id = ${latest.parentMessageId}
             ORDER BY created_at, id
@@ -666,7 +686,7 @@ export class ChatsRepository {
         UNION ALL
 
         SELECT parent.id, parent.parent_branch_id,
-          parent.forked_from_message_id, fork.sequence_number
+          parent.forked_from_message_id, LEAST(child.before_sequence, fork.sequence_number)
         FROM active_path child
         JOIN conversation_branches parent
           ON parent.id = child.parent_branch_id
@@ -676,7 +696,7 @@ export class ChatsRepository {
           AND fork.conversation_id = ${conversationId}
       )
       SELECT m.id, m.branch_id, m.parent_message_id, m.sequence_number,
-        m.role, m.status, m.content, m.provider_model_id,
+        m.role, m.status, m.content, m.citations, m.provider_model_id,
         m.provider_template_id_snapshot, m.model_id_snapshot,
         m.request_parameters, m.input_tokens, m.output_tokens, m.error_code,
         m.created_at, m.updated_at, m.completed_at,
@@ -702,12 +722,12 @@ export class ChatsRepository {
       messageIds.length === 0
         ? []
         : await sql<RawMessageAttachmentRow[]>`
-            SELECT id, message_id, original_name, media_type, file_kind,
+            SELECT a.id, r.message_id, original_name, media_type, file_kind,
               byte_size, page_count, ocr_page_count, image_width, image_height,
               include_in_future_messages, expires_at, status
-            FROM attachments
+            FROM attachments a JOIN message_attachment_references r ON r.attachment_id=a.id
             WHERE conversation_id = ${conversationId}
-              AND message_id = ANY(${messageIds}::uuid[])
+              AND r.message_id = ANY(${messageIds}::uuid[])
               AND status IN ('ready', 'expired')
             ORDER BY created_at, id
           `;
@@ -754,7 +774,7 @@ export class ChatsRepository {
     return this.database.getClient().begin(async (sql) => {
       await this.locked(sql, principal, conversationId, settingsRevision);
       const active =
-        await sql`SELECT id FROM chat_jobs WHERE conversation_id=${conversationId} AND status IN ('pending','streaming')`;
+        await sql`SELECT id FROM chat_jobs WHERE conversation_id=${conversationId} AND status IN ('queued','pending','streaming')`;
       if (active.length) throw new ConversationBusyError();
       const rows =
         principal.type === 'user'
@@ -766,9 +786,11 @@ export class ChatsRepository {
               AND c.user_id = ${principal.id}
               AND b.id = ${branchId}
               AND b.conversation_id = c.id
-              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.conversation_id = c.id AND j.status IN ('pending', 'streaming'))
+              AND NOT b.is_archived
+              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.conversation_id = c.id AND j.status IN ('queued', 'pending', 'streaming'))
               AND (
-                b.parent_branch_id IS NULL
+                b.id = c.active_branch_id
+                OR b.parent_branch_id IS NULL
                 OR EXISTS (
                   SELECT 1 FROM messages m
                   WHERE m.branch_id = b.id
@@ -777,7 +799,7 @@ export class ChatsRepository {
                 )
               )
             RETURNING c.id, c.title, c.is_pinned, c.title_source, c.title_status, c.system_prompt,
-              c.history_message_limit, c.context_token_limit,
+              c.history_message_limit, c.context_token_limit, c.image_token_estimate,
               c.default_provider_model_id, c.generation_parameters,
               c.request_trace_limit, c.response_timeout_seconds,
               c.web_search_enabled,
@@ -793,9 +815,11 @@ export class ChatsRepository {
               AND c.guest_id = ${principal.id}
               AND b.id = ${branchId}
               AND b.conversation_id = c.id
-              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.conversation_id = c.id AND j.status IN ('pending', 'streaming'))
+              AND NOT b.is_archived
+              AND NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.conversation_id = c.id AND j.status IN ('queued', 'pending', 'streaming'))
               AND (
-                b.parent_branch_id IS NULL
+                b.id = c.active_branch_id
+                OR b.parent_branch_id IS NULL
                 OR EXISTS (
                   SELECT 1 FROM messages m
                   WHERE m.branch_id = b.id
@@ -804,7 +828,7 @@ export class ChatsRepository {
                 )
               )
             RETURNING c.id, c.title, c.is_pinned, c.title_source, c.title_status, c.system_prompt,
-              c.history_message_limit, c.context_token_limit,
+              c.history_message_limit, c.context_token_limit, c.image_token_estimate,
               c.default_provider_model_id, c.generation_parameters,
               c.request_trace_limit, c.response_timeout_seconds,
               c.active_branch_id, c.settings_revision, c.created_at,
@@ -819,7 +843,7 @@ export class ChatsRepository {
         WHERE c.id = ${conversationId}
           AND c.user_id IS NOT DISTINCT FROM ${principal.type === 'user' ? principal.id : null}::uuid
           AND c.guest_id IS NOT DISTINCT FROM ${principal.type === 'guest' ? principal.id : null}::uuid
-          AND j.status IN ('pending', 'streaming') LIMIT 1
+          AND j.status IN ('queued', 'pending', 'streaming') LIMIT 1
       `;
         if (busy[0]) throw new ConversationBusyError();
         throw new ConversationNotFoundError();
@@ -846,7 +870,7 @@ export class ChatsRepository {
       );
       if (!titleOnly) {
         const busy =
-          await sql`SELECT id FROM chat_jobs WHERE conversation_id=${id} AND status IN ('pending','streaming')`;
+          await sql`SELECT id FROM chat_jobs WHERE conversation_id=${id} AND status IN ('queued','pending','streaming')`;
         if (busy.length) throw new ConversationBusyError();
       }
       let removedParameters: string[] = [];
@@ -879,6 +903,7 @@ export class ChatsRepository {
               title_status = CASE WHEN ${input.title !== undefined} THEN 'none' ELSE c.title_status END,
               system_prompt = CASE WHEN ${input.systemPrompt !== undefined} THEN ${input.systemPrompt ?? ''} ELSE c.system_prompt END,
               history_message_limit = CASE WHEN ${input.historyMessageLimit !== undefined} THEN ${input.historyMessageLimit ?? 0} ELSE c.history_message_limit END,
+              image_token_estimate = CASE WHEN ${input.imageTokenEstimate !== undefined} THEN ${input.imageTokenEstimate ?? 4096} ELSE c.image_token_estimate END,
               context_token_limit = CASE WHEN ${input.contextTokenLimit !== undefined} THEN ${input.contextTokenLimit ?? 100000} ELSE c.context_token_limit END,
               default_provider_model_id = CASE WHEN ${input.defaultProviderModelId !== undefined} THEN ${input.defaultProviderModelId ?? null} ELSE c.default_provider_model_id END,
               generation_parameters = CASE WHEN ${input.generationParameters !== undefined} THEN ${sql.json((input.generationParameters ?? {}) as unknown as JSONValue)} ELSE c.generation_parameters END,
@@ -886,9 +911,9 @@ export class ChatsRepository {
               response_timeout_seconds = CASE WHEN ${input.responseTimeoutSeconds !== undefined} THEN ${input.responseTimeoutSeconds ?? 120} ELSE c.response_timeout_seconds END,
               web_search_enabled = CASE WHEN ${input.webSearchEnabled !== undefined} THEN ${input.webSearchEnabled ?? false} ELSE c.web_search_enabled END
             WHERE c.id = ${id} AND c.user_id = ${principal.id}
-              AND (${titleOnly} OR NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.conversation_id = c.id AND j.status IN ('pending', 'streaming')))
+              AND (${titleOnly} OR NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.conversation_id = c.id AND j.status IN ('queued', 'pending', 'streaming')))
             RETURNING c.id, c.title, c.is_pinned, c.title_source, c.title_status, c.system_prompt, c.history_message_limit,
-              c.context_token_limit, c.default_provider_model_id,
+              c.context_token_limit, c.image_token_estimate, c.default_provider_model_id,
               c.generation_parameters, c.request_trace_limit,
               c.response_timeout_seconds, c.web_search_enabled,
               c.active_branch_id, c.settings_revision, c.created_at,
@@ -903,6 +928,7 @@ export class ChatsRepository {
               title_status = CASE WHEN ${input.title !== undefined} THEN 'none' ELSE c.title_status END,
               system_prompt = CASE WHEN ${input.systemPrompt !== undefined} THEN ${input.systemPrompt ?? ''} ELSE c.system_prompt END,
               history_message_limit = CASE WHEN ${input.historyMessageLimit !== undefined} THEN ${input.historyMessageLimit ?? 0} ELSE c.history_message_limit END,
+              image_token_estimate = CASE WHEN ${input.imageTokenEstimate !== undefined} THEN ${input.imageTokenEstimate ?? 4096} ELSE c.image_token_estimate END,
               context_token_limit = CASE WHEN ${input.contextTokenLimit !== undefined} THEN ${input.contextTokenLimit ?? 100000} ELSE c.context_token_limit END,
               default_provider_model_id = CASE WHEN ${input.defaultProviderModelId !== undefined} THEN ${input.defaultProviderModelId ?? null} ELSE c.default_provider_model_id END,
               generation_parameters = CASE WHEN ${input.generationParameters !== undefined} THEN ${sql.json((input.generationParameters ?? {}) as unknown as JSONValue)} ELSE c.generation_parameters END,
@@ -910,9 +936,9 @@ export class ChatsRepository {
               response_timeout_seconds = CASE WHEN ${input.responseTimeoutSeconds !== undefined} THEN ${input.responseTimeoutSeconds ?? 120} ELSE c.response_timeout_seconds END,
               web_search_enabled = CASE WHEN ${input.webSearchEnabled !== undefined} THEN ${input.webSearchEnabled ?? false} ELSE c.web_search_enabled END
             WHERE c.id = ${id} AND c.guest_id = ${principal.id}
-              AND (${titleOnly} OR NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.conversation_id = c.id AND j.status IN ('pending', 'streaming')))
+              AND (${titleOnly} OR NOT EXISTS (SELECT 1 FROM chat_jobs j WHERE j.conversation_id = c.id AND j.status IN ('queued', 'pending', 'streaming')))
             RETURNING c.id, c.title, c.is_pinned, c.title_source, c.title_status, c.system_prompt, c.history_message_limit,
-              c.context_token_limit, c.default_provider_model_id,
+              c.context_token_limit, c.image_token_estimate, c.default_provider_model_id,
               c.generation_parameters, c.request_trace_limit,
               c.response_timeout_seconds, c.web_search_enabled,
               c.active_branch_id, c.settings_revision, c.created_at,
@@ -925,7 +951,7 @@ export class ChatsRepository {
         >`SELECT c.id FROM conversations c JOIN chat_jobs j ON j.conversation_id = c.id
         WHERE c.id = ${id} AND c.user_id IS NOT DISTINCT FROM ${principal.type === 'user' ? principal.id : null}::uuid
           AND c.guest_id IS NOT DISTINCT FROM ${principal.type === 'guest' ? principal.id : null}::uuid
-          AND j.status IN ('pending', 'streaming') LIMIT 1`;
+          AND j.status IN ('queued', 'pending', 'streaming') LIMIT 1`;
         if (busy[0]) throw new ConversationBusyError();
         throw new ConversationNotFoundError();
       }
@@ -942,6 +968,32 @@ export class ChatsRepository {
     return transaction
       ? run(transaction)
       : this.database.getClient().begin(run);
+  }
+
+  async deleteMessage(
+    principal: ChatPrincipal,
+    conversationId: string,
+    messageId: string,
+    revision: string,
+  ): Promise<void> {
+    await this.database.getClient().begin(async (sql) => {
+      const current = await this.locked(
+        sql,
+        principal,
+        conversationId,
+        revision,
+      );
+      const active =
+        await sql`SELECT id FROM messages WHERE conversation_id=${conversationId} AND status IN ('pending','streaming') LIMIT 1`;
+      if (active.length) throw new ConversationBusyError();
+      const fork = await forkBeforeUserMessage(
+        sql,
+        conversationId,
+        current.activeBranchId,
+        messageId,
+      );
+      if (!fork) throw new ConversationNotFoundError();
+    });
   }
 
   async delete(principal: ChatPrincipal, id: string): Promise<void> {

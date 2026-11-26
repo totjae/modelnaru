@@ -47,6 +47,7 @@ async function until<T>(
 }
 
 type Job = {
+  citations?: { sources: { url: string }[]; truncated: boolean };
   id: string;
   status: string;
   revision: string;
@@ -116,6 +117,9 @@ describe('N06 real HTTP/SSE with isolated PostgreSQL and mock Provider', () => {
       let mock: Server | undefined;
       const pending: ServerResponse[] = [];
       let calls = 0;
+      const providerBodies: Array<{
+        messages: Array<{ role: string; content: string }>;
+      }> = [];
       let apiOutput = '';
       const apiPortServer = createServer();
       const apiPort = await listen(apiPortServer);
@@ -285,6 +289,18 @@ describe('N06 real HTTP/SSE with isolated PostgreSQL and mock Provider', () => {
           `const original = globalThis.fetch; globalThis.fetch = (input, init) => { const url = String(input); if (url.startsWith('https://api.openai.com/')) return original(process.env.MODELNARU_MOCK_PROVIDER_URL, init); throw new Error('Unexpected outbound fetch: ' + url); };`,
         );
         mock = createServer((_req, res) => {
+          let body = '';
+          _req.setEncoding('utf8');
+          _req.on('data', (chunk: string) => {
+            body += chunk;
+          });
+          _req.on('end', () => {
+            providerBodies.push(
+              JSON.parse(body) as {
+                messages: Array<{ role: string; content: string }>;
+              },
+            );
+          });
           calls++;
           res.writeHead(200, { 'content-type': 'text/event-stream' });
           res.flushHeaders();
@@ -634,6 +650,226 @@ describe('N06 real HTTP/SSE with isolated PostgreSQL and mock Provider', () => {
         await delay(500);
         expect(calls).toBe(summaryCalls);
         await sql`UPDATE summarization_settings SET provider_model_id=NULL WHERE singleton`;
+
+        // R4 edit admission is atomic, owned and replayable; deletion cuts only the active path.
+        const editConversation = await createConversation(modelId);
+        const firstEditCalls = calls;
+        const initial = await start(editConversation, modelId);
+        expect(initial.status).toBe(202);
+        await until(
+          () => calls,
+          (n) => n === firstEditCalls + 1,
+        );
+        pending
+          .at(-1)!
+          .end(
+            'data: {"choices":[{"delta":{"content":"original answer"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          );
+        await until(
+          () => jobGet(editConversation, initial.body.job!.id),
+          (j) => j.status === 'completed',
+        );
+        const detail = async () => {
+          const response = await request(`/conversations/${editConversation}`);
+          expect(response.status).toBe(200);
+          return (await response.json()) as {
+            settingsRevision: string;
+            messages: Array<{ id: string; content: string; role: string }>;
+          };
+        };
+        const original = await detail(),
+          target = original.messages[0]!.id;
+        const editPath = `/conversations/${editConversation}/messages/${target}/edit-jobs`;
+        const editKey = randomUUID(),
+          editBody = {
+            content: 'updated question',
+            providerModelId: modelId,
+            parameters: { maxOutputTokens: 64 },
+            settingsRevision: original.settingsRevision,
+          };
+        const editOptions = {
+          method: 'POST',
+          headers: { 'idempotency-key': editKey },
+          body: JSON.stringify(editBody),
+        };
+        expect(
+          (await requestAs(editPath, otherCookie, otherCsrfToken, editOptions))
+            .status,
+        ).toBe(404);
+        expect(
+          (await requestAs(editPath, cookie, 'invalid', editOptions)).status,
+        ).toBe(403);
+        const editedResponse = await request(editPath, editOptions);
+        expect(editedResponse.status).toBe(202);
+        expect(editedResponse.headers.get('cache-control')).toContain(
+          'no-store',
+        );
+        const editedJob = ((await editedResponse.json()) as { job: Job }).job;
+        const found = await request(
+          '/chat-search?query=updated%20question&limit=20',
+        );
+        expect(found.status).toBe(200);
+        expect(found.headers.get('cache-control')).toContain('no-store');
+        const searchResults = (await found.json()) as {
+          results: Array<{ messageId: string; conversationId: string }>;
+        };
+        expect(searchResults.results).toHaveLength(1);
+        expect(searchResults.results[0]?.conversationId).toBe(editConversation);
+        const foundMessage = searchResults.results[0]!.messageId;
+        const contextPath = `/chat-search/conversations/${editConversation}/messages/${foundMessage}/context`;
+        const contextResponse = await request(contextPath);
+        expect(contextResponse.status).toBe(200);
+        expect(contextResponse.headers.get('cache-control')).toContain(
+          'no-store',
+        );
+        expect(
+          (await requestAs(contextPath, otherCookie, otherCsrfToken)).status,
+        ).toBe(404);
+        expect((await fetch(`${base}/chat-search?query=question`)).status).toBe(
+          401,
+        );
+        expect((await request('/chat-search?query=')).status).toBe(400);
+        expect(
+          (
+            (await (
+              await requestAs(
+                '/chat-search?query=updated%20question',
+                otherCookie,
+                otherCsrfToken,
+              )
+            ).json()) as { results: unknown[] }
+          ).results,
+        ).toEqual([]);
+
+        const replayEdit = await request(editPath, editOptions);
+        expect(replayEdit.status).toBe(200);
+        expect(((await replayEdit.json()) as { job: Job }).job.id).toBe(
+          editedJob.id,
+        );
+        await until(
+          () => calls,
+          (n) => n === firstEditCalls + 2,
+        );
+        await until(
+          () =>
+            providerBodies
+              .at(-1)
+              ?.messages.some((m) => m.content === 'updated question'),
+          Boolean,
+        );
+        expect(
+          providerBodies.at(-1)?.messages.map((m) => m.content),
+        ).not.toContain('question');
+        expect(
+          providerBodies.at(-1)?.messages.map((m) => m.content),
+        ).not.toContain('original answer');
+        const editedDetail = await detail(),
+          editedUser = editedDetail.messages[0]!.id;
+        const deletePath = `/conversations/${editConversation}/messages/${editedUser}`;
+        const exportPath = `/conversations/${editConversation}/export`;
+        expect((await request(exportPath)).status).toBe(409);
+
+        expect(
+          (
+            await request(deletePath, {
+              method: 'DELETE',
+              body: JSON.stringify({
+                settingsRevision: editedDetail.settingsRevision,
+              }),
+            })
+          ).status,
+        ).toBe(409);
+        pending
+          .at(-1)!
+          .end(
+            'data: {"choices":[{"delta":{"content":"new answer","annotations":[{"type":"url_citation","url_citation":{"url":"https://example.test/cited","title":"source"}}]},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          );
+        await until(
+          () => jobGet(editConversation, editedJob.id),
+          (j) => j.status === 'completed',
+        );
+        const restoredCitations = (await jobGet(editConversation, editedJob.id))
+          .citations;
+        expect(restoredCitations?.sources[0]?.url).toBe(
+          'https://example.test/cited',
+        );
+        const replayedCitations = await request(editPath, editOptions);
+        expect(
+          ((await replayedCitations.json()) as { job: Job }).job.citations,
+        ).toEqual(restoredCitations);
+        expect((await fetch(`${base}${exportPath}`)).status).toBe(401);
+        expect(
+          (await requestAs(exportPath, otherCookie, otherCsrfToken)).status,
+        ).toBe(404);
+        expect((await request(`${exportPath}?format=zip`)).status).toBe(400);
+        const exported = await request(`${exportPath}?format=json`);
+        expect(exported.status).toBe(200);
+        expect(exported.headers.get('cache-control')).toBe('no-store');
+        expect(exported.headers.get('x-content-type-options')).toBe('nosniff');
+        expect(exported.headers.get('content-disposition')).toContain(
+          'attachment;',
+        );
+        const document = (await exported.json()) as {
+          conversation: Record<string, unknown>;
+          messages: {
+            content: string;
+            citations?: { sources: { url: string }[] };
+          }[];
+        };
+        expect(document.conversation).not.toHaveProperty('systemPrompt');
+        expect(document.messages.map((m) => m.content)).toEqual([
+          'updated question',
+          'new answer',
+        ]);
+        expect(document.messages[1]?.citations?.sources[0]?.url).toBe(
+          'https://example.test/cited',
+        );
+        const markdown = await request(
+          `${exportPath}?includeSystemPrompt=true`,
+        );
+        expect(markdown.headers.get('content-type')).toContain('text/markdown');
+        expect(await markdown.text()).toContain('## 시스템 프롬프트');
+        const finishedEdit = await detail(),
+          deleteOptions = {
+            method: 'DELETE',
+            body: JSON.stringify({
+              settingsRevision: finishedEdit.settingsRevision,
+            }),
+          };
+        expect(
+          (
+            await requestAs(
+              deletePath,
+              otherCookie,
+              otherCsrfToken,
+              deleteOptions,
+            )
+          ).status,
+        ).toBe(404);
+        expect(
+          (await requestAs(deletePath, cookie, 'invalid', deleteOptions))
+            .status,
+        ).toBe(403);
+        const deletedResponse = await request(deletePath, deleteOptions);
+        expect(deletedResponse.status).toBe(204);
+        expect(deletedResponse.headers.get('cache-control')).toContain(
+          'no-store',
+        );
+        expect((await detail()).messages).toEqual([]);
+        expect(
+          (
+            (await (
+              await request('/chat-search?query=updated%20question')
+            ).json()) as { results: unknown[] }
+          ).results,
+        ).toEqual([]);
+        expect((await request(contextPath)).status).toBe(404);
+
+        expect((await request(deletePath, deleteOptions)).status).toBe(409);
+        expect(
+          (await sql`SELECT content FROM messages WHERE id=${target}`)[0]
+            ?.content,
+        ).toBe('question');
 
         // Session revocation is enforced by the real guard and cancels its running job.
         const beforeRevocation = calls;

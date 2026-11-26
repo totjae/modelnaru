@@ -1,5 +1,21 @@
 # ModelNaru 파일 처리 상세 명세
 
+## R4-COMPARE — 공유 첨부 보호 (2026-11-27, 구현·검증 완료)
+
+CHAT_STATE_SPEC R4-COMPARE를 따른다. 공유 질문의 ready/미만료 첨부와 이전 경로 포함 첨부를 같은 snapshot으로 두 모델에 전달한다. 신규 첨부·전송할 이미지는 두 번째 job에 in_use_job_id를 연결해 첫 답변 종료 후 대기 중에도 보호한다. 회수/만료/삭제 판정의 활성 상태에 queued를 포함하며 두 번째 terminal에서 보호를 해제한다. 첨부 binary/storage row/수명/텍스트를 복제하거나 초기화하지 않는다. 모델별 이미지 capability와 대화 공통 이미지 예약값을 접수 전에 검사한다. 파일 관리 UI 확장은 RAG로 보류한다. TEST_PLAN R4-08에서 보존/미지원 거부를 검증하며 운영 파일은 사용하지 않는다.
+
+## R4-MESSAGE 첨부 공유 (2026-11-26, 구현·검증 완료)
+
+수정된 질문은 message_attachment_links로 기존 attachment에 연결하며 소유권·storage_key unique·원래 만료일을 유지한다. 현재 경로 조회/추출문맥/이미지 선택/재생성은 message_attachment_references를 읽는다. 만료 파일 메타데이터는 보존하되 전송하지 않는다. 현재 경로 메시지 삭제는 파일 삭제 큐에 넣지 않아 다른 경로 공유 원본을 보호한다. 원본 수명·대화 전체 삭제 cleanup은 기존 정책이다. 계약 CHAT_STATE_SPEC R4-MESSAGE.
+
+## R4-IMAGE 예약 계산 (2026-11-26, 구현·검증 완료)
+
+파일 수명·소유권·공유 참조·이미지 byte 상한/재포함 정책은 유지한다. 실제 전송 이미지 수에 대화의 imageTokenEstimate를 곱해 문맥을 예약한다. 모델별 옛값과 무관하며 imageCount0은 추가 예약0이다. 공통값 범위/이행은 AI_INTEGRATION_SPEC R4-IMAGE를 따른다. 파일 관리 확장은 RAG 단계 보류다.
+
+## R4 백업 정합성 (2026-11-26, 로컬 구현·검증 완료)
+
+DEPLOYMENT_RUNBOOK R4-BACKUP의 쓰기 중지 구간에서 DB와 data의 원본/추출물을 함께 복사하고 파일 hash를 검사한다. 복구 시험에서 ready 첨부의 storage_key 파일 존재·byte_size를 확인한다. processing 작업이 있으면 backup을 거부한다. 파일 CRUD 확장은 RAG 단계로 보류한다. 기존 retention/cleanup/API는 변경하지 않는다.
+
 ## N09 첨부 처리 계약 (2026-10-01 구현·격리 검증 완료)
 
 - raw 업로드는 기존 POST를 유지한다. 원본 수신 완료 뒤 processing 행을 저장하고 서버의 기존 bounded PDF/OCR pool에서 추출한다. 수신 완료한 서버 처리와 명시 재처리는 응답 연결이 끊겨도 계속하며 삭제·프로세스 종료는 별도 처리한다. 정상 업로드 응답은 201 ready이며 그동안 GET pending/개별 status에서 processing을 확인할 수 있다. 브라우저 전송이 끝나기 전 재개는 보장하지 않는다. 추출 단계는 DB processing 하나로 표현하고 OCR/page metadata는 준비 완료 후 반환한다. 전송 중 상태는 클라이언트 상태다.

@@ -115,6 +115,25 @@ export class ChatsService {
     }
   }
 
+  async deleteMessage(
+    principal: AuthenticatedPrincipal,
+    id: string,
+    messageId: string,
+    revision: string,
+  ) {
+    try {
+      await this.repository.deleteMessage(
+        this.chatPrincipal(principal),
+        id,
+        messageId,
+        revision,
+      );
+      this.traces.clearConversation(id);
+    } catch (error) {
+      this.mapError(error);
+    }
+  }
+
   async delete(principal: AuthenticatedPrincipal, id: string): Promise<void> {
     try {
       await this.repository.delete(this.chatPrincipal(principal), id);

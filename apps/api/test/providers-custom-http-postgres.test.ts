@@ -89,6 +89,7 @@ describe('N07 real admin HTTP with isolated PostgreSQL and local mock Provider',
       let mock: Server | undefined;
       const held: ServerResponse[] = [];
       const providerHeaders: Array<string | undefined> = [];
+      const providerBodies: Array<Record<string, unknown>> = [];
       const providerRequests: string[] = [];
       let holdNextChat = false;
       let redirectNextHead = false;
@@ -190,6 +191,16 @@ describe('N07 real admin HTTP with isolated PostgreSQL and local mock Provider',
             return;
           }
           if (req.method === 'POST' && req.url === '/v1/chat/completions') {
+            let requestBody = '';
+            req.setEncoding('utf8');
+            req.on('data', (part: unknown) => {
+              if (typeof part === 'string') requestBody += part;
+            });
+            req.on('end', () => {
+              providerBodies.push(
+                JSON.parse(requestBody) as Record<string, unknown>,
+              );
+            });
             providerHeaders.push(req.headers.authorization);
             res.writeHead(200, { 'content-type': 'text/event-stream' });
             res.flushHeaders();
@@ -393,6 +404,75 @@ describe('N07 real admin HTTP with isolated PostgreSQL and local mock Provider',
           403,
         );
         expect((await userRequest('/admin/title-generation')).status).toBe(403);
+        const addedModel = await adminRequest(
+          `/admin/provider-connections/${connection.id}/models/manual`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ modelId: 'crud-http', displayName: 'CRUD' }),
+          },
+        );
+        expect(addedModel.status).toBe(201);
+        const crudModel = (await addedModel.json()) as { id: string };
+        for (const method of ['PATCH', 'DELETE']) {
+          const body =
+            method === 'PATCH'
+              ? JSON.stringify({ displayName: 'denied' })
+              : undefined;
+          expect(
+            (
+              await userRequest(`/admin/provider-models/${crudModel.id}`, {
+                method,
+                ...(body === undefined ? {} : { body }),
+              })
+            ).status,
+          ).toBe(403);
+          expect(
+            (
+              await adminRequest(`/admin/provider-models/${crudModel.id}`, {
+                method,
+                ...(body === undefined ? {} : { body }),
+                headers: { 'x-csrf-token': '' },
+              })
+            ).status,
+          ).toBe(403);
+        }
+        const modelPatch = await adminRequest(
+          `/admin/provider-models/${crudModel.id}`,
+          {
+            method: 'PATCH',
+            body: JSON.stringify({
+              modelId: 'crud-http-renamed',
+              displayName: null,
+              contextWindow: 16384,
+              maxOutputTokens: null,
+            }),
+          },
+        );
+        expect(modelPatch.status).toBe(200);
+        expect(modelPatch.headers.get('cache-control')).toBe('no-store');
+        expect(await modelPatch.json()).toMatchObject({
+          id: crudModel.id,
+          modelId: 'crud-http-renamed',
+          displayName: null,
+          contextWindow: 16384,
+          maxOutputTokens: null,
+        });
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const deletedModel = await adminRequest(
+            `/admin/provider-models/${crudModel.id}`,
+            { method: 'DELETE' },
+          );
+          expect(deletedModel.status).toBe(204);
+          expect(deletedModel.headers.get('cache-control')).toBe('no-store');
+        }
+        expect(
+          (
+            await adminRequest(`/admin/provider-models/${crudModel.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ isEnabled: true }),
+            })
+          ).status,
+        ).toBe(404);
         expect((await adminRequest('/admin/title-generation')).status).toBe(
           200,
         );
@@ -404,11 +484,42 @@ describe('N07 real admin HTTP with isolated PostgreSQL and local mock Provider',
             })
           ).status,
         ).toBe(200);
+        const reasoningConfig = {
+          mode: 'openai-effort',
+          options: ['low', 'high'],
+          allowSampling: false,
+          tokenParameter: 'max_completion_tokens',
+        };
+        expect(
+          (
+            await adminRequest(`/admin/provider-models/${manual.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ reasoningConfig }),
+            })
+          ).status,
+        ).toBe(200);
+        const reasoningModels = (await (
+          await userRequest('/access/models')
+        ).json()) as {
+          models: Array<{
+            id: string;
+            parameterPolicy: {
+              fields: Array<{ key: string; options?: string[] }>;
+            };
+          }>;
+        };
+        expect(
+          reasoningModels.models
+            .find((m) => m.id === manual.id)
+            ?.parameterPolicy.fields.find((f) => f.key === 'reasoningEffort')
+            ?.options,
+        ).toEqual(['low', 'high']);
         const conversationResponse = await userRequest('/conversations', {
           method: 'POST',
           body: JSON.stringify({
             defaultProviderModelId: manual.id,
             requestTraceLimit: 0,
+            generationParameters: { reasoningEffort: 'low' },
           }),
         });
         expect(conversationResponse.status).toBe(201);
@@ -620,7 +731,7 @@ describe('N07 real admin HTTP with isolated PostgreSQL and local mock Provider',
               settingsRevision: '1',
               content: 'Question',
               providerModelId: manual.id,
-              parameters: {},
+              parameters: { reasoningEffort: 'low' },
             }),
           },
         );
@@ -630,6 +741,25 @@ describe('N07 real admin HTTP with isolated PostgreSQL and local mock Provider',
           () => held.length,
           (length) => length === 1,
         );
+        await until(
+          () => providerBodies.at(-1)?.reasoning_effort,
+          (value) => value === 'low',
+        );
+        expect(providerBodies.at(-1)).toHaveProperty('max_completion_tokens');
+        expect(providerBodies.at(-1)).not.toHaveProperty('temperature');
+        expect(
+          (
+            await sql`SELECT model_reasoning_snapshot FROM chat_jobs WHERE id=${job.id}`
+          )[0]?.model_reasoning_snapshot,
+        ).toEqual(reasoningConfig);
+        expect(
+          (
+            await adminRequest(`/admin/provider-models/${manual.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ reasoningConfig: null }),
+            })
+          ).status,
+        ).toBe(409);
         const blockedUpdate = await adminRequest(
           `/admin/provider-connections/${connection.id}`,
           {
@@ -717,6 +847,7 @@ describe('N07 real admin HTTP with isolated PostgreSQL and local mock Provider',
           status: 'completed',
           usage_known: false,
         });
+        expect(providerBodies.at(-1)).not.toHaveProperty('reasoning_effort');
         const changed = await adminRequest(
           `/admin/provider-connections/${connection.id}`,
           {

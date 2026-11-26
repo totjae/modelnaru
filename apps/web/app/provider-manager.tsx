@@ -3,6 +3,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { CustomProviderForm } from './custom-provider-form';
+import { CustomModelForm } from './custom-model-form';
+import {
+  ModelReasoningForm,
+  type ModelReasoningConfig,
+} from './model-reasoning-form';
 import { ProviderDiagnostics } from './provider-diagnostics';
 import { csrfToken } from './client-auth';
 
@@ -23,7 +28,8 @@ interface ProviderTemplate {
   supportLevel: 'coming_soon' | 'compatible' | 'experimental' | 'verified';
 }
 
-interface ProviderModel {
+export interface ProviderModel {
+  reasoningConfig?: ModelReasoningConfig | null;
   imageTokenEstimate: number | null;
   contextWindow: number | null;
   displayName: string | null;
@@ -71,10 +77,13 @@ function providerError(status: number, code?: string): string {
   if (code === 'PROVIDER_TEMPLATE_UNAVAILABLE')
     return '아직 등록을 지원하지 않는 Provider입니다.';
 
-  if (code === 'PROVIDER_CONNECTION_BUSY')
+  if (code === 'PROVIDER_IN_USE' || code === 'PROVIDER_CONNECTION_BUSY')
     return '활성 작업이 끝난 뒤 연결을 변경하세요.';
+  if (code === 'PROVIDER_MODEL_READ_ONLY')
+    return '내장 Provider의 모델 정보는 수정하거나 삭제할 수 없습니다.';
   if (status === 401) return '세션이 만료되었습니다. 다시 로그인하세요.';
-  if (status === 409) return '같은 이름의 Provider 연결이 이미 있습니다.';
+  if (status === 409)
+    return '같은 이름·모델 ID가 있거나 연결이 변경됐습니다. 새로고침 후 다시 저장하세요.';
   if (status === 403) return '관리자 보안 검증에 실패했습니다.';
   return 'Provider 요청을 처리하지 못했습니다.';
 }
@@ -129,8 +138,140 @@ export function ProviderManager() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
-  const [imageDrafts, setImageDrafts] = useState<Record<string, string>>({});
-  const [imageEditors, setImageEditors] = useState<Record<string, boolean>>({});
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editingModel, setEditingModel] = useState<string | null>(null);
+  const [modelQueries, setModelQueries] = useState<Record<string, string>>({});
+  function filteredModels(connection: ProviderConnection) {
+    const query = (modelQueries[connection.id] ?? '').trim().toLowerCase();
+    return connection.models.filter(
+      (m) =>
+        m.modelId.toLowerCase().includes(query) ||
+        (m.displayName ?? '').toLowerCase().includes(query),
+    );
+  }
+
+  async function deleteModel(connectionId: string, model: ProviderModel) {
+    if (
+      !window.confirm(
+        `${model.displayName || model.modelId} 모델을 삭제할까요?\n기존 대화·사용량 기록은 유지됩니다. 이 모델의 요약·제목 및 템플릿 모델 선택은 해제됩니다. 기존 대화에서는 다른 모델을 선택해야 합니다. 모델 목록을 다시 조회해도 자동 복구되지 않습니다.`,
+      )
+    )
+      return;
+    setBusy(model.id);
+    setError('');
+    setNotice('');
+    try {
+      const response = await mutation(
+        `/api/admin/provider-models/${model.id}`,
+        'DELETE',
+      );
+      if (!response.ok) {
+        setError(await responseError(response));
+        return;
+      }
+      setConnections((current) =>
+        current.map((c) =>
+          c.id === connectionId
+            ? { ...c, models: c.models.filter((m) => m.id !== model.id) }
+            : c,
+        ),
+      );
+      setNotice('모델을 삭제했습니다.');
+    } catch {
+      setError('모델을 삭제하지 못했습니다.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function savedConnection(value: ProviderConnection) {
+    setConnections((current) =>
+      current.map((c) => (c.id === value.id ? value : c)),
+    );
+    setEditing(null);
+    setNotice(`${value.name} 연결을 저장했습니다.`);
+  }
+
+  async function editBuiltin(
+    event: FormEvent<HTMLFormElement>,
+    connection: ProviderConnection,
+  ) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const text = (name: string) => {
+      const value = data.get(name);
+      return typeof value === 'string' ? value.trim() : '';
+    };
+    const key = text('apiKey');
+    setBusy(connection.id);
+    setError('');
+    try {
+      const response = await mutation(
+        `/api/admin/provider-connections/${connection.id}`,
+        'PATCH',
+        {
+          name: text('name'),
+          ...(key ? { apiKey: key } : {}),
+        },
+      );
+      if (!response.ok) throw new Error(await responseError(response));
+      savedConnection((await response.json()) as ProviderConnection);
+    } catch (failure) {
+      setError(
+        failure instanceof Error ? failure.message : '저장하지 못했습니다.',
+      );
+    } finally {
+      const input = form.elements.namedItem('apiKey');
+      if (input instanceof HTMLInputElement) input.value = '';
+      setBusy(null);
+    }
+  }
+
+  async function deleteConnection(connection: ProviderConnection) {
+    setBusy(connection.id);
+    setError('');
+    setNotice('');
+    try {
+      const response = await fetch(
+        `/api/admin/provider-connections/${connection.id}/deletion-impact`,
+        { credentials: 'same-origin', cache: 'no-store' },
+      );
+      if (!response.ok) throw new Error(await responseError(response));
+      const impact = (await response.json()) as {
+        name: string;
+        modelCount: number;
+        conversationCount: number;
+        templateCount: number;
+        usedForSummary: boolean;
+        usedForTitle: boolean;
+      };
+      if (
+        !window.confirm(
+          `${impact.name} 연결을 삭제할까요?\n모델 ${impact.modelCount}개가 목록에서 제거되고 API 키가 폐기됩니다.\n선택한 대화 ${impact.conversationCount}개 · 추천 템플릿 ${impact.templateCount}개\n자동 요약 ${impact.usedForSummary ? '지정 해제' : '미사용'} · 자동 제목 ${impact.usedForTitle ? '지정 해제' : '미사용'}\n기존 대화와 사용량 기록은 보존됩니다. 대화 모델은 다시 선택해야 합니다.`,
+        )
+      )
+        return;
+      const deleted = await mutation(
+        `/api/admin/provider-connections/${connection.id}`,
+        'DELETE',
+      );
+      if (!deleted.ok) throw new Error(await responseError(deleted));
+      setConnections((current) =>
+        current.filter((c) => c.id !== connection.id),
+      );
+      setEditing(null);
+      setNotice(
+        `${connection.name} 연결을 삭제했습니다. 기존 대화 기록은 유지됩니다.`,
+      );
+    } catch (failure) {
+      setError(
+        failure instanceof Error ? failure.message : '삭제하지 못했습니다.',
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
 
   const registrable = useMemo(
     () => templates.filter((template) => template.canRegister),
@@ -279,9 +420,13 @@ export function ProviderManager() {
     model: ProviderModel,
     patch: {
       isEnabled?: boolean;
-      imageTokenEstimate?: number | null;
       supportsImageInput?: boolean;
       supportsWebSearch?: boolean;
+      modelId?: string;
+      displayName?: string | null;
+      contextWindow?: number | null;
+      maxOutputTokens?: number | null;
+      reasoningConfig?: ModelReasoningConfig | null;
     },
   ) {
     setBusy(model.id);
@@ -298,13 +443,7 @@ export function ProviderManager() {
         return;
       }
       const updated = (await response.json()) as ProviderModel;
-      if ('imageTokenEstimate' in patch) {
-        setImageDrafts((current) => {
-          const next = { ...current };
-          delete next[model.id];
-          return next;
-        });
-      }
+      if ('modelId' in patch) setEditingModel(null);
 
       setConnections((current) =>
         current.map((connection) =>
@@ -474,6 +613,17 @@ export function ProviderManager() {
                   <div className="row-actions">
                     <button
                       type="button"
+                      disabled={!!busy}
+                      onClick={() =>
+                        setEditing(
+                          editing === connection.id ? null : connection.id,
+                        )
+                      }
+                    >
+                      {editing === connection.id ? '수정 닫기' : '수정'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() =>
                         setExpanded(
                           expanded === connection.id ? null : connection.id,
@@ -496,22 +646,62 @@ export function ProviderManager() {
                     >
                       {connection.isEnabled ? '비활성화' : '활성화'}
                     </button>
+                    <button
+                      type="button"
+                      className="danger-button"
+                      disabled={!!busy}
+                      onClick={() => deleteConnection(connection)}
+                    >
+                      삭제
+                    </button>
                   </div>
                 </div>
+                {editing === connection.id &&
+                  (connection.kind === 'custom' ? (
+                    <CustomProviderForm
+                      connection={connection}
+                      onSaved={savedConnection}
+                      onCancel={() => setEditing(null)}
+                    />
+                  ) : (
+                    <form
+                      className="n11-form"
+                      onSubmit={(event) => editBuiltin(event, connection)}
+                    >
+                      <fieldset disabled={busy === connection.id}>
+                        <label>
+                          연결 이름
+                          <input
+                            name="name"
+                            defaultValue={connection.name}
+                            required
+                            maxLength={100}
+                          />
+                        </label>
+                        {templates.find((t) => t.id === connection.templateId)
+                          ?.authType !== 'none' && (
+                          <label>
+                            새 API 키
+                            <input
+                              name="apiKey"
+                              type="password"
+                              autoComplete="new-password"
+                              maxLength={4096}
+                              placeholder="유지하려면 비워두세요"
+                            />
+                          </label>
+                        )}
+                        <button type="submit">연결 저장</button>
+                        <button type="button" onClick={() => setEditing(null)}>
+                          취소
+                        </button>
+                      </fieldset>
+                    </form>
+                  ))}
                 {expanded === connection.id && (
                   <div className="provider-model-list">
                     {connection.kind === 'custom' && (
                       <>
-                        <CustomProviderForm
-                          connection={connection}
-                          onSaved={(value) => {
-                            setConnections((current) =>
-                              current.map((c) =>
-                                c.id === value.id ? value : c,
-                              ),
-                            );
-                          }}
-                        />
                         <ProviderDiagnostics
                           key={JSON.stringify(connection.diagnostics)}
                           connection={connection}
@@ -519,7 +709,29 @@ export function ProviderManager() {
                         />
                       </>
                     )}
-                    {[...connection.models]
+                    <label>
+                      모델 검색
+                      <input
+                        type="search"
+                        maxLength={255}
+                        placeholder="모델 ID 또는 표시 이름"
+                        value={modelQueries[connection.id] ?? ''}
+                        onChange={(event) =>
+                          setModelQueries((current) => ({
+                            ...current,
+                            [connection.id]: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
+                    <small role="status">
+                      {filteredModels(connection).length} /{' '}
+                      {connection.models.length}개 모델
+                    </small>
+                    {filteredModels(connection).length === 0 && (
+                      <p>일치하는 모델이 없습니다.</p>
+                    )}
+                    {filteredModels(connection)
                       .sort(
                         (a, b) =>
                           modelNames.compare(
@@ -544,6 +756,42 @@ export function ProviderManager() {
                             </strong>
                             <small>{model.modelId}</small>
                           </div>
+                          {connection.kind === 'custom' && (
+                            <div className="row-actions">
+                              <button
+                                type="button"
+                                disabled={!!busy}
+                                onClick={() =>
+                                  setEditingModel(
+                                    editingModel === model.id ? null : model.id,
+                                  )
+                                }
+                              >
+                                모델 수정
+                              </button>
+                              <button
+                                type="button"
+                                className="danger-button"
+                                disabled={!!busy}
+                                onClick={() =>
+                                  deleteModel(connection.id, model)
+                                }
+                              >
+                                모델 삭제
+                              </button>
+                            </div>
+                          )}
+                          {connection.kind === 'custom' &&
+                            editingModel === model.id && (
+                              <CustomModelForm
+                                model={model}
+                                busy={!!busy}
+                                onCancel={() => setEditingModel(null)}
+                                onSave={(patch) =>
+                                  updateModel(connection.id, model, patch)
+                                }
+                              />
+                            )}
                           <label className="provider-model-capability">
                             <input
                               type="checkbox"
@@ -553,103 +801,27 @@ export function ProviderManager() {
                                   supportsImageInput: event.target.checked,
                                 })
                               }
-                              disabled={
-                                !model.isAvailable ||
-                                busy === model.id ||
-                                (model.imageTokenEstimate == null &&
-                                  !model.supportsImageInput)
-                              }
+                              disabled={!model.isAvailable || busy === model.id}
                             />
                             이미지 입력
                           </label>
-                          <details
-                            className="model-image-settings"
-                            open={!!imageEditors[model.id]}
-                            onToggle={(event) => {
-                              const open = event.currentTarget.open;
-                              setImageEditors((current) =>
-                                current[model.id] === open
-                                  ? current
-                                  : { ...current, [model.id]: open },
-                              );
-                            }}
-                          >
-                            <summary>
-                              이미지 설정 ·{' '}
-                              {model.imageTokenEstimate == null
-                                ? '미설정'
-                                : `${model.imageTokenEstimate.toLocaleString('ko')} 토큰`}
-                            </summary>
-                            <form
-                              onSubmit={(event) => {
-                                event.preventDefault();
-                                const value = new FormData(
-                                  event.currentTarget,
-                                ).get('imageTokenEstimate');
-                                const estimate =
-                                  typeof value === 'string' && value.trim()
-                                    ? Number(value)
-                                    : null;
-                                if (
-                                  estimate !== null &&
-                                  (!Number.isInteger(estimate) ||
-                                    estimate < 1024 ||
-                                    estimate > 2147483647)
-                                ) {
-                                  setError(
-                                    '이미지 예약 토큰은 1,024~2,147,483,647 범위의 정수여야 합니다.',
-                                  );
-                                  return;
-                                }
-                                void updateModel(connection.id, model, {
-                                  imageTokenEstimate: estimate,
-                                  ...(estimate === null
-                                    ? { supportsImageInput: false }
-                                    : {}),
-                                });
-                              }}
-                            >
-                              <label>
-                                이미지 한 장당 예약 토큰
-                                <input
-                                  name="imageTokenEstimate"
-                                  type="number"
-                                  min={1024}
-                                  max={2147483647}
-                                  step={1}
-                                  value={
-                                    imageDrafts[model.id] ??
-                                    model.imageTokenEstimate ??
-                                    ''
-                                  }
-                                  onChange={(event) =>
-                                    setImageDrafts((current) => ({
-                                      ...current,
-                                      [model.id]: event.target.value,
-                                    }))
-                                  }
-                                  disabled={
-                                    !model.isAvailable || busy === model.id
-                                  }
-                                />
-                              </label>
-                              <small>
-                                {model.imageTokenEstimate == null
-                                  ? '미설정: 이미지 요청 불가. 검증한 예약값을 저장한 뒤 이미지 입력을 켜세요.'
-                                  : '이미지 한 장마다 이 값으로 컨텍스트를 예약합니다.'}{' '}
-                                비우고 저장하면 이미지 입력도 꺼집니다.
-                              </small>
-                              <button
-                                type="submit"
-                                disabled={
-                                  !model.isAvailable || busy === model.id
-                                }
-                              >
-                                이미지 예약값 저장
-                              </button>
-                            </form>{' '}
-                          </details>
-
+                          <ModelReasoningForm
+                            key={JSON.stringify(model.reasoningConfig ?? null)}
+                            value={model.reasoningConfig ?? null}
+                            protocol={
+                              connection.templateId === 'anthropic'
+                                ? 'anthropic'
+                                : connection.templateId === 'google'
+                                  ? 'gemini'
+                                  : 'openai'
+                            }
+                            busy={!!busy || !model.isAvailable}
+                            onSave={(reasoningConfig) =>
+                              updateModel(connection.id, model, {
+                                reasoningConfig,
+                              })
+                            }
+                          />
                           <label className="provider-model-capability">
                             <input
                               type="checkbox"

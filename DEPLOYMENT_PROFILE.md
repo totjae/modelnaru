@@ -1,5 +1,9 @@
 # 1차 운영 환경 프로필
 
+## R4 로컬 백업 프로필 (2026-11-26, 로컬 구현·검증 완료)
+
+백업 정책 원장은 DEPLOYMENT_RUNBOOK R4-BACKUP이다. 로컬 정상7세트, 선택적 매일 host03:00 systemd timer를 제공하되 운영 예약/외부 저장은 미설정이다. 복구 시험 PostgreSQL은CPU0.5/512MiB, credential verifier는CPU0.5/256MiB로 제한한다. 아래 초기 외부 backup 미구성 정책은 유지하며, 과거 config/master key를 DB dump에 포함하지 않는 정책은 현재도 dump 단독에 적용한다. 새 복구 **세트**에는 별도 private 파일로 함께 보존한다.
+
 ## Git 배포 대상 (2026-10-02 전환 작업)
 
 새 root /home/totquf4171/modelnaru-git, project modelnaru-git, branch codex/refactor-v2. 상태는 IMPLEMENTATION_STATUS.md GIT-RESET, 운영 명령은 README.md Git 절을 따른다. 기존 N14 자원 한도는 deploy/compose.production.yaml로 버전 관리한다. host Nginx/TLS·loopback32432는 유지하고 DB/admin/Provider key를 새로 생성한다. 기존 ModelNaru2곳과 N04 시험 DB는 새 인수 후 제거 대상이다.

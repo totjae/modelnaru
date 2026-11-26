@@ -220,6 +220,8 @@ describe('N07 custom Provider isolated PostgreSQL', () => {
               credential: key,
               credentialHint: '-key',
               connectionChanged: true,
+              expectedVersion: (await repository.findCustom(created.id))!
+                .version,
             },
             audit,
           ),
@@ -234,6 +236,7 @@ describe('N07 custom Provider isolated PostgreSQL', () => {
             credential: key,
             credentialHint: '-key',
             connectionChanged: true,
+            expectedVersion: (await repository.findCustom(created.id))!.version,
           },
           audit,
         );

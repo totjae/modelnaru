@@ -1,5 +1,22 @@
 # ModelNaru Provider 계약 시험
 
+## R4-COMPARE — 격리 비교 계약 (2026-11-27, 구현·검증 완료)
+
+기준 CHAT_STATE_SPEC R4-COMPARE·AI_INTEGRATION_SPEC. 실제 API 프로세스와 PostgreSQL, loopback SSE mock으로 동일 입력/시각, A→B 순차, 두 예약 원자성, 실패/중지/세션/재시작, 결과 선택/출처/내보내기를 검증한다. 외부 Provider 요청은 시험 shim이 명시한 목적지만 loopback으로 치환하고 나머지는 거부한다. 실키/유료 호출 성공을 주장하지 않는다. 각 protocol의 framing/citation/parameter 변환 기존 시험을 함께 유지한다. 정확한 완료 결과·실패 보완은 TEST_PLAN R4-08 원장이다.
+
+## R4-CITATIONS fixture (2026-11-27, 구현·검증 완료)
+
+AI_INTEGRATION_SPEC R4-CITATIONS의 공식 문서 근거로 OpenAI 호환 delta.annotations/url_citation, Anthropic citations_delta 및 초기 text citations, Gemini groundingChunks.web를 고정 fixture로 검증한다. raw 본문 URL·출처 없음·손상 item·HTML/암호화 metadata는 출처로 추가하지 않는다. UTF-8/중복/unsafe URL/상한과 실제 loopback HTTP wire→DB→GET/export까지 검사한다. 실키 호출 검증은 이번 범위 밖이다.
+
+
+## R4-REASONING (2026-11-26, 검증 완료)
+
+기준 계약은 AI_INTEGRATION_SPEC R4-REASONING. 기존 API protocol을 유지하며 OpenAI 호환 별칭/none/출력 필드/sampling, Gemini level/budget0·배타 입력, Claude adaptive/manualbudget·출력 경계와 미설정 미전송을 fixture로 검사한다. DB에서는 동기화 후 설정 유지·사용자/게스트/요약 목록 전달·대화 저장/템플릿 적용·정책 변경 후 기존 설정 보존·job version 충돌/snapshot을 검사한다. 실제 결과는 TEST_PLAN R4-03에 기록하며 paid Provider 인증이나 운영 배포 검증으로 해석하지 않는다.
+
+## R4-MODEL 커스텀 관리 (2026-11-26)
+
+실제 격리 PostgreSQL에서 manual/discovered 정보 수정·삭제, builtin 거부, 동기화 override/삭제 제외 유지, 명시 재등록 새 UUID, legacy 행의 migration 전후 보존과 호출 경합을 검증한다. 로컬 HTTP mock의 키 없음/키 있음 연결·동기화·실행 회귀를 함께 확인한다. 실제 결과/명령/실패 이력은 TEST_PLAN R4-02M이 원장이고 외부 Provider 실호출 지원을 인증한 결과는 아니다.
+
 ## R3 파라미터 회귀 (2026-11-05)
 
 context-budget/provider-parameter-policy/chat-streaming fixture와 전체 API suite를 실행했다. 미설정8192/작은 모델 한도, 명시16384 보존, 알려진 상한 초과 거부, 한도 null,0/false/stop 배열 및 native Anthropic/Gemini/NovelAI 매핑·중계 미지원 제외를 검사했다. 전체245개 통과는 로컬 mock/격리 PostgreSQL 근거이며 실제 외부 Provider의 모델별 지원 확인이 아니다. 명령·환경 오류·재실행·미검증은 TEST_PLAN R3가 원장이다.

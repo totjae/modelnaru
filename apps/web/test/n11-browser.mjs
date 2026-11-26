@@ -51,6 +51,8 @@ let principal = null,
   titleFail = false,
   providerFail = false;
 let modelSaveFail = false;
+let providerMutationBusy = false;
+const providerEdits = [];
 let title = { providerModelId: null, version: '1' };
 const model = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -297,6 +299,7 @@ const gateway = createServer(async (req, res) => {
       ...model,
       id: '44444444-4444-4444-8444-444444444444',
       modelId: body.modelId,
+      displayName: body.displayName ?? null,
       isEnabled: false,
     });
     return json(res, connections[0].models.at(-1));
@@ -323,12 +326,40 @@ const gateway = createServer(async (req, res) => {
     path.startsWith('/api/admin/provider-connections/') &&
     req.method === 'PATCH'
   ) {
+    if (providerMutationBusy)
+      return json(res, { error: { code: 'PROVIDER_IN_USE' } }, 409);
+    providerEdits.push(body);
     const c = connections.find((c) => path.endsWith(c.id));
     Object.assign(c, {
       name: body.name ?? c.name,
       isEnabled: body.isEnabled ?? c.isEnabled,
+      authMode: body.authMode ?? c.authMode,
     });
     return json(res, c);
+  }
+  if (path.endsWith('/deletion-impact')) {
+    const c = connections.find((c) => path.includes('/' + c.id + '/'));
+    assert(c);
+    return json(res, {
+      name: c.name,
+      modelCount: c.models.length,
+      conversationCount: 1,
+      templateCount: 1,
+      usedForSummary: true,
+      usedForTitle: true,
+    });
+  }
+  if (
+    path.startsWith('/api/admin/provider-connections/') &&
+    req.method === 'DELETE'
+  ) {
+    if (providerMutationBusy)
+      return json(res, { error: { code: 'PROVIDER_IN_USE' } }, 409);
+    const index = connections.findIndex((c) => path.endsWith('/' + c.id));
+    assert(index >= 0);
+    connections.splice(index, 1);
+    res.writeHead(204);
+    return res.end();
   }
   if (path.startsWith('/api/admin/provider-models/')) {
     if (
@@ -344,6 +375,14 @@ const gateway = createServer(async (req, res) => {
       .flatMap((c) => c.models)
       .find((m) => path.endsWith('/' + m.id));
     assert(target);
+    if (req.method === 'DELETE') {
+      if (providerMutationBusy)
+        return json(res, { error: { code: 'PROVIDER_IN_USE' } }, 409);
+      for (const c of connections)
+        c.models = c.models.filter((m) => m.id !== target.id);
+      res.writeHead(204);
+      return res.end();
+    }
     Object.assign(target, body);
     return json(res, target);
   }
@@ -664,78 +703,35 @@ try {
       has: page.locator('small').filter({ hasText: /^fixture-model$/ }),
     })
     .first();
-  assert.equal(await modelRow.locator('details').getAttribute('open'), null);
-  await modelRow.locator('summary').click();
-  const estimateInput = modelRow.getByRole('spinbutton', {
-    name: '이미지 한 장당 예약 토큰',
-  });
+  assert.equal(await modelRow.locator('.model-image-settings').count(), 0);
   const imageToggle = modelRow.getByLabel('이미지 입력', { exact: true });
-  assert.equal(await imageToggle.isDisabled(), true);
-  assert.throws(
-    () => contextBudget(model, 8192, 1024, 1),
-    /CHAT_IMAGE_BUDGET_UNKNOWN/,
-  );
-  const saves = () =>
-    requests.filter((r) => r.path.startsWith('/api/admin/provider-models/'))
-      .length;
-  const invalidBefore = saves();
-  for (const invalid of ['1023', '1024.5', '2147483648']) {
-    await estimateInput.fill(invalid);
-    await modelRow.getByRole('button', { name: '이미지 예약값 저장' }).click();
-    assert.equal(saves(), invalidBefore);
-  }
-  await estimateInput.fill('2048');
+  assert.equal(model.imageTokenEstimate, null);
+  assert.equal(await imageToggle.isDisabled(), false);
   modelSaveFail = true;
-  await modelRow.getByRole('button', { name: '이미지 예약값 저장' }).click();
+  await imageToggle.click();
   await page
     .getByText('Provider 요청을 처리하지 못했습니다.', { exact: true })
     .waitFor();
-  assert.equal(await estimateInput.inputValue(), '2048');
-  assert.equal(model.imageTokenEstimate, null);
+  assert.equal(await imageToggle.isChecked(), false);
+  assert.equal(model.supportsImageInput, false);
   modelSaveFail = false;
-  await modelRow.getByRole('button', { name: '이미지 예약값 저장' }).click();
-  await imageToggle.waitFor();
-  await page.waitForFunction(
-    () =>
-      !document.querySelector('.provider-model input[type=checkbox]').disabled,
-  );
-  assert.equal(model.imageTokenEstimate, 2048);
-  const imageSaved = page.waitForResponse(
-    (response) =>
-      response.url().includes('/api/admin/provider-models/') &&
-      response.request().method() === 'PATCH' &&
-      response.ok(),
-  );
   await imageToggle.click();
-  await imageSaved;
   await page.waitForFunction(
     () =>
       document.querySelector('.provider-model input[type=checkbox]').checked,
   );
-  assert.equal(contextBudget(model, 8192, 1024, 1).input, 4096);
-  await page.getByRole('button', { name: '새로고침', exact: true }).click();
-  await estimateInput.waitFor();
-  assert.equal(await estimateInput.inputValue(), '2048');
-  await estimateInput.fill('');
-  await modelRow.getByRole('button', { name: '이미지 예약값 저장' }).click();
-  await page.waitForFunction(
-    () =>
-      document.querySelector('.provider-model input[type=checkbox]').disabled,
-  );
+  assert.equal(model.supportsImageInput, true);
   assert.equal(model.imageTokenEstimate, null);
-  assert.equal(model.supportsImageInput, false);
-  assert.throws(
-    () => contextBudget(model, 8192, 1024, 1),
-    /CHAT_IMAGE_BUDGET_UNKNOWN/,
-  );
-  await estimateInput.fill('1024');
-  await modelRow.getByRole('button', { name: '이미지 예약값 저장' }).click();
+  assert.equal(contextBudget(model, 8192, 1024, 1, 2048).input, 4096);
+  await page.getByRole('button', { name: '새로고침', exact: true }).click();
+  await imageToggle.waitFor();
+  assert.equal(await imageToggle.isChecked(), true);
+  await imageToggle.click();
   await page.waitForFunction(
     () =>
-      !document.querySelector('.provider-model input[type=checkbox]').disabled,
+      !document.querySelector('.provider-model input[type=checkbox]').checked,
   );
-  assert.equal(model.imageTokenEstimate, 1024);
-  await estimateInput.fill('4096');
+  assert.equal(model.supportsImageInput, false);
   const extraModels = [
     ['sort-z', 'z-model', 'Model 10'],
     ['sort-a', 'a-model', 'model 2'],
@@ -759,8 +755,6 @@ try {
   await page
     .getByText('모델 목록을 동기화했습니다.', { exact: false })
     .waitFor();
-  assert.equal(await estimateInput.inputValue(), '4096');
-  assert.notEqual(await modelRow.locator('details').getAttribute('open'), null);
   const sorted = await page
     .locator('.provider-card')
     .first()
@@ -788,10 +782,7 @@ try {
         el.textContent.includes('사용 중'),
     ),
   );
-  assert.equal(await estimateInput.inputValue(), '4096');
-  await estimateInput.fill('1024');
-  await shot('image-budget-1440');
-  await modelRow.locator('summary').click();
+  await shot('image-capability-1440');
   await page
     .locator('.provider-card')
     .first()
@@ -806,12 +797,11 @@ try {
     .first()
     .screenshot({ path: resolve(output, 'models-collapsed-1440.png') });
   shots.push('models-collapsed-1440');
-  await modelRow.locator('summary').click();
 
   await page.setViewportSize({ width: 390, height: 900 });
-  await estimateInput.scrollIntoViewIfNeeded();
-  assert.equal(await estimateInput.inputValue(), '1024');
-  await shot('image-budget-390');
+  await imageToggle.scrollIntoViewIfNeeded();
+  assert.equal(await imageToggle.isDisabled(), false);
+  await shot('image-capability-390');
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.getByRole('button', { name: '네트워크 시험' }).click();
   await page.getByText('네트워크: 접속 가능', { exact: true }).waitFor();
@@ -832,12 +822,198 @@ try {
   await page.getByRole('button', { name: '비용 확인 후 실행' }).click();
   await page.getByText('채팅: 채팅 확인', { exact: true }).waitFor();
   await page.getByText('수동 모델 추가', { exact: true }).click();
+  const reasoningPanel = modelRow.locator('.model-reasoning-settings');
+  await reasoningPanel.locator('summary').click();
+  await reasoningPanel
+    .getByLabel('추론 지원 방식', { exact: true })
+    .selectOption('openai-effort');
+  assert.deepEqual(
+    await reasoningPanel
+      .getByLabel('추론 지원 방식', { exact: true })
+      .locator('option')
+      .evaluateAll((items) => items.map((el) => el.value)),
+    ['auto', 'unsupported', 'openai-effort'],
+  );
+  await reasoningPanel.getByLabel('medium', { exact: true }).uncheck();
+  await reasoningPanel.getByLabel('none', { exact: true }).check();
+  await reasoningPanel
+    .getByLabel('출력 한도 전송 방식', { exact: true })
+    .selectOption('max_completion_tokens');
+  modelSaveFail = true;
+  await reasoningPanel
+    .getByRole('button', { name: '추론 설정 저장', exact: true })
+    .click();
+  await page
+    .getByText('Provider 요청을 처리하지 못했습니다.', { exact: true })
+    .waitFor();
+  assert.equal(
+    await reasoningPanel.getByLabel('none', { exact: true }).isChecked(),
+    true,
+  );
+  modelSaveFail = false;
+  await reasoningPanel
+    .getByRole('button', { name: '추론 설정 저장', exact: true })
+    .click();
+  await reasoningPanel
+    .locator('summary')
+    .filter({ hasText: 'OpenAI 호환 추론 수준' })
+    .waitFor();
+  await reasoningPanel.locator('summary').click();
+  assert.equal(
+    await reasoningPanel.getByLabel('medium', { exact: true }).isChecked(),
+    false,
+  );
+  assert.equal(
+    await reasoningPanel.getByLabel('none', { exact: true }).isChecked(),
+    true,
+  );
+  assert.equal(
+    await reasoningPanel
+      .getByLabel('출력 한도 전송 방식', { exact: true })
+      .inputValue(),
+    'max_completion_tokens',
+  );
+  assert.deepEqual(model.reasoningConfig.options, ['none', 'low', 'high']);
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await reasoningPanel.scrollIntoViewIfNeeded();
+      await shot(`model-reasoning-${theme}-${width}`);
+    }
+  }
+  await reasoningPanel.locator('summary').click();
   await page.getByLabel('모델 ID', { exact: true }).fill('manual-model');
   await page.getByRole('button', { name: '모델 추가', exact: true }).click();
   await page
     .locator('.provider-model small')
     .filter({ hasText: 'manual-model' })
     .waitFor();
+  const customCard = page.locator('.provider-card').first();
+  const manualRow = customCard
+    .locator('.provider-model')
+    .filter({ hasText: 'manual-model' });
+  await manualRow
+    .getByRole('button', { name: '모델 수정', exact: true })
+    .click();
+  const modelForm = customCard.locator('.custom-model-form');
+  await modelForm.getByLabel('모델 ID', { exact: true }).fill('GP-manual');
+  await modelForm.getByLabel('표시 이름', { exact: true }).fill('한글 [모델]');
+  await modelForm.getByLabel('컨텍스트 한도', { exact: true }).fill('32768');
+  await modelForm.getByLabel('출력 토큰 한도', { exact: true }).fill('');
+  modelSaveFail = true;
+  await modelForm
+    .getByRole('button', { name: '모델 저장', exact: true })
+    .click();
+  await customCard
+    .locator('.custom-model-form button[type="submit"]')
+    .waitFor({ state: 'visible' });
+  await page
+    .getByText('Provider 요청을 처리하지 못했습니다.', { exact: true })
+    .waitFor();
+  assert.equal(
+    await modelForm.getByLabel('모델 ID', { exact: true }).inputValue(),
+    'GP-manual',
+  );
+  modelSaveFail = false;
+  await modelForm
+    .getByRole('button', { name: '모델 저장', exact: true })
+    .click();
+  await customCard
+    .locator('.provider-model small')
+    .filter({ hasText: 'GP-manual' })
+    .waitFor();
+  const search = customCard.getByLabel('모델 검색', { exact: true });
+  const beforeFilter = requests.length;
+  for (const query of ['gp', ' GP ', '한글', '[']) {
+    await search.fill(query);
+    assert.equal(await customCard.locator('.provider-model').count(), 1);
+    assert.ok(
+      (await customCard.locator('.provider-model').innerText()).includes(
+        'GP-manual',
+      ),
+    );
+  }
+  for (const query of ['%', 'no-model-match']) {
+    await search.fill(query);
+    await customCard
+      .getByText('일치하는 모델이 없습니다.', { exact: true })
+      .waitFor();
+    assert.equal(await customCard.locator('.provider-model').count(), 0);
+  }
+  assert.equal(requests.length, beforeFilter);
+  await search.fill('gp');
+  await customCard
+    .getByRole('button', { name: '모델 접기', exact: true })
+    .click();
+  await customCard
+    .getByRole('button', { name: '모델 관리', exact: true })
+    .click();
+  assert.equal(await search.inputValue(), 'gp');
+  for (const theme of ['dark', 'light']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await search.scrollIntoViewIfNeeded();
+      await shot(`custom-model-filter-${theme}-${width}`);
+      await customCard
+        .getByRole('button', { name: '모델 수정', exact: true })
+        .click();
+      await modelForm.scrollIntoViewIfNeeded();
+      await shot(`custom-model-edit-${theme}-${width}`);
+      await modelForm
+        .getByRole('button', { name: '취소', exact: true })
+        .click();
+    }
+  }
+  const editedRow = customCard
+    .locator('.provider-model')
+    .filter({ hasText: 'GP-manual' });
+  const beforeDelete = requests.filter((r) => r.method === 'DELETE').length;
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await editedRow
+    .getByRole('button', { name: '모델 삭제', exact: true })
+    .click();
+  assert.equal(
+    requests.filter((r) => r.method === 'DELETE').length,
+    beforeDelete,
+  );
+  providerMutationBusy = true;
+  page.once('dialog', (dialog) => dialog.accept());
+  await editedRow
+    .getByRole('button', { name: '모델 삭제', exact: true })
+    .click();
+  await page
+    .getByText('활성 작업이 끝난 뒤 연결을 변경하세요.', { exact: true })
+    .waitFor();
+  assert.equal(await editedRow.count(), 1);
+  providerMutationBusy = false;
+  page.once('dialog', (dialog) => dialog.accept());
+  await editedRow
+    .getByRole('button', { name: '모델 삭제', exact: true })
+    .click();
+  await customCard
+    .getByText('일치하는 모델이 없습니다.', { exact: true })
+    .waitFor();
+  await search.fill('');
+  // Discovered custom models expose the same editing path.
+  const discoveredRow = customCard
+    .locator('.provider-model')
+    .filter({ hasText: 'fixture-model' });
+  await discoveredRow
+    .getByRole('button', { name: '모델 수정', exact: true })
+    .click();
+  await modelForm
+    .getByLabel('표시 이름', { exact: true })
+    .fill('수정한 조회 모델');
+  await modelForm
+    .getByRole('button', { name: '모델 저장', exact: true })
+    .click();
+  await customCard.getByText('수정한 조회 모델', { exact: true }).waitFor();
   await page.getByText('커스텀·로컬 Provider 등록', { exact: true }).click();
   const form = page.locator('.custom-provider').first();
   await form.getByLabel('연결 이름').fill('추가 연결');
@@ -852,7 +1028,11 @@ try {
     !(await page.locator('.provider-list').innerText()).includes('192.0.2.1'),
   );
   const editForm = page.locator('.provider-list .custom-provider').first();
-  await editForm.locator('summary').click();
+  await page
+    .locator('.provider-card')
+    .first()
+    .getByRole('button', { name: '수정', exact: true })
+    .click();
   await editForm.getByLabel('연결 이름').fill('수정한 연결');
   await editForm
     .getByRole('combobox', { name: /^인증/ })
@@ -862,10 +1042,86 @@ try {
   await page
     .getByRole('heading', { name: '수정한 연결', exact: true })
     .waitFor();
+  await page
+    .locator('.provider-card')
+    .first()
+    .getByRole('button', { name: '수정', exact: true })
+    .click();
   assert.equal(await editForm.getByLabel('새 API 키').inputValue(), '');
   assert.ok(
     !(await page.locator('body').innerText()).includes(
       'fixture-key-not-a-real-secret',
+    ),
+  );
+  await editForm.getByRole('button', { name: '취소', exact: true }).click();
+  const builtinCard = page.locator('.provider-card').filter({
+    has: page.getByRole('heading', { name: '일반 등록 시험', exact: true }),
+  });
+  await builtinCard
+    .getByRole('button', { name: '모델 관리', exact: true })
+    .click();
+  assert.equal(
+    await builtinCard
+      .getByRole('button', { name: '모델 수정', exact: true })
+      .count(),
+    0,
+  );
+  assert.equal(
+    await builtinCard
+      .getByRole('button', { name: '모델 삭제', exact: true })
+      .count(),
+    0,
+  );
+  await builtinCard
+    .getByLabel('모델 검색', { exact: true })
+    .fill('no-model-match');
+  await builtinCard
+    .getByText('일치하는 모델이 없습니다.', { exact: true })
+    .waitFor();
+  await builtinCard.getByLabel('모델 검색', { exact: true }).fill('');
+  await builtinCard.getByRole('button', { name: '수정', exact: true }).click();
+  await builtinCard.getByLabel('새 API 키').fill('fixture-builtin-rotation');
+  await builtinCard
+    .getByRole('button', { name: '연결 저장', exact: true })
+    .click();
+  await builtinCard
+    .getByRole('button', { name: '수정', exact: true })
+    .waitFor();
+  assert.equal(providerEdits.at(-1).apiKey, 'fixture-builtin-rotation');
+  await builtinCard.getByRole('button', { name: '수정', exact: true }).click();
+  assert.equal(await builtinCard.getByLabel('새 API 키').inputValue(), '');
+  await builtinCard
+    .getByRole('button', { name: '연결 저장', exact: true })
+    .click();
+  await builtinCard
+    .getByRole('button', { name: '수정', exact: true })
+    .waitFor();
+  assert.equal(Object.hasOwn(providerEdits.at(-1), 'apiKey'), false);
+  const addedCard = page.locator('.provider-card').filter({
+    has: page.getByRole('heading', { name: '추가 연결', exact: true }),
+  });
+  page.once('dialog', async (dialog) => {
+    assert(dialog.message().includes('기존 대화와 사용량 기록은 보존'));
+    await dialog.dismiss();
+  });
+  await addedCard.getByRole('button', { name: '삭제', exact: true }).click();
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('.provider-list button.danger-button').disabled,
+  );
+  assert.equal(await addedCard.count(), 1);
+  providerMutationBusy = true;
+  page.once('dialog', (dialog) => dialog.accept());
+  await addedCard.getByRole('button', { name: '삭제', exact: true }).click();
+  await page.getByText('활성 작업이 끝난 뒤 연결을 변경하세요.').waitFor();
+  assert.equal(await addedCard.count(), 1);
+  providerMutationBusy = false;
+  page.once('dialog', (dialog) => dialog.accept());
+  await addedCard.getByRole('button', { name: '삭제', exact: true }).click();
+  await addedCard.waitFor({ state: 'detached' });
+  assert(
+    !(await page.locator('body').innerText()).includes(
+      'fixture-builtin-rotation',
     ),
   );
   await nav('서버 설정').click();

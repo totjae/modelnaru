@@ -1,5 +1,75 @@
 # ModelNaru 채팅 상태 명세
 
+## R4-COMPARE — 두 모델 순차 비교 (2026-11-27, 구현·검증 완료)
+
+목적/범위: 소유 사용자/게스트가 새 질문과 첨부를 서로 다른 허용 모델2개로 비교한다. 하나의 공유 질문과 서로 다른 assistant/branch/job을 만들고 서버가 A→B 순서로 실행한다. UI 두 번 전송으로 orchestration하지 않는다. 기존 단일 생성/재생성·Provider/모델/설정·첨부·사용량 이력을 보존한다. 분기 이름/삭제 관리와 여러 질문 동시 비교는 제외한다.
+
+접수/동시성: 기존 principal advisory lock 아래 대화 revision·두 모델 권한/활성/정책 xmin·이미지/검색 capability·출력/추론/한도 검증 후 같은 transaction에서 질문/두 답변/비교·두 quota 예약을 만든다. 하나라도 실패하면 전체 rollback한다. A=pending, B=queued이며 실제 pending/streaming unique index와 전역 실행 슬롯1개는 유지한다. queued도 일반 생성·설정/템플릿·삭제·Provider 변경·파일 만료/회수의 busy 판정에 포함한다. B의 대기 기간도 공통30분 실행 수명에 포함한다. 입력 모델2개는 중복 금지, unsupported 설정/첨부를 자동 제거하지 않는다. 비교 시작 입력의 두 파라미터 객체를 각각 정규화한다.
+
+동일 문맥: 접수 transaction의 ChatTurnRecord(질문 포함 이전 경로·system prompt·이미지/텍스트첨부·이미지 예약값·설정)를 두 실행에 공유한다. 두 모델 중 작은 유효 입력 예산을 공통 한도로 사용하고 필요한 요약은 A 실행 전에 한번만 수행한 결과를 B에도 전달한다. A 답변은 B의 입력에 넣지 않는다. runtime timestamp도 A.startedAt으로 고정한다. 모델별 출력/추론 설정 차이와 공통 입력한도를 결과에 표시한다. 요청2건과 별도 요약 호출 가능성을 안내하고, 각 답변은 message 생성~job 종료(보존기간 후에는 message 완료) 경과시간(대기 포함, 진행 중·종료시각 기록 없음은 null)과 제공된 토큰만 표시한다. 첨부 파일은 B job에 in_use를 걸어 대기 중에도 보호한다. 이미지 bytes/텍스트원문 복제 저장 없음.
+
+상태/중지/회복: 비교 parent는 cancel_requested와 chosen_message_id, shared user/두 assistant ID·공통 input limit을 저장한다. jobs는 comparison_id/index를 갖는다. A 성공 후 parent 잠금으로 cancel 여부·A 완료를 검사하고 B queued→pending, 그 직후 기존 실행기로 시작한다. 두 작업 사이 신규 일반 접수는 queued 때문에 거부된다. A 실패/취소/중지/세션 만료/종료면 B는 호출하지 않고 cancelled(CHAT_COMPARISON_NOT_RUN 또는 CHAT_CANCELLED)로 종료해 미전송 quota를 반환한다. B 실패해도 A 성공 결과를 유지한다. 시작 세션/권한은 기존 보안 timer와 B 직전 재검사다. 재시작은 미완료 queued/pending/streaming을 failed(CHAT_SERVER_RESTARTED)로 정리하며 유료 자동 재호출하지 않는다. child cancel도 비교 전체 cancel로 해석한다. 완료된 child는 취소로 덮어쓰지 않는다. 이미 전송된 quota/usage는 보존, 미전송분만 기존 reservation 규칙으로 반환한다. 자동 요약 호출의 기존 과금 정책은 유지한다.
+
+DB/API: additive migration0028에서 chat_comparisons와 jobs의 comparison_id/index, queued status/terminal CHECK를 추가한다. 기존 status/row/설정/migration은 재작성하지 않는다. parent는 메시지 FK로 대화 수명 동안 유지하고 job7일 보존이 지나도 message 상태/본문/출처/사용량으로 비교 결과를 읽는다. POST conversations/:id/comparisons body {content,attachmentIds,settingsRevision,models:[{providerModelId,parameters},{providerModelId,parameters}]} + Idempotency-Key,202/동일키200. GET conversations/:id/comparisons/latest는 현재 경로에 있는 최신 공유 질문의 비교 또는 null. GET .../comparisons/:comparisonId는 같은 소유권/현재 경로. POST .../:comparisonId/cancel, POST .../:comparisonId/choose body {messageId,settingsRevision}. 인증401/타인·현재경로밖404·invalid400/CSRF403·기존busy/revision/quota오류 유지. 선택 필요409 CHAT_COMPARISON_SELECTION_REQUIRED. no-store, secret/raw request 제외. 단일 job 공개 응답에는 comparisonId/index를 추가한다.
+
+결과 선택: 두 child가 종료한 뒤 completed 답변만 '이 답변으로 계속'으로 선택한다. 소유 대화 잠금·revision·현재 마지막 질문을 다시 확인하고 active_branch와chosen_message_id/revision만 변경한다. 대화 모델/파라미터 설정은 유지한다. 선택 전 완료 답변이 있는 비교는 후속 일반 생성/비교를409로 막는다. 레거시 message 생성/재생성도 공통 repository에서 비교 진행·선택 대기를 거부하며, 결과 선택은 이후 생성 중에도 거부한다. 한번 선택한 뒤의 기존 재생성/답변 전환은 현행 규칙을 유지한다. 성공 답변이 하나도 없으면 실패 경로를 유지하고 선택 없이 새 질문을 허용한다. 원래 두 답변과 사용량은 삭제하지 않는다. 수정·삭제는 결과 선택 전에도 허용한다. 사용자 메시지 수정/삭제로 비교 질문이 현재 경로에서 제외되면 해당 비교가 이후 접수를 막지 않는다.
+
+UI: 전송할 질문/첨부 옆 비교 버튼→두 모델/개별 파라미터 확인·두 호출 비용 안내→시작. 데스크톱 두 열, 모바일 탭으로 모델명/대기·생성·완료·실패/본문·출처·호출/토큰/공통한도를 표시한다. 별도 비교 GET polling(진행 중1초, 종료하면중지)으로 탭닫기/재접속과 대기 전환을 복원하고 기존 job SSE는 단일 작업에 유지한다. close/poll abort는 서버 작업을 취소하지 않는다. 현재 최신 질문 비교는 두 결과를 보여주며 이후 질문에서는 선택한 답변을 기존 대화처럼 표시한다. 명시 중지/선택, 빈/오류/401·loading·2테마4폭·키보드 지원. 실패 자동 재시도 없음; 다시 비교는 새 명시 요청이다.
+
+검증/중단: 남은 quota1에서 전체 rollback,2에서 두 예약·미전송환급, 동시/동일키·다른대화끼어들기·A/B 실패·cancel/세션/재시작·동일 wire messages/timestamp·첨부와revision 보존·현재경로/choice/설정·job삭제후이력·출처/export·browser refresh/mobile를 실제 격리DB/HTTP/mock Provider로 검사한다. 단계 필수 검증과 임시자원 정리 전 R4-09 착수 금지. 설계와 구현이 달라지면 이 절 먼저 수정한다. 실키/운영배포 제외, 미결정 없음.
+
+
+## R4-CITATIONS 상태 (2026-11-27, 구현·검증 완료)
+
+출처 정규화/저장 상한은 AI_INTEGRATION_SPEC R4-CITATIONS 원장이다. job state SSE의 citations는 append와 같은 직렬 queue의 DB commit 후 revision+1로 전달한다. message/job JSONB를 함께 보존하며 재접속 GET·종료/취소/실패·restart·각 branch는 해당 답변 출처를 유지한다. 내보내기 JSON의 메시지에 citations envelope를 추가하고 Markdown은 출처 목록을 덧붙인다. 내보내기 사전8MiB 제한은 본문과 출처 JSON의 합이다. 본문 검색 원문 preview도 해당 메시지 출처를 보여준다.
+
+
+## R4-EXPORT — 현재 경로 Markdown/JSON (2026-11-27, 구현·검증 완료)
+
+목적/범위: 사용자/게스트가 소유한 현재 선택 경로의 user/assistant 전체 메시지를 서버에서 읽어 내려받는다. UI 최근50개 제한과 무관하며 archived/다른 경로·내부 요약은 제외한다. 생성 중 job 또는 legacy pending/streaming 메시지가 있으면409 CHAT_CONVERSATION_BUSY. 조회는 repeatable-read의 동일 snapshot이며 시작 직후 별도 생성이 시작해도 내보내기 snapshot은 유지한다.
+
+API: GET /api/conversations/:id/export?format=markdown|json&includeSystemPrompt=true|false. format 기본markdown, prompt 기본false. no-store/nosniff, attachment Content-Disposition의 안전한ASCII fallback+UTF-8 filename*, JSON application/json 또는 text/markdown UTF-8. 타인/관리자404·비인증401·invalid400, 크기413 CHAT_EXPORT_TOO_LARGE, SQL3초 초과503 CHAT_EXPORT_BUSY. 최대10000메시지/10000첨부 참조·원문·출처 metadata 합8MiB·최종 파일16MiB. 제한은 초과를 명시 거부하며 부분 파일을 성공으로 내보내지 않는다. HTTP 취소 후 단계 사이 abort를 검사하고 각 DB statement는3초로 제한한다.
+
+JSON v1: format='modelnaru.conversation', version=1, exportedAt, conversation {title,createdAt,updatedAt,systemPrompt?(명시 선택)}, messages [{role,status,content,createdAt,completedAt,model:{provider,id}|null,usage:{inputTokens,outputTokens},attachments:[{name,mediaType,fileKind,byteSize,status,expiresAt}]}]. 원본 UUID·소유자/내부 경로·키/쿠키/trace·requestParameters·첨부 binary/추출문을 제외한다. 추후 import 가능성을 보장하지 않는다. R4-07에서 구조화 출처 필드를 추가한다.
+
+Markdown은 제목/시각·역할/상태/모델·사용량·첨부 metadata와 본문을 기록한다. 각 본문을 Markdown blockquote 컨테이너로 분리하여 코드 fence/미완성 fence가 다음 메시지 형식을 삼키지 않도록 하며 원문 줄 순서를 보존한다. 시스템 프롬프트도 opt-in일 때만 별도 구간에 포함한다. 파일명은 modelnaru-UTC날짜-정규화제목(최대80 codepoint) 확장자로 경로/제어문자·Windows 예약기호를 제거한다.
+
+보존/검증: 읽기만 수행하며 대화·설정·첨부·사용량을 변경하지 않는다. snapshot의 허용 필드만 직렬화, raw message/attachment row를 그대로 반환하지 않는다. 소유권/guest·수정/삭제/중첩 경로·100개 이상/failed/cancelled·만료첨부·한글/코드 fence·secret/internal 제외·상한/생성 중409·JSON파싱/Markdown파일·브라우저 실제 다운로드를 검증한다. 미결정 없음. bulk/export-all·binary zip·import·공개 링크는 제외한다.
+
+## R4-SEARCH — 현재 경로 본문 검색 (2026-11-26, 구현·검증 완료)
+
+목적/범위: 기존 제목 검색은 유지하고 별도 본문 검색 창을 제공한다. 사용자/게스트 본인이 소유한 모든 대화의 현재 선택 경로에서 user/assistant의 completed/failed/cancelled 본문을 서버 검색한다. summary·생성 중 답변·다른 주체·비활성/archived 원문은 제외한다. 이력 검색 필터는 첫 범위에 추가하지 않는다. 수정/삭제는 현재 branch 경계에 따라 즉시 반영한다.
+
+API: GET /api/chat-search?query=...&limit=20&cursor=... (limit1~50). query trim·NFC·1~200자, 대소문자 무시 부분 문자열, %, _, 역슬래시는 일반 문자다. 결과는 conversationId/title/messageId/branchId/role/status/modelIdSnapshot/createdAt/snippet(최대240자), nextCursor. 순서는 message created_at DESC,id DESC; microsecond 시각을 보존하고 cursor는 버전/owner+query fingerprint와 형식을 검사한다. 변경 없는 결과에서 누락/중복 없이 이어가며 동시 새 생성/분기 변경의 전 시점 snapshot을 유지하지는 않는다. 검색어를 감사/운영 로그에 추가하지 않는다.
+
+GET /api/chat-search/conversations/:id/messages/:messageId/context는 같은 소유 현재 경로만 다시 검사하고 target과 가까운20개(최대21개)를 sequence 순서로 반환한다. target은 원문 전체, 주변은2000자와 truncated 표식. 전체 직렬화16MiB 초과413 CHAT_SEARCH_CONTEXT_TOO_LARGE, SQL 시간3초 초과503 CHAT_SEARCH_BUSY. 타인/이전 경로로 바뀐 target404. 이미지 원문·credential·trace·내부 파일 경로 없음, no-store/인증 필수. 상태를 변경하지 않는다.
+
+UI는 결과 선택 시 원문 위치와 주변 메시지를 읽기 전용으로 열고 대상에 표시/초점을 둔다. 현재 대화 열기는 명시 버튼으로 제공한다. 검색 미리보기가 활성 branch나 대화 설정을 바꾸지 않는다. 검색/추가 페이지/원문 요청 중 오래된 응답을 취소하며 빈 결과·로딩·오류·닫기·키보드를 지원한다. 원문 화면에는 수정/삭제/전송 동작을 넣지 않는다.
+
+구현/검증: 기존 PostgreSQL 인덱스와 parameterized strpos(lower(...))를 우선 사용하며 새 검색 서버/extension/migration은 추가하지 않는다. 현재 경로 recursive 경계는 R4-MESSAGE 누적 최소값을 따른다. 실제 DB10,000개 이상 메시지에서 응답시간을 측정하고3초 내 결과를 확인한다. 본인/타인/guest·한글/특수문자·50개 밖 메시지·중첩/삭제·keyset·오래된 결과404·긴 본문·2테마모바일·실제 HTTP 인증을 검사한다. 미결정 없음; history/import/RAG 확장은 제외한다.
+
+## R4-MESSAGE — 사용자 메시지 수정·현재 경로 삭제 (2026-11-26, 구현·검증 완료)
+
+목적/범위: 사용자·게스트 소유 대화의 현재 선택 경로에 보이는 완료 사용자 메시지를 수정/삭제한다. 수정은 원본을 보존하는 새 branch/새 메시지 UUID와 새 답변 job을 만든다. 버튼은 비용 발생을 알리는 **수정하여 전송**이며 취소는 무변경이다. 기존 질문/연결 답변·후속 메시지는 새 경로에 포함하지 않는다. 삭제는 대상 질문 직전까지의 빈 새 branch로 전환해 해당 질문과 후속 메시지를 현재 경로에서 제거한다. 원본 이력·다른 경로·사용량·첨부 원본은 물리 삭제하지 않는다. 전체 원본 제거는 기존 대화 삭제 기능이다. 새로운 분기 관리 UI는 추가하지 않는다.
+
+상태/보존: 기존 active branch만 is_archived=true로 만들어 다시 선택되지 않게 하고 다른 branch는 유지한다. parent 참조는 보존한다. recursive active path는 각 조상의 before_sequence에 누적 최소 경계를 적용해 중첩 branch에서 과거 질문을 수정/삭제해도 이후 문맥이 다시 포함되지 않는다. 새 empty branch도 현재 active이면 selectable이다. 기존 메시지를 재작성하지 않으므로 요약 재사용은 원래 message UUID 경계 검증으로 유효한 이전 prefix에만 한정된다. 진행 중 자동 제목 task/usage는 취소하되 기존 제목/설정은 보존한다.
+
+첨부: 새 message_attachment_links와 references view를 사용해 원래 attachment/storage_key/수명·토큰/추출 결과를 공유한다. 원본 row·파일을 복제/이동/삭제하지 않는다. ready·미만료 첨부만 새 요청에 전송하고 만료 메타데이터는 이력 표시로 보존한다. 새 질문이 빈 문자열이면 유효 첨부가 하나 이상 있어야 한다. 첨부 추가/삭제 편집은 이번 범위 밖이다.
+
+API: POST conversations/:id/messages/:messageId/edit-jobs는 기존 turn body(content/parameters/providerModelId/settingsRevision), Idempotency-Key를 사용하며 attachmentIds는 생략/빈 배열만 허용한다. 202/재시도200, 원문과 같은 trim본문·비사용자/비현재경로·무효 빈값은409 CHAT_MESSAGE_EDIT_INVALID, 형식/길이200000 초과400. 소유권404·CSRF403·quota/모델/가용성·활성 작업 거부는 기존 계약이다. branch/참조·메시지·job·quota는 동일 transaction으로 실패 시 전체 rollback. editUserMessageId는 fingerprint에 포함한다. 재시작/취소/부분 실패는 기존 turn job 정책이다.
+
+DELETE conversations/:id/messages/:messageId body {settingsRevision}는 동일 소유권/CSRF·낙관 revision으로204. 대상 부재/현재경로 밖/비사용자404, active job 또는 legacy pending/streaming message409, stale revision409. 반복/동시 요청은 두 번째409/404로 추가 branch를 만들지 않는다. API mutation 이후 현재 경로 GET/문맥에서 제거됨을 보장하며 R4-05/06은 현재 경로만 검색/export한다. old archive branch를 API 활성화할 수 없다.
+
+UI: 사용자 본문 bubble과 하단 우측 44px 수정·삭제·복사 아이콘을 별도 행으로 구성한다. AI 복사/탐색/재생성 배치는 유지한다. 편집 초안·실패 유지, 취소 무변경, 삭제 영향 확인·취소, busy/unknown 접수 중 중복 제어·키보드/모바일을 검증한다. 미결정 없음. 검증은 실제 DB 중첩경로/공유첨부/보존/경합/권한 및 실제 HTTP/mock wire·2테마4폭 브라우저이며 외부 Provider/운영 배포는 제외한다.
+
+## R4-IMAGE 상태 (2026-11-26, 구현·검증 완료)
+
+대화별 공통 이미지 예약값 계약은 AI_INTEGRATION_SPEC R4-IMAGE다. beginTurn/beginRegeneration은 대화 잠금으로 읽은 값을 turn에 고정하고 신규 job snapshot에 보존한다. 대화 설정 변경은 revision/활성 작업 검사를 재사용한다. 이미지 수는 실제 전송 대상으로 수집한 과거 재포함/현재 첨부 배열의 길이이며 모델 token값이 null이어도 capability 허용이면 계산 가능하다. 요약/제목의 이미지 없는 요청은 추가 예약0이다.
+
+## R4-REASONING job 상태 (2026-11-26, 구현·검증 완료)
+
+모델 설정 정책은 AI_INTEGRATION_SPEC R4-REASONING을 따른다. job 접수 전 runtime의 모델 xmin과 부모 Provider 잠금 이후 모델 xmin이 다르면409 CHAT_MODEL_CONFLICT로 접수·quota 차감 없이 거부한다. 접수 후 실행은 해당 runtime/정규화 파라미터를 유지하고 model_reasoning_snapshot에 capability를 보존한다. 기존 job의 null snapshot과 재시작 시 미완료 job 정리 정책은 유지한다. 관리자 정책 변경이 기존 대화 generationParameters를 자동 재작성하지 않는다.
+
 ## R3 답변 표시 상태 (2026-11-05, 구현)
 
 서버 메시지/branch 이력과 활성 branch 정책은 유지한다. Web은 같은 parentMessageId의 assistant 응답을 한 위치에 표시하며 pending/streaming/terminal callback도 동일 위치를 갱신한다. 실패·취소 branch는 표시용으로 탐색할 수 있으나 서버의 활성 branch로 선택하지 않는다. 다음 질문은 활성 완료 branch 기준임을 화면에 안내한다. 대화/선택 답변 ID를 URL의 conversation/response에 보존하고 새로고침 시 소유 대화의 실제 후보로만 복원한다. 새 질문 전송은 표시 선택을 해제한다. 다른 질문·부모 없는 메시지는 합치지 않는다. 검증은 TEST_PLAN R3 및 기존 N10을 따른다.

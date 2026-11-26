@@ -2,11 +2,13 @@ import { Injectable } from '@nestjs/common';
 
 import type { DatabaseTransaction, JSONValue } from '@modelnaru/database';
 import type { ProviderGenerationParameters } from './provider-parameter-policy.js';
+import type { ModelReasoningConfig } from './model-reasoning.js';
 
 import { DatabaseService } from './database.service.js';
 import type { ChatProviderRuntime } from './chat-provider.service.js';
 
 export interface SummaryModelOption {
+  reasoningConfig?: ModelReasoningConfig | null;
   connectionName: string;
   displayName: string | null;
   id: string;
@@ -88,7 +90,7 @@ export class SummarizationRepository {
   async listModels(): Promise<SummaryModelOption[]> {
     return this.database.getClient()<SummaryModelOption[]>`
       SELECT m.id, m.model_id AS "modelId", m.display_name AS "displayName",
-        c.name AS "connectionName", c.template_id AS "templateId"
+        c.name AS "connectionName", c.template_id AS "templateId", m.reasoning_config AS "reasoningConfig"
       FROM provider_models m
       JOIN provider_connections c ON c.id = m.provider_connection_id
       WHERE m.is_enabled = true AND m.is_available = true

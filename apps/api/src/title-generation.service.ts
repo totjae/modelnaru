@@ -47,6 +47,7 @@ export class TitleGenerationService implements OnApplicationShutdown {
     let title: string | null = null;
     let status: 'completed' | 'failed' | 'cancelled' = 'failed';
     let shouldFinish = true;
+    let releaseProvider: (() => Promise<void>) | undefined;
     const controller = new AbortController();
     this.active.add(controller);
     const signal = AbortSignal.any([
@@ -75,7 +76,9 @@ export class TitleGenerationService implements OnApplicationShutdown {
         !(await this.repository.valid(task.id))
       )
         return;
-      const runtime = await this.providers.resolve(task.providerModelId);
+      const acquired = await this.providers.acquire(task.providerModelId);
+      const runtime = acquired.runtime;
+      releaseProvider = acquired.release;
       const budget = contextBudget(
         runtime,
         runtime.contextWindow ?? 16_384,
@@ -101,6 +104,7 @@ export class TitleGenerationService implements OnApplicationShutdown {
           baseUrl: runtime.baseUrl,
           modelId: runtime.modelId,
           template: runtime.template,
+          reasoningConfig: runtime.reasoningConfig ?? null,
           systemPrompt: prompt,
           messages,
           parameters: { maxOutputTokens: budget.output },
@@ -135,7 +139,11 @@ export class TitleGenerationService implements OnApplicationShutdown {
             outputTokens,
           );
       } finally {
-        release?.();
+        try {
+          await releaseProvider?.();
+        } finally {
+          release?.();
+        }
       }
     }
   }

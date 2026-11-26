@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AccessService } from '../src/access.service.js';
 import {
@@ -12,6 +12,10 @@ import type { ChatProviderService } from '../src/chat-provider.service.js';
 import { providerTemplateById } from '../src/provider-catalog.js';
 import type { SummarizationService } from '../src/summarization.service.js';
 import { ContextSummarizationUnavailableError } from '../src/summarization.service.js';
+
+const releaseProvider = vi.fn(async () => {});
+beforeEach(() => releaseProvider.mockClear());
+afterEach(() => expect(releaseProvider).toHaveBeenCalledTimes(1));
 
 const principal: AuthenticatedPrincipal = {
   displayName: null,
@@ -55,6 +59,9 @@ describe('ChatExecutionService', () => {
       finishIncomplete: vi.fn(() => Promise.resolve()),
     };
     const providers = {
+      async acquire(this: { resolve: () => Promise<unknown> }) {
+        return { runtime: await this.resolve(), release: releaseProvider };
+      },
       resolve: vi.fn(() =>
         Promise.resolve({
           apiKey: 'secret',
@@ -162,6 +169,9 @@ describe('ChatExecutionService', () => {
       access as unknown as AccessService,
       { readImage: vi.fn() } as unknown as AttachmentsService,
       {
+        async acquire(this: { resolve: () => Promise<unknown> }) {
+          return { runtime: await this.resolve(), release: releaseProvider };
+        },
         resolve: vi.fn(() =>
           Promise.resolve({
             apiKey: 'secret',
@@ -253,6 +263,9 @@ describe('ChatExecutionService', () => {
       access as unknown as AccessService,
       attachments as unknown as AttachmentsService,
       {
+        async acquire(this: { resolve: () => Promise<unknown> }) {
+          return { runtime: await this.resolve(), release: releaseProvider };
+        },
         resolve: vi.fn(() =>
           Promise.resolve({
             apiKey: 'secret',
@@ -310,6 +323,9 @@ describe('ChatExecutionService', () => {
       reserveDailyRequest: vi.fn(),
     };
     const providers = {
+      async acquire(this: { resolve: () => Promise<unknown> }) {
+        return { runtime: await this.resolve(), release: releaseProvider };
+      },
       resolve: vi.fn(() =>
         Promise.resolve({
           apiKey: 'secret',
@@ -395,6 +411,9 @@ describe('ChatExecutionService', () => {
       reserveDailyRequest: vi.fn(),
     };
     const providers = {
+      async acquire(this: { resolve: () => Promise<unknown> }) {
+        return { runtime: await this.resolve(), release: releaseProvider };
+      },
       resolve: vi.fn(() =>
         Promise.resolve({
           apiKey: 'secret',

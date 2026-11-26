@@ -1,0 +1,14 @@
+[Unit]
+Description=ModelNaru local backup
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+# Replace both values with the installation owner and absolute checkout path.
+User=REPLACE_WITH_INSTALLATION_USER
+WorkingDirectory=/REPLACE_WITH_INSTALLATION_PATH
+ExecStart=/REPLACE_WITH_INSTALLATION_PATH/bin/modelnaru backup
+UMask=0077
+TimeoutStartSec=1h
+Nice=10

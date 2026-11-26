@@ -67,6 +67,7 @@ export function ProviderDiagnostics({
     setBusy(true);
     setMessage('');
     const body: Record<string, unknown> = { modelId: data.get('modelId') };
+    if (data.get('displayName')) body.displayName = data.get('displayName');
     for (const key of ['contextWindow', 'maxOutputTokens'])
       if (data.get(key)) body[key] = Number(data.get(key));
     try {
@@ -148,6 +149,10 @@ export function ProviderDiagnostics({
             <label>
               모델 ID
               <input name="modelId" maxLength={255} required />
+            </label>
+            <label>
+              표시 이름
+              <input name="displayName" maxLength={255} />
             </label>
             <label>
               컨텍스트 한도

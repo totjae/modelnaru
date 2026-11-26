@@ -131,6 +131,7 @@ export class AccessService {
                 parameterPolicy: providerParameterPolicy(
                   template,
                   model.modelId,
+                  model.reasoningConfig,
                 ),
               }
             : {}),

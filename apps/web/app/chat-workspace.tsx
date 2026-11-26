@@ -11,6 +11,16 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 
+import { ChatSearch } from './chat-search';
+import { ChatExport } from './chat-export';
+import {
+  ComparisonDialog,
+  ComparisonResults,
+  comparisonRunning,
+  type ComparisonView,
+  type ComparisonModels,
+} from './chat-comparison';
+import { ChatCitations, type CitationData } from './chat-citations';
 import { csrfToken } from './client-auth';
 import { chatApi, ChatApiError } from './chat-api';
 import {
@@ -62,6 +72,7 @@ interface ConversationSummary {
   activeJob: ActiveJob | null;
   activeBranchId: string;
   contextTokenLimit: number;
+  imageTokenEstimate: number;
   createdAt: string;
   defaultProviderModelId: string | null;
   generationParameters: Record<string, unknown>;
@@ -77,6 +88,7 @@ interface ConversationSummary {
 }
 
 interface ChatMessage {
+  citations?: CitationData;
   jobId?: string | null;
   attachments: MessageAttachment[];
   branchId: string | null;
@@ -363,7 +375,15 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   const [mutating, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [messageEdit, setMessageEdit] = useState<{
+    conversationId: string;
+    messageId: string;
+    content: string;
+  } | null>(null);
   const [notice, setNotice] = useState('');
+  const [comparison, setComparison] = useState<ComparisonView | null>(null);
+  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [comparisonPollKey, setComparisonPollKey] = useState(0);
   const [templateOpen, setTemplateOpen] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [unknownStarts, setUnknownStarts] = useState<
@@ -378,6 +398,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   detailRef.current = detail;
   const [connection, setConnection] = useState('ended');
   const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [listLoading, setListLoading] = useState(false);
   const listRequests = useRef(new LatestRequest());
@@ -428,6 +449,18 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const draft = selectedId ? (drafts[selectedId] ?? '') : '';
+  const visibleComparison =
+    comparison?.conversationId === selectedId &&
+    comparison.isLatestQuestion &&
+    (detail?.activeJob?.comparisonId === comparison.id ||
+      comparison.legs.some((l) => l.messageId === messages.at(-1)?.id))
+      ? comparison
+      : null;
+  const comparisonNeedsChoice =
+    !!visibleComparison &&
+    !visibleComparison.chosenMessageId &&
+    visibleComparison.legs.some((l) => l.status === 'completed');
+
   useLayoutEffect(() => {
     const textarea = composerRef.current;
     if (!textarea) return;
@@ -979,6 +1012,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
         {
           settingsRevision: detail.settingsRevision,
           contextTokenLimit: Number(data.get('contextTokenLimit')),
+          imageTokenEstimate: Number(data.get('imageTokenEstimate')),
           generationParameters: parameters,
           historyMessageLimit: Number(data.get('historyMessageLimit')),
           requestTraceLimit: Number(data.get('requestTraceLimit')),
@@ -1130,8 +1164,59 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   }, [messages]);
 
   useEffect(() => {
+    setComparisonOpen(false);
+    if (!selectedId) {
+      setComparison(null);
+      return;
+    }
+    const id = selectedId,
+      controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = async () => {
+      try {
+        const result = await chatApi<{ comparison: ComparisonView | null }>(
+          `/api/conversations/${id}/comparisons/latest`,
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted || selectedRef.current !== id) return;
+        const view = result.comparison ?? null;
+        setComparison(view);
+        if (view && comparisonRunning(view))
+          timer = setTimeout(() => void read(), 1000);
+        else if (detail?.activeJob?.comparisonId) {
+          await loadDetail(id);
+          await refreshConversations();
+        }
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : '비교 상태를 불러오지 못했습니다.',
+        );
+        if (!(
+          cause instanceof ChatApiError &&
+          [401, 403, 404].includes(cause.status)
+        ))
+          timer = setTimeout(() => void read(), 2000);
+      }
+    };
+    void read();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [
+    selectedId,
+    detail?.activeJob?.id,
+    comparisonPollKey,
+    loadDetail,
+    refreshConversations,
+  ]);
+
+  useEffect(() => {
     const jobId = detail?.activeJob?.id;
-    if (!selectedId || !jobId) return;
+    if (!selectedId || !jobId || detail?.activeJob?.comparisonId) return;
     const controller = new AbortController();
     const id = selectedId;
     void followJob(
@@ -1158,10 +1243,11 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
             (target
               ? { ...target, id: job.assistantMessageId }
               : temporaryMessage(job.assistantMessageId, 'assistant', ''));
-          const response = {
+          const response: ChatMessage = {
             ...base,
             content: job.content,
-            status: job.status,
+            citations: job.citations ?? { sources: [], truncated: false },
+            status: job.status === 'queued' ? 'pending' : job.status,
             errorCode: job.errorCode,
             branchId: job.branchId,
             jobId: job.id,
@@ -1430,7 +1516,10 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
     setError('');
     setUnknownStarts((current) => ({ ...current, [id]: request }));
     try {
-      const result = await chatApi<{ job: JobSnapshot }>(request.path, {
+      const result = await chatApi<{
+        job?: JobSnapshot;
+        comparison?: ComparisonView;
+      }>(request.path, {
         method: 'POST',
         body: request.body,
         key: request.key,
@@ -1440,19 +1529,27 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
         delete next[id];
         return next;
       });
-      setDrafts((current) => ({ ...current, [id]: '' }));
+      if (request.path.endsWith('/edit-jobs')) setMessageEdit(null);
+      else setDrafts((current) => ({ ...current, [id]: '' }));
       if (selectedRef.current === id) {
-        setDetail((current) =>
-          current?.id === id
-            ? {
-                ...current,
-                activeJob: isRunning(result.job) ? result.job : null,
-              }
-            : current,
-        );
+        if (result.comparison) {
+          setComparison(result.comparison);
+          setComparisonPollKey((k) => k + 1);
+        }
+        const receivedJob = result.job;
+        if (receivedJob)
+          setDetail((current) =>
+            current?.id === id
+              ? {
+                  ...current,
+                  activeJob: isRunning(receivedJob) ? receivedJob : null,
+                }
+              : current,
+          );
         await loadDetail(id);
       }
       await refreshConversations();
+      return true;
     } catch (caught) {
       if (caught instanceof ChatApiError && caught.status < 500) {
         setUnknownStarts((current) => {
@@ -1472,17 +1569,65 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
           ? caught.message
           : '시작 응답을 확인하지 못했습니다. 같은 요청 확인 버튼으로 중복 없이 확인하세요.',
       );
+      return caught instanceof ChatApiError && caught.status < 500
+        ? false
+        : undefined;
     } finally {
       startsRef.current.delete(id);
       setBusy(false);
     }
   }
+  async function startComparison(modelsToCompare: ComparisonModels) {
+    if (!detail || !selectedId || busy || uploading || comparisonNeedsChoice)
+      return;
+    const id = selectedId;
+    const result = await startJob(
+      {
+        path: `/api/conversations/${id}/comparisons`,
+        key: crypto.randomUUID(),
+        body: {
+          content: draft.trim(),
+          attachmentIds: currentPendingAttachments.map((a) => a.id),
+          settingsRevision: detail.settingsRevision,
+          models: modelsToCompare,
+        },
+      },
+      id,
+    );
+    if (result !== false) setComparisonOpen(false);
+  }
+  async function chooseComparison(messageId: string) {
+    if (!visibleComparison || !selectedId || !detail) return;
+    const id = selectedId;
+    const result = await chatApi<{ comparison: ComparisonView }>(
+      `/api/conversations/${id}/comparisons/${visibleComparison.id}/choose`,
+      {
+        method: 'POST',
+        body: { messageId, settingsRevision: detail.settingsRevision },
+      },
+    );
+    if (selectedRef.current === id) {
+      setComparison(result.comparison);
+      await loadDetail(id);
+    }
+    await refreshConversations();
+  }
+  async function cancelComparison() {
+    if (!visibleComparison || !selectedId) return;
+    await chatApi(
+      `/api/conversations/${selectedId}/comparisons/${visibleComparison.id}/cancel`,
+      { method: 'POST' },
+    );
+    setComparisonPollKey((k) => k + 1);
+  }
+
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (
       !selectedId ||
       !selectedModel ||
       busy ||
+      comparisonNeedsChoice ||
       uploading ||
       currentPendingAttachments.some((item) => item.status !== 'ready')
     )
@@ -1513,6 +1658,70 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       },
       selectedId,
     );
+  }
+  async function editMessage(
+    event: FormEvent<HTMLFormElement>,
+    message: ChatMessage,
+  ) {
+    event.preventDefault();
+    if (
+      !selectedId ||
+      !detail ||
+      !selectedModel ||
+      busy ||
+      messageEdit?.conversationId !== selectedId ||
+      messageEdit.messageId !== message.id
+    )
+      return;
+    await startJob(
+      {
+        path: `/api/conversations/${selectedId}/messages/${message.id}/edit-jobs`,
+        key: crypto.randomUUID(),
+        body: {
+          content: messageEdit.content,
+          providerModelId: selectedModel,
+          parameters: detail.generationParameters,
+          settingsRevision: detail.settingsRevision,
+        },
+      },
+      selectedId,
+    );
+  }
+  async function deleteMessage(message: ChatMessage) {
+    if (
+      !selectedId ||
+      !detail ||
+      busy ||
+      !window.confirm(
+        '이 질문과 이후 메시지를 현재 대화 경로에서 제거합니다. 원본 이력·다른 답변 경로·첨부 원본은 유지됩니다. 계속할까요?',
+      )
+    )
+      return;
+    const id = selectedId;
+    setBusy(true);
+    setError('');
+    try {
+      await chatApi(`/api/conversations/${id}/messages/${message.id}`, {
+        method: 'DELETE',
+        body: { settingsRevision: detail.settingsRevision },
+      });
+      setMessageEdit(null);
+      responseSelection.current = null;
+      rememberResponse(null);
+      await loadDetail(id);
+      await refreshConversations();
+      setNotice('질문과 이후 메시지를 현재 경로에서 제거했습니다.');
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : '메시지를 삭제하지 못했습니다.',
+      );
+      if (caught instanceof ChatApiError && caught.conversation)
+        await loadDetail(id);
+    } finally {
+      setBusy(false);
+    }
   }
   async function regenerateMessage(message: ChatMessage) {
     if (
@@ -1602,6 +1811,13 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
+        <button
+          type="button"
+          className="body-search-button"
+          onClick={() => setSearchOpen(true)}
+        >
+          본문 검색
+        </button>
         {listLoading && <p role="status">대화 목록을 불러오는 중…</p>}
         <nav aria-label="대화 목록">
           {conversations.length === 0 ? (
@@ -1738,6 +1954,13 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                 '모델 미선택'}
             </span>
           </div>
+          {detail && (
+            <ChatExport
+              key={detail.id}
+              conversationId={detail.id}
+              busy={busy}
+            />
+          )}
           <button
             className="panel-toggle settings-panel-toggle"
             type="button"
@@ -1785,145 +2008,272 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                   <p>첫 메시지를 입력해 대화를 시작하세요.</p>
                 </div>
               ) : (
-                messages.map((message, messageIndex) => (
-                  <article
-                    className={`chat-message ${message.role} ${message.status}`}
-                    key={
-                      message.role === 'assistant'
-                        ? (message.parentMessageId ?? message.id)
-                        : message.id
-                    }
-                  >
-                    <div>
-                      <strong>{message.role === 'user' ? '나' : 'AI'}</strong>
-                      {message.modelIdSnapshot && (
-                        <small>{message.modelIdSnapshot}</small>
-                      )}
-                    </div>
-                    <SafeMarkdown
-                      text={
-                        message.content ||
-                        (message.status === 'pending'
-                          ? '생각하는 중…'
-                          : message.attachments.length
-                            ? '첨부파일을 전송했습니다.'
-                            : '')
+                messages
+                  .filter(
+                    (message) =>
+                      !visibleComparison?.legs.some(
+                        (l) => l.messageId === message.id,
+                      ),
+                  )
+                  .map((message, messageIndex) => (
+                    <article
+                      className={`chat-message ${message.role} ${message.status}`}
+                      key={
+                        message.role === 'assistant'
+                          ? (message.parentMessageId ?? message.id)
+                          : message.id
                       }
-                    />
-                    {message.attachments.length > 0 && (
-                      <ul className="message-attachments" aria-label="첨부파일">
-                        {message.attachments.map((attachment) => (
-                          <li key={attachment.id}>
-                            <span>{attachment.originalName}</span>
-                            <small>
-                              {fileSizeLabel(attachment.byteSize)}
-                              {attachment.pageCount !== null
-                                ? ` · ${attachment.pageCount}페이지`
-                                : ''}
-                              {attachment.ocrPageCount > 0
-                                ? ` · OCR ${attachment.ocrPageCount}페이지`
-                                : ''}
-                              {attachment.imageWidth !== null &&
-                              attachment.imageHeight !== null
-                                ? ` · ${attachment.imageWidth}×${attachment.imageHeight}`
-                                : ''}
-                              {attachment.includeInFutureMessages
-                                ? ' · 후속 포함'
-                                : ''}
-                              {attachment.status === 'expired'
-                                ? ' · 원본 만료'
-                                : ''}
-                            </small>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    {message.role === 'assistant' &&
-                      !detail.activeJob &&
-                      message.branchId !== detail.activeBranchId && (
-                        <small className="message-state">
-                          이 답변은 이력 미리보기입니다. 후속 질문은 선택된 완료
-                          답변을 기준으로 이어집니다.
-                        </small>
-                      )}
-                    {(message.status === 'failed' ||
-                      message.status === 'cancelled') && (
-                      <small className="message-state">
-                        {message.status === 'cancelled'
-                          ? '중지됨'
-                          : streamError(message.errorCode ?? '')}
-                      </small>
-                    )}
-                    {message.content && (
-                      <MessageCopyButton content={message.content} />
-                    )}
-                    {messageIndex === messages.length - 1 &&
-                      message.role === 'assistant' && (
-                        <div className="message-actions">
-                          <div
-                            className="response-navigation"
-                            aria-label="답변 분기 탐색"
-                          >
-                            <button
-                              type="button"
-                              aria-label="이전 답변"
-                              title="이전 답변"
-                              onClick={() =>
-                                selectResponse(activeAlternativeIndex - 1)
-                              }
-                              disabled={busy || activeAlternativeIndex <= 0}
-                            >
-                              <ChatIcon name="previous" />
-                            </button>
-                            <span>
-                              {activeAlternativeIndex >= 0
-                                ? activeAlternativeIndex + 1
-                                : 1}
-                              /{Math.max(alternatives.length, 1)}
-                            </span>
-                            <button
-                              type="button"
-                              aria-label="다음 답변"
-                              title="다음 답변"
-                              onClick={() =>
-                                selectResponse(activeAlternativeIndex + 1)
-                              }
-                              disabled={
-                                busy ||
-                                activeAlternativeIndex < 0 ||
-                                activeAlternativeIndex >=
-                                  alternatives.length - 1
-                              }
-                            >
-                              <ChatIcon name="next" />
-                            </button>
-                          </div>
-                          {message.status !== 'pending' &&
-                            message.status !== 'streaming' &&
-                            message.branchId === detail.activeBranchId && (
-                              <button
-                                className="regenerate-button"
-                                type="button"
-                                onClick={() => regenerateMessage(message)}
-                                disabled={busy || !selectedModel}
-                                aria-label="답변 재생성"
-                                title="답변 재생성"
-                              >
-                                <ChatIcon name="retry" />
-                              </button>
-                            )}
+                    >
+                      <div className="message-bubble">
+                        <div className="message-heading">
+                          <strong>
+                            {message.role === 'user' ? '나' : 'AI'}
+                          </strong>
+                          {message.modelIdSnapshot && (
+                            <small>{message.modelIdSnapshot}</small>
+                          )}
                         </div>
+                        {message.role === 'user' &&
+                        messageEdit?.conversationId === selectedId &&
+                        messageEdit.messageId === message.id ? (
+                          <form
+                            className="message-editor"
+                            onSubmit={(event) =>
+                              void editMessage(event, message)
+                            }
+                          >
+                            <textarea
+                              aria-label="사용자 메시지 수정 내용"
+                              value={messageEdit.content}
+                              onChange={(event) =>
+                                setMessageEdit({
+                                  ...messageEdit,
+                                  content: event.target.value,
+                                })
+                              }
+                              maxLength={200000}
+                              rows={4}
+                              autoFocus
+                              disabled={busy}
+                            />
+                            <small>
+                              이 질문부터 새 답변을 생성하며 사용량이 추가될 수
+                              있습니다. 기존 답변·후속 메시지는 원본 이력에
+                              남습니다. 첨부는 그대로 사용하며 만료된 첨부는
+                              전송하지 않습니다.
+                            </small>
+                            <div className="message-editor-actions">
+                              <button
+                                type="button"
+                                onClick={() => setMessageEdit(null)}
+                                disabled={busy}
+                              >
+                                취소
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={
+                                  busy ||
+                                  !selectedModel ||
+                                  messageEdit.content.trim() ===
+                                    message.content.trim() ||
+                                  (!messageEdit.content.trim() &&
+                                    !message.attachments.some(
+                                      (a) => a.status === 'ready',
+                                    ))
+                                }
+                              >
+                                수정하여 전송
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <SafeMarkdown
+                            text={
+                              message.content ||
+                              (message.status === 'pending'
+                                ? '생각하는 중…'
+                                : message.attachments.length
+                                  ? '첨부파일을 전송했습니다.'
+                                  : '')
+                            }
+                          />
+                        )}
+                        {message.role === 'assistant' && (
+                          <ChatCitations
+                            value={message.citations}
+                            empty={
+                              message.status !== 'pending' &&
+                              message.status !== 'streaming'
+                            }
+                          />
+                        )}
+                        {message.attachments.length > 0 && (
+                          <ul
+                            className="message-attachments"
+                            aria-label="첨부파일"
+                          >
+                            {message.attachments.map((attachment) => (
+                              <li key={attachment.id}>
+                                <span>{attachment.originalName}</span>
+                                <small>
+                                  {fileSizeLabel(attachment.byteSize)}
+                                  {attachment.pageCount !== null
+                                    ? ` · ${attachment.pageCount}페이지`
+                                    : ''}
+                                  {attachment.ocrPageCount > 0
+                                    ? ` · OCR ${attachment.ocrPageCount}페이지`
+                                    : ''}
+                                  {attachment.imageWidth !== null &&
+                                  attachment.imageHeight !== null
+                                    ? ` · ${attachment.imageWidth}×${attachment.imageHeight}`
+                                    : ''}
+                                  {attachment.includeInFutureMessages
+                                    ? ' · 후속 포함'
+                                    : ''}
+                                  {attachment.status === 'expired'
+                                    ? ' · 원본 만료'
+                                    : ''}
+                                </small>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {message.role === 'assistant' &&
+                          !detail.activeJob &&
+                          message.branchId !== detail.activeBranchId && (
+                            <small className="message-state">
+                              이 답변은 이력 미리보기입니다. 후속 질문은 선택된
+                              완료 답변을 기준으로 이어집니다.
+                            </small>
+                          )}
+                        {(message.status === 'failed' ||
+                          message.status === 'cancelled') && (
+                          <small className="message-state">
+                            {message.status === 'cancelled'
+                              ? '중지됨'
+                              : streamError(message.errorCode ?? '')}
+                          </small>
+                        )}
+                      </div>
+                      {message.role === 'user' ? (
+                        <div
+                          className="user-message-actions"
+                          aria-label="사용자 메시지 동작"
+                        >
+                          <button
+                            className="message-copy-button"
+                            type="button"
+                            aria-label="메시지 수정"
+                            title="메시지 수정"
+                            disabled={busy}
+                            onClick={() =>
+                              setMessageEdit({
+                                conversationId: selectedId!,
+                                messageId: message.id,
+                                content: message.content,
+                              })
+                            }
+                          >
+                            <ChatIcon name="edit" />
+                          </button>
+                          <button
+                            className="message-copy-button"
+                            type="button"
+                            aria-label="메시지 삭제"
+                            title="메시지 삭제"
+                            disabled={busy}
+                            onClick={() => void deleteMessage(message)}
+                          >
+                            <ChatIcon name="trash" />
+                          </button>
+                          {message.content && (
+                            <MessageCopyButton content={message.content} />
+                          )}
+                        </div>
+                      ) : (
+                        message.content && (
+                          <MessageCopyButton content={message.content} />
+                        )
                       )}
-                  </article>
-                ))
+
+                      {messageIndex === messages.length - 1 &&
+                        message.role === 'assistant' && (
+                          <div className="message-actions">
+                            <div
+                              className="response-navigation"
+                              aria-label="답변 분기 탐색"
+                            >
+                              <button
+                                type="button"
+                                aria-label="이전 답변"
+                                title="이전 답변"
+                                onClick={() =>
+                                  selectResponse(activeAlternativeIndex - 1)
+                                }
+                                disabled={busy || activeAlternativeIndex <= 0}
+                              >
+                                <ChatIcon name="previous" />
+                              </button>
+                              <span>
+                                {activeAlternativeIndex >= 0
+                                  ? activeAlternativeIndex + 1
+                                  : 1}
+                                /{Math.max(alternatives.length, 1)}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label="다음 답변"
+                                title="다음 답변"
+                                onClick={() =>
+                                  selectResponse(activeAlternativeIndex + 1)
+                                }
+                                disabled={
+                                  busy ||
+                                  activeAlternativeIndex < 0 ||
+                                  activeAlternativeIndex >=
+                                    alternatives.length - 1
+                                }
+                              >
+                                <ChatIcon name="next" />
+                              </button>
+                            </div>
+                            {message.status !== 'pending' &&
+                              message.status !== 'streaming' &&
+                              message.id === detail.messages.at(-1)?.id && (
+                                <button
+                                  className="regenerate-button"
+                                  type="button"
+                                  onClick={() => regenerateMessage(message)}
+                                  disabled={busy || !selectedModel}
+                                  aria-label="답변 재생성"
+                                  title="답변 재생성"
+                                >
+                                  <ChatIcon name="retry" />
+                                </button>
+                              )}
+                          </div>
+                        )}
+                    </article>
+                  ))
+              )}
+              {visibleComparison && (
+                <ComparisonResults
+                  key={visibleComparison.id}
+                  value={visibleComparison}
+                  onChoose={chooseComparison}
+                  onCancel={cancelComparison}
+                />
               )}
             </div>
 
             <div className="job-status" role="status">
               {detail.activeJob
-                ? connection === 'live'
-                  ? '생성 중 · 대화를 이동해도 계속됩니다.'
-                  : '재연결 중 · 저장된 답변을 복원하고 있습니다.'
+                ? detail.activeJob.comparisonId
+                  ? '두 모델을 순서대로 생성 중 · 대화를 이동해도 계속됩니다.'
+                  : connection === 'live'
+                    ? '생성 중 · 대화를 이동해도 계속됩니다.'
+                    : '재연결 중 · 저장된 답변을 복원하고 있습니다.'
                 : detail.titleStatus === 'pending'
                   ? '대화 제목을 만드는 중…'
                   : ''}
@@ -2094,6 +2444,25 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                 >
                   <ChatIcon name="template" />
                 </button>
+                <button
+                  type="button"
+                  className="composer-compare"
+                  aria-label="두 모델 비교"
+                  disabled={
+                    busy ||
+                    comparisonNeedsChoice ||
+                    uploading ||
+                    models.length < 2 ||
+                    (!draft.trim() && !currentPendingAttachments.length) ||
+                    currentPendingAttachments.some((a) => a.status !== 'ready')
+                  }
+                  onClick={() => {
+                    setError('');
+                    setComparisonOpen(true);
+                  }}
+                >
+                  비교
+                </button>
                 {detail.activeJob ? (
                   <button
                     type="button"
@@ -2121,6 +2490,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                     title="보내기"
                     disabled={
                       busy ||
+                      comparisonNeedsChoice ||
                       !selectedModel ||
                       (!draft.trim() &&
                         currentPendingAttachments.length === 0) ||
@@ -2149,6 +2519,26 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
         )}
       </div>
 
+      {comparisonOpen && detail && (
+        <ComparisonDialog
+          models={models}
+          selectedModel={selectedModel}
+          parameters={detail.generationParameters}
+          busy={mutating}
+          error={error}
+          onStart={(models) => void startComparison(models)}
+          onClose={() => setComparisonOpen(false)}
+        />
+      )}
+      {searchOpen && (
+        <ChatSearch
+          onClose={() => setSearchOpen(false)}
+          onOpenConversation={(id) => {
+            setSearchOpen(false);
+            void selectConversation(id);
+          }}
+        />
+      )}
       {settingsOpen && detail && (
         <ChatDialog sheet label="대화 설정" onClose={() => closeSettings()}>
           <section
@@ -2193,6 +2583,8 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                           parameters: settingsConflict.generationParameters,
                           systemPrompt: settingsConflict.systemPrompt,
                           contextTokenLimit: settingsConflict.contextTokenLimit,
+                          imageTokenEstimate:
+                            settingsConflict.imageTokenEstimate,
                           historyMessageLimit:
                             settingsConflict.historyMessageLimit,
                         },
@@ -2275,6 +2667,24 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                     defaultValue={detail.contextTokenLimit}
                     required
                   />
+                </label>
+                <label>
+                  이미지 한 장당 예약 토큰
+                  <input
+                    name="imageTokenEstimate"
+                    type="number"
+                    min="1024"
+                    max="2147483647"
+                    step="1"
+                    defaultValue={detail.imageTokenEstimate ?? 4096}
+                    required
+                  />
+                  <small>
+                    이 대화의 모든 모델에 공통 적용합니다. 실제 청구량이 아닌
+                    문맥 예산 추정값입니다. 기본 4,096이며 기존 대화는 이전 모델
+                    설정의 최댓값을 보존합니다. 값이 크면 사용할 수 있는 텍스트
+                    문맥이 줄어듭니다.
+                  </small>
                 </label>
                 <label>
                   응답 타임아웃

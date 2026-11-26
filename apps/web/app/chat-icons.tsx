@@ -13,9 +13,11 @@ export function ChatIcon({
     | 'plus'
     | 'settings'
     | 'pin'
-    | 'trash';
+    | 'trash'
+    | 'edit';
 }) {
   const paths = {
+    edit: 'm4 16-1 5 5-1L20 8l-4-4L4 16ZM14 6l4 4',
     copy: 'M8 8h12v13H8zM16 8V3H3v13h5',
     check: 'm5 12 4 4L19 6',
     template: 'M5 3h14v18H5zM8 7h8M8 11h8M8 15h4',

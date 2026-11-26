@@ -1,5 +1,57 @@
 # ModelNaru API 상세 명세
 
+## R4-COMPARE — 비교 API (2026-11-27, 구현·검증 완료)
+
+입출력·오류·보존 조건의 원장은 [CHAT_STATE_SPEC.md R4-COMPARE](./CHAT_STATE_SPEC.md)다. 사용자/게스트 소유 대화에 다음 endpoint를 추가했다. 관리자404, 모든 응답 no-store, mutation CSRF 필수다.
+
+| 메서드·경로(`/api` 기준) | 결과 |
+| --- | --- |
+| POST /conversations/:id/comparisons | content/attachmentIds/settingsRevision/models2개와 Idempotency-Key, `{comparison}`202/동일키200 |
+| GET /conversations/:id/comparisons/latest | 현재 경로의 최신 비교 `{comparison}` 또는 null |
+| GET /conversations/:id/comparisons/:comparisonId | 현재 경로의 소유 비교 `{comparison}` |
+| POST /conversations/:id/comparisons/:comparisonId/cancel | 비교 전체 명시 중지204, 완료 답변 유지 |
+| POST /conversations/:id/comparisons/:comparisonId/choose | `{messageId,settingsRevision}`으로 완료 답변 선택, `{comparison}`200 |
+
+comparison은 id/conversationId/userMessageId/chosenMessageId/cancelRequested/inputTokenLimit/settingsRevision/isLatestQuestion/legs다. leg는 messageId/branchId/jobId(nullable)/modelId/providerModelId/status/content/citations/errorCode/inputTokens/outputTokens/durationMs/parameters이며 parameters는 기존 명시 허용 필드의 정규화값이다. durationMs는 대기 포함 경과, 기록이 없으면 null. job 공개 DTO에 comparisonId/index, conversation.activeJob에 comparisonId/queued 상태를 추가한다. raw request·credential·첨부 binary는 없다.
+
+형식400·인증401·CSRF403·소유/현재경로404·busy/revision/선택대기409·quota429. 비교 전 모델2개 모두 검증해 무음 설정 제거/대체 호출은 하지 않는다. 시험과 제한은 TEST_PLAN R4-08, 운영 미반영.
+
+## R4-CITATIONS API (2026-11-27, 구현·검증 완료)
+
+message/job GET과 본문 검색 context, 내보내기 JSON에 citations envelope를 추가한다. job SSE state에도 같은 필드를 전달하며 text는 추가하지 않는다. 클라이언트는 기존 revision 규칙으로 중복 제거하고 gap 시 snapshot을 읽는다. 별도 공개 endpoint·권한 변경은 없다. 필드·상한은 AI_INTEGRATION_SPEC R4-CITATIONS다.
+
+
+## R4-EXPORT API (2026-11-27, 구현·검증 완료)
+
+소유 대화 GET `/api/conversations/:id/export`를 추가했다. query/파일 형식·상한·권한·상태코드·필드 whitelist의 단일 원장은 CHAT_STATE_SPEC R4-EXPORT다. JSON/Markdown attachment 응답이며 기본 시스템 프롬프트 제외, no-store/nosniff다. 소유 사용자/게스트만 접근하고 관리자/타인은404다.
+
+
+## R4-SEARCH API (2026-11-26, 구현·검증 완료)
+
+GET /api/chat-search의 query/limit/cursor와 GET /api/chat-search/conversations/:id/messages/:messageId/context를 추가했다. 입력/결과/페이지·크기/시간·오류 계약은 CHAT_STATE_SPEC R4-SEARCH가 원장이다. 사용자/게스트 본인 현재 경로만 허용하고 관리자/타인404·비인증401, no-store. read-only이며 API/DB 상태나 분기를 바꾸지 않는다.
+
+## R4-MESSAGE API (2026-11-26, 구현·검증 완료)
+
+CHAT_STATE_SPEC R4-MESSAGE가 원장이다. POST /api/conversations/:id/messages/:messageId/edit-jobs는 사용자 질문을 대체하는 새 turn job을 접수한다. content/parameters/providerModelId/settingsRevision과 Idempotency-Key 필수, 첨부 ID 추가 불가. 성공202·같은 키 재접수200. 동일 본문·현재경로 밖 질문 등409 CHAT_MESSAGE_EDIT_INVALID, 소유권404/CSRF403·기존 quota 정책. DELETE /api/conversations/:id/messages/:messageId의 {settingsRevision}는 현재 경로를 질문 직전까지 잘라204이며 생성 중409·stale409/타인404. 두 endpoint no-store. 원본 삭제/branch 관리 endpoint가 아니며 원문·사용량·다른 경로를 유지한다.
+
+## R4-IMAGE API (2026-11-26, 구현·검증 완료)
+
+대화 create/GET/PATCH에 imageTokenEstimate를 추가한다. 기본값/정수 범위·생략·오류·기존 대화 이행은 AI_INTEGRATION_SPEC R4-IMAGE가 원장이다. 템플릿 settings도 선택필드로 지원하며 preview에 최종값을 표시한다. 기존 소유권/CSRF/no-store와 settingsRevision·busy 검사를 유지한다. 모델 imageTokenEstimate API는 호환 보존이며 새 대화 실행은 모델값을 참조하지 않는다.
+
+## R4-REASONING API (2026-11-26, 구현·검증 완료)
+
+기능·enum/범위·protocol 원장은 AI_INTEGRATION_SPEC R4-REASONING. 관리자 모델 GET/PATCH에 reasoningConfig:null|object를 추가하고 사용자/게스트 allowed-model과 요약 모델의 parameterPolicy에 적용한다. PATCH omitted는 유지, null은 자동 복원. builtin/custom 모두 관리자 CSRF 필요. 설정이 잘못됐으면400 PROVIDER_INPUT_INVALID, 활성 호출 중409 PROVIDER_IN_USE, 삭제 모델404. 일반 job 접수에서 모델 설정 snapshot 경합은409 CHAT_MODEL_CONFLICT이며 재시도 전 모델 정보를 다시 조회한다. 기존 대화 설정/템플릿 API 형식은 유지한다.
+
+## R4-MODEL API (2026-11-26, 로컬 구현·검증 완료)
+
+기능·보존·오류 원장은 PROVIDER_REGISTRATION_SPEC R4-MODEL. 기존 `PATCH /api/admin/provider-models/:id`에 optional modelId:string, displayName:string|null, contextWindow:number|null, maxOutputTokens:number|null을 추가한다. 반환은 기존 모델 record다. `DELETE /api/admin/provider-models/:id`는204이며 반복 삭제도204다. 두 경로 관리자 mutation/CSRF, no-store; 유효성400, builtin정보수정/삭제403 PROVIDER_MODEL_READ_ONLY, 없음404, 중복/활성작업409. 기존 capability PATCH/생성/목록 계약은 유지하며 목록은 tombstone을 제외한다.
+
+## R4-PROVIDER (2026-11-26, 로컬 구현·검증 완료)
+
+관리자 session/CSRF/no-store를 유지한다. `PATCH /api/admin/provider-connections/:id`는 내장에도 name/apiKey/isEnabled를 허용하며 custom 전용 목적지/인증 필드는 내장에400으로 거부한다. apiKey의 빈 문자열은 유지, 새 키는 형식 검증 후 암호화한다. 원문/암호문은 반환하지 않는다. 커스텀 부분 편집의 stale version은409 PROVIDER_CONNECTION_CONFLICT, 활성 작업/호출은409 PROVIDER_IN_USE, 없는/삭제된 연결은404, 잘못된 입력400, 중복 이름409다.
+
+`GET /api/admin/provider-connections/:id/deletion-impact`는 `{name,modelCount,conversationCount,templateCount,usedForSummary,usedForTitle}`를 반환한다. `DELETE /api/admin/provider-connections/:id`는 PROVIDER_REGISTRATION_SPEC R4-PROVIDER의 credential 폐기/tombstone이며204다. 기존 DELETE=비활성 계약을 대체한다. 활성/비활성은 PATCH isEnabled로 계속 제공한다. 삭제 재시도는204, 미존재ID는404다. 의미/보존/경합은 등록 명세의 단일 계약을 따른다.
+
 ## R3 템플릿 구현 계약 (2026-11-05, 구현·격리 검증 완료)
 
 DB chat_templates: UUID id, name(1~100), description(0~1000), is_enabled, provider_model_id(nullable UUID; 삭제된 모델도 사용 불가로 구분하기 위해 FK 없음), settings JSONB, version bigint, timestamps. settings는 systemPrompt/historyMessageLimit/contextTokenLimit/requestTraceLimit/responseTimeoutSeconds/webSearchEnabled/generationParameters/resetParameters만 허용한다. 기존 설정 parser 범위 재사용. 누락된 항목은 유지, generationParameters는 지정 key만 merge하고 resetParameters(key 배열)로 직접 설정 해제를 표현한다. 관리자 수정/삭제는 기존 대화 snapshot에 소급하지 않는다.
@@ -331,11 +383,11 @@ Request:
 
 ### `PATCH /api/admin/provider-connections/:id`
 
-`name`, `isEnabled` 중 하나 이상을 변경한다. 이름은 대소문자를 무시해 unique다.
+name/isEnabled 및 이름·API 키 편집은 이 문서 R4-PROVIDER 계약을 따른다. 삭제되지 않은 연결 간 이름은 대소문자를 무시해 unique다.
 
 ### `DELETE /api/admin/provider-connections/:id`
 
-기존 메시지 snapshot과 향후 log 참조를 보존하기 위해 물리 삭제하지 않고 연결을 비활성화한다. 성공은 `204 No Content`다.
+R4-PROVIDER의 credential 폐기/tombstone 삭제 계약을 따른다. 성공은 `204 No Content`이며 활성/비활성 전환은 PATCH isEnabled로 제공한다.
 
 ### `POST /api/admin/provider-connections/:id/models/sync`
 

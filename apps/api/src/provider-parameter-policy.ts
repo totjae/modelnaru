@@ -1,4 +1,5 @@
 import type { ProviderTemplate } from './provider-catalog.js';
+import type { ModelReasoningConfig } from './model-reasoning.js';
 
 export type ProviderParameterKey =
   | 'frequencyPenalty'
@@ -272,8 +273,79 @@ function modelParameterPolicy(
 export function providerParameterPolicy(
   template: ProviderTemplate,
   modelId: string,
+  reasoningConfig?: ModelReasoningConfig | null,
 ): ProviderParameterPolicy {
-  const policy = modelParameterPolicy(template, modelId);
+  let policy = modelParameterPolicy(template, modelId);
+  if (reasoningConfig) {
+    if (reasoningConfig.mode === 'openai-effort')
+      policy =
+        policy.profile === 'openai-reasoning'
+          ? { ...policies.openai, fields: policy.fields }
+          : policies.openai;
+    const keys = [
+      'reasoningEffort',
+      'thinkingBudget',
+      'thinkingLevel',
+      'thinkingDisplay',
+      'outputEffort',
+    ];
+    const fields = policy.fields.filter((field) => !keys.includes(field.key));
+    let disabledFields = (policy.disabledFields ?? []).filter(
+      (field) => !keys.includes(field.key),
+    );
+    const mode = reasoningConfig.mode;
+    if (mode === 'openai-effort') {
+      fields.push({
+        key: 'reasoningEffort',
+        type: 'select',
+        options: reasoningConfig.options,
+      });
+      disabledFields = disabledFields.filter(
+        (field) => !['temperature', 'topP'].includes(field.key),
+      );
+      if (!reasoningConfig.allowSampling)
+        disabledFields.push(
+          ...(['temperature', 'topP'] as const).map((key) => ({
+            key,
+            reason:
+              '관리자가 이 모델의 추론 모드에서 sampling을 지원하지 않도록 설정했습니다.',
+          })),
+        );
+      policy = { ...policy, profile: 'openai-reasoning' };
+    } else if (mode === 'gemini-level' || mode === 'anthropic-adaptive') {
+      fields.push({
+        key: mode === 'gemini-level' ? 'thinkingLevel' : 'outputEffort',
+        type: 'select',
+        options: reasoningConfig.options,
+      });
+      if (mode === 'anthropic-adaptive')
+        disabledFields.push(
+          ...(['temperature', 'topP', 'topK'] as const).map((key) => ({
+            key,
+            reason: 'Adaptive thinking에서는 sampling을 설정하지 않습니다.',
+          })),
+        );
+    } else if (mode === 'gemini-budget' || mode === 'anthropic-budget') {
+      fields.push({
+        key: 'thinkingBudget',
+        type: 'integer',
+        step: 1,
+        minimum: reasoningConfig.minimum,
+        maximum: reasoningConfig.maximum,
+      });
+      if (mode === 'anthropic-budget') {
+        fields.push({
+          key: 'thinkingDisplay',
+          type: 'select',
+          options: ['summarized', 'omitted'],
+        });
+        disabledFields = disabledFields.filter(
+          (field) => !['temperature', 'topP', 'topK'].includes(field.key),
+        );
+      }
+    }
+    policy = { ...policy, fields, disabledFields };
+  }
   const unsupported =
     template.defaultFormat !== 'anthropic' &&
     template.defaultFormat !== 'gemini'
@@ -312,8 +384,9 @@ export function normalizeProviderParameters(
   template: ProviderTemplate,
   modelId: string,
   input: ProviderGenerationParameters,
+  reasoningConfig?: ModelReasoningConfig | null,
 ): ProviderGenerationParameters {
-  const policy = providerParameterPolicy(template, modelId);
+  const policy = providerParameterPolicy(template, modelId, reasoningConfig);
   const fields = new Map(policy.fields.map((field) => [field.key, field]));
   const output: ProviderGenerationParameters = {};
   for (const [rawKey, value] of Object.entries(input)) {
@@ -355,7 +428,7 @@ export function normalizeProviderParameters(
     policy.profile === 'anthropic' &&
     ((output.thinkingBudget ?? 0) > 0 ||
       output.outputEffort ||
-      usesAdaptiveAnthropicThinking(modelId))
+      (!reasoningConfig && usesAdaptiveAnthropicThinking(modelId)))
   ) {
     delete output.temperature;
     delete output.topP;
@@ -366,10 +439,23 @@ export function normalizeProviderParameters(
     !(output.thinkingBudget && output.thinkingBudget > 0)
   )
     delete output.thinkingDisplay;
-  if (policy.profile === 'openai-reasoning') {
+  if (
+    policy.profile === 'openai-reasoning' &&
+    !(
+      reasoningConfig?.mode === 'openai-effort' && reasoningConfig.allowSampling
+    )
+  ) {
     delete output.temperature;
     delete output.topP;
   }
   for (const { key } of policy.disabledFields ?? []) delete output[key];
+  if (
+    reasoningConfig?.mode === 'anthropic-budget' &&
+    output.thinkingBudget !== undefined &&
+    output.thinkingBudget >= (output.maxOutputTokens ?? 8192)
+  )
+    throw new ProviderParameterValidationError(
+      'Thinking budget must be smaller than maximum output tokens.',
+    );
   return output;
 }

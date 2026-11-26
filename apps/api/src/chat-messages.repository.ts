@@ -1,3 +1,9 @@
+import {
+  assertComparisonSelected,
+  comparisonError,
+} from './chat-comparisons.js';
+import type { Citations } from './chat-citations.js';
+import { forkBeforeUserMessage } from './chat-message-revisions.js';
 import { randomUUID } from 'node:crypto';
 
 import { Injectable } from '@nestjs/common';
@@ -16,6 +22,7 @@ export interface ChatTurnRecord {
   branchId: string;
   context: Array<{ content: string; id: string; role: 'assistant' | 'user' }>;
   contextTokenLimit: number;
+  imageTokenEstimate: number;
   imageAttachments: Array<{
     byteSize: number;
     mediaType: 'image/jpeg' | 'image/png' | 'image/webp';
@@ -32,6 +39,7 @@ export interface ChatTurnRecord {
 interface RawConversationState {
   active_branch_id: string;
   context_token_limit: number;
+  image_token_estimate: number;
   history_message_limit: number;
   request_trace_limit: number;
   response_timeout_seconds: number;
@@ -62,6 +70,7 @@ interface RawAttachment {
 }
 
 export class ChatMessageStateError extends Error {}
+export class ChatMessageEditError extends Error {}
 export class ChatRegenerationTargetError extends Error {}
 export class ChatAttachmentError extends Error {}
 export class ChatSettingsConflictError extends Error {}
@@ -113,7 +122,7 @@ export class ChatMessagesRepository {
         UNION ALL
 
         SELECT parent.id, parent.parent_branch_id,
-          parent.forked_from_message_id, fork.sequence_number
+          parent.forked_from_message_id, LEAST(child.before_sequence, fork.sequence_number)
         FROM active_path child
         JOIN conversation_branches parent
           ON parent.id = child.parent_branch_id
@@ -190,6 +199,7 @@ export class ChatMessagesRepository {
     principal: ChatPrincipal,
     input: {
       attachmentIds: string[];
+      editUserMessageId?: string;
       content: string;
       conversationId: string;
       modelId: string;
@@ -204,11 +214,18 @@ export class ChatMessagesRepository {
     const work = async (
       transaction: DatabaseTransaction,
     ): Promise<ChatTurnRecord> => {
+      if (!existingTransaction) {
+        await transaction`SELECT pg_advisory_xact_lock(hashtext(${`chat-start:${principal.type}:${principal.id}`}))`;
+        const [comparing] =
+          await transaction`SELECT id FROM chat_jobs WHERE comparison_id IS NOT NULL AND status IN ('queued','pending','streaming')
+          AND (user_id=${principal.type === 'user' ? principal.id : null}::uuid OR guest_id=${principal.type === 'guest' ? principal.id : null}::uuid) LIMIT 1`;
+        if (comparing) comparisonError('CHAT_PRINCIPAL_BUSY');
+      }
       const conversationRows =
         principal.type === 'user'
           ? await transaction<RawConversationState[]>`
               SELECT active_branch_id, settings_revision, history_message_limit,
-                context_token_limit, request_trace_limit,
+                context_token_limit, image_token_estimate, request_trace_limit,
                 response_timeout_seconds, system_prompt, web_search_enabled
               FROM conversations
               WHERE id = ${input.conversationId} AND user_id = ${principal.id}
@@ -216,7 +233,7 @@ export class ChatMessagesRepository {
             `
           : await transaction<RawConversationState[]>`
               SELECT active_branch_id, settings_revision, history_message_limit,
-                context_token_limit, request_trace_limit,
+                context_token_limit, image_token_estimate, request_trace_limit,
                 response_timeout_seconds, system_prompt, web_search_enabled
               FROM conversations
               WHERE id = ${input.conversationId} AND guest_id = ${principal.id}
@@ -224,11 +241,32 @@ export class ChatMessagesRepository {
             `;
       const conversation = conversationRows[0];
       if (!conversation) throw new ConversationNotFoundError();
+      if (!existingTransaction)
+        await assertComparisonSelected(
+          transaction,
+          principal,
+          input.conversationId,
+        );
       if (
         input.settingsRevision !== undefined &&
         conversation.settings_revision !== input.settingsRevision
       ) {
         throw new ChatSettingsConflictError();
+      }
+      if (input.editUserMessageId) {
+        if (input.attachmentIds.length) throw new ChatMessageEditError();
+        const active =
+          await transaction`SELECT id FROM messages WHERE conversation_id=${input.conversationId} AND status IN ('pending','streaming') LIMIT 1`;
+        if (active.length) throw new ChatMessageEditError();
+        const fork = await forkBeforeUserMessage(
+          transaction,
+          input.conversationId,
+          conversation.active_branch_id,
+          input.editUserMessageId,
+        );
+        if (!fork || fork.target.content.trim() === input.content.trim())
+          throw new ChatMessageEditError();
+        conversation.active_branch_id = fork.branchId;
       }
       const previous = await this.activeContext(
         transaction,
@@ -258,15 +296,26 @@ export class ChatMessagesRepository {
         if (!rows[0]) throw new ChatAttachmentError();
         selectedAttachments.push(rows[0]);
       }
+      if (input.editUserMessageId) {
+        selectedAttachments.push(
+          ...(await transaction<RawAttachment[]>`
+          SELECT a.id,r.message_id,a.original_name,a.extracted_text,a.byte_size,a.include_in_future_messages,a.file_kind,a.media_type,a.storage_key
+          FROM attachments a JOIN message_attachment_references r ON r.attachment_id=a.id
+          WHERE a.conversation_id=${input.conversationId} AND r.message_id=${input.editUserMessageId}
+            AND a.status='ready' AND a.expires_at>now() FOR UPDATE OF a
+        `),
+        );
+        if (!input.content.trim() && !selectedAttachments.length)
+          throw new ChatMessageEditError();
+      }
       const priorAttachments = await transaction<RawAttachment[]>`
-        SELECT id, message_id, original_name, extracted_text, byte_size,
+        SELECT a.id, r.message_id, original_name, extracted_text, byte_size,
           include_in_future_messages, file_kind, media_type, storage_key
-        FROM attachments
+        FROM attachments a JOIN message_attachment_references r ON r.attachment_id=a.id
         WHERE conversation_id = ${input.conversationId}
-          AND message_id IS NOT NULL
           AND status = 'ready'
           AND expires_at > now()
-        FOR UPDATE
+        FOR UPDATE OF a
       `;
       const last = previous.at(-1);
       const userMessageId = randomUUID();
@@ -282,8 +331,15 @@ export class ChatMessagesRepository {
           ${userSequence}, 'user', 'completed', ${input.content}, now()
         )
       `;
+      if (input.editUserMessageId) {
+        await transaction`INSERT INTO message_attachment_links(message_id,attachment_id)
+          SELECT ${userMessageId},r.attachment_id FROM message_attachment_references r
+          JOIN attachments a ON a.id=r.attachment_id
+          WHERE r.message_id=${input.editUserMessageId} AND a.conversation_id=${input.conversationId}`;
+      }
       for (const attachment of selectedAttachments) {
-        await transaction`
+        if (!input.editUserMessageId)
+          await transaction`
           UPDATE attachments
           SET message_id = ${userMessageId}
           WHERE id = ${attachment.id} AND message_id IS NULL
@@ -350,6 +406,7 @@ export class ChatMessagesRepository {
           },
         ],
         contextTokenLimit: conversation.context_token_limit,
+        imageTokenEstimate: conversation.image_token_estimate,
         imageAttachments: [...selectedAttachments, ...priorAttachments]
           .filter(
             (attachment) =>
@@ -379,6 +436,41 @@ export class ChatMessagesRepository {
       : this.database.getClient().begin(work);
   }
 
+  async beginComparisonAlternative(
+    transaction: DatabaseTransaction,
+    principal: ChatPrincipal,
+    conversationId: string,
+    first: ChatTurnRecord,
+    model: {
+      providerModelId: string;
+      modelId: string;
+      templateId: string;
+      parameters: ChatParameters;
+    },
+  ): Promise<ChatTurnRecord> {
+    const branchId = randomUUID(),
+      assistantMessageId = randomUUID();
+    const [target] = await transaction<
+      { sequence_number: number }[]
+    >`SELECT sequence_number FROM messages WHERE id=${first.assistantMessageId} AND conversation_id=${conversationId}`;
+    if (!target || !first.userMessageId) throw new ChatMessageStateError();
+    await transaction`INSERT INTO conversation_branches(id,conversation_id,parent_branch_id,forked_from_message_id) VALUES(${branchId},${conversationId},${first.branchId},${first.assistantMessageId})`;
+    await transaction`INSERT INTO messages(id,conversation_id,branch_id,parent_message_id,sequence_number,role,status,content,provider_model_id,provider_template_id_snapshot,model_id_snapshot,request_parameters)
+      VALUES(${assistantMessageId},${conversationId},${branchId},${first.userMessageId},${target.sequence_number},'assistant','pending','',${model.providerModelId},${model.templateId},${model.modelId},${transaction.json(requestParameters(model.parameters))})`;
+    await this.beginUsageEvent(transaction, principal, {
+      assistantMessageId,
+      modelId: model.modelId,
+      providerModelId: model.providerModelId,
+      templateId: model.templateId,
+    });
+    return {
+      ...first,
+      assistantMessageId,
+      branchId,
+      activateBranchOnComplete: false,
+    };
+  }
+
   async beginRegeneration(
     principal: ChatPrincipal,
     input: {
@@ -396,11 +488,18 @@ export class ChatMessagesRepository {
     const work = async (
       transaction: DatabaseTransaction,
     ): Promise<ChatTurnRecord> => {
+      if (!existingTransaction) {
+        await transaction`SELECT pg_advisory_xact_lock(hashtext(${`chat-start:${principal.type}:${principal.id}`}))`;
+        const [comparing] =
+          await transaction`SELECT id FROM chat_jobs WHERE comparison_id IS NOT NULL AND status IN ('queued','pending','streaming')
+          AND (user_id=${principal.type === 'user' ? principal.id : null}::uuid OR guest_id=${principal.type === 'guest' ? principal.id : null}::uuid) LIMIT 1`;
+        if (comparing) comparisonError('CHAT_PRINCIPAL_BUSY');
+      }
       const conversationRows =
         principal.type === 'user'
           ? await transaction<RawConversationState[]>`
               SELECT active_branch_id, settings_revision, history_message_limit,
-                context_token_limit, request_trace_limit,
+                context_token_limit, image_token_estimate, request_trace_limit,
                 response_timeout_seconds, system_prompt, web_search_enabled
               FROM conversations
               WHERE id = ${input.conversationId} AND user_id = ${principal.id}
@@ -408,7 +507,7 @@ export class ChatMessagesRepository {
             `
           : await transaction<RawConversationState[]>`
               SELECT active_branch_id, settings_revision, history_message_limit,
-                context_token_limit, request_trace_limit,
+                context_token_limit, image_token_estimate, request_trace_limit,
                 response_timeout_seconds, system_prompt, web_search_enabled
               FROM conversations
               WHERE id = ${input.conversationId} AND guest_id = ${principal.id}
@@ -416,6 +515,12 @@ export class ChatMessagesRepository {
             `;
       const conversation = conversationRows[0];
       if (!conversation) throw new ConversationNotFoundError();
+      if (!existingTransaction)
+        await assertComparisonSelected(
+          transaction,
+          principal,
+          input.conversationId,
+        );
       if (
         input.settingsRevision !== undefined &&
         conversation.settings_revision !== input.settingsRevision
@@ -429,11 +534,10 @@ export class ChatMessagesRepository {
         conversation.active_branch_id,
       );
       const attachments = await transaction<RawAttachment[]>`
-        SELECT id, message_id, original_name, extracted_text, byte_size,
+        SELECT a.id, r.message_id, original_name, extracted_text, byte_size,
           include_in_future_messages, file_kind, media_type, storage_key
-        FROM attachments
+        FROM attachments a JOIN message_attachment_references r ON r.attachment_id=a.id
         WHERE conversation_id = ${input.conversationId}
-          AND message_id IS NOT NULL
           AND status = 'ready'
           AND expires_at > now()
       `;
@@ -508,6 +612,7 @@ export class ChatMessagesRepository {
         branchId,
         context: limited,
         contextTokenLimit: conversation.context_token_limit,
+        imageTokenEstimate: conversation.image_token_estimate,
         imageAttachments: attachments
           .filter(
             (attachment) =>
@@ -547,6 +652,13 @@ export class ChatMessagesRepository {
       RETURNING id
     `;
     if (!rows[0]) throw new ChatMessageStateError();
+  }
+
+  async saveCitations(
+    assistantMessageId: string,
+    citations: Citations,
+  ): Promise<void> {
+    await this.database.getClient()`UPDATE messages SET citations=${this.database.getClient().json(citations)} WHERE id=${assistantMessageId} AND role='assistant' AND status IN ('pending','streaming')`;
   }
 
   async complete(

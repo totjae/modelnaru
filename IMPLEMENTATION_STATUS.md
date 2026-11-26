@@ -1,5 +1,33 @@
 # 구현 진행 현황
 
+## R4 운영 배포 진행 (2026-11-27)
+
+기존 데이터·설정 보존 조건으로 운영 배포와 사전 백업·사후 검증을 사용자가 승인했다. root `/home/totquf4171/modelnaru-git`, baseline `674dfaf`/migration21,4서비스 healthy를 확인했다. 아래 운영 미반영/미승인 표시는 이전 구현 시점의 기록이다. 배포 실행 계약은 IMPLEMENTATION_PLAN 상단, 완료 결과는 TEST_PLAN에 별도로 기록한다.
+
+## R4 현재 작업 원장 (2026-11-27)
+
+최신 사용자 지시는 **전체 계획 순차 구현·각 단계 검증 종료 후 다음 단계 착수·기존 데이터와 설정 유지**다. 요구는 [REFACTOR_V4.md](./REFACTOR_V4.md), 순서는 [IMPLEMENTATION_PLAN.md](./IMPLEMENTATION_PLAN.md)의 R4를 따른다. 운영 배포는 포함하지 않는다. 아래 2026-11-05 배포 결과는 당시 기록이다.
+
+| ID | 작업 | 상태 | 근거/다음 조건 |
+| --- | --- | --- | --- |
+| R4-P | 선택 요구·CRUD 후속·설계 제안·작업 계획 | 문서화 완료 | REFACTOR_V4 요구 13개·PLAN R4, 사용자 이미지 보존. 문서 검증은 TEST_PLAN R4-P 및 후속 절 |
+| R4-00 | 기준선 검증·현재 문서/이력 정리 | 완료·검증 종료 | TEST_PLAN R4-00. 단위시험 313 통과/9 skip, 타입·빌드·lint·브라우저 통과. 실제 DB는 R4-01 격리 환경에서 검증 |
+| R4-01 | 자동 백업·격리 복구 | 완료·검증 종료 | TEST_PLAN R4-01: Linux6단위·실제 PostgreSQL29테이블 복구·내용 일치/실패 재개·최종 CLI·systemd 구문 통과, 임시 자원 정리. 운영 예약 미활성 |
+| R4-02 | Provider 이름/키 편집·삭제 | 완료·검증 종료 | TEST_PLAN R4-02. API248/52파일(실DB 포함)·타입/빌드/lint·N11 브라우저132캡처 통과, 시험 DB/터널 정리. migration0022는 운영 미적용 |
+| R4-02M | 커스텀 전체 모델 CRUD·목록 필터 | 완료·검증 종료 | R4-MODEL/migration0023. API251/Web34·추가 HTTP 권한1·브라우저140캡처 통과. 데이터/동기화/삭제 보존 검증, 시험 자원 정리. TEST_PLAN R4-02M |
+| R4-03 | 모델 추론량 | 완료·검증 종료 | R4-REASONING/migration0024. API256/Web35·관리자144캡처/대화12캡처·타입/build/lint 통과, 시험 자원 정리. TEST_PLAN R4-03 |
+| R4-03I | 대화별 공통 이미지 토큰·모델 checkbox | 완료·검증 종료 | R4-IMAGE/migration0025. API258/Web35·관리자144/대화16캡처 통과, 기존 row/수정 시각·모델값 보존과 snapshot 검증, 시험 자원 정리. TEST_PLAN R4-03I |
+| R4-04 | 사용자 메시지 수정·삭제·복사 아이콘 | 완료·검증 종료 | R4-MESSAGE/migration0026. API259/Web35·타입/build/lint·브라우저24캡처109요청 통과, 중첩경로/원문/사용량/첨부와 HTTP 권한·중복 검증, 시험 자원 정리. TEST_PLAN R4-04 |
+| R4-05 | 본문 검색 | 완료·검증 종료 | R4-SEARCH. API262/Web35·타입/build/lint·28캡처118요청 통과.10002메시지 중앙155ms/최대182ms, literal/소유권/현재 경로/삭제·keyset 검증. 시험 자원 정리. TEST_PLAN R4-05 |
+| R4-06 | Markdown/JSON 내보내기 | 완료·검증 종료 | R4-EXPORT. API265/Web35·타입/build/lint·32캡처120요청·한글 실제 다운로드 통과. 현재 경로 전체/상한/권한·원본 보존, 시험 자원 정리. TEST_PLAN R4-06 |
+| R4-07 | 검색 출처 표시/저장 | 완료·검증 종료 | R4-CITATIONS/migration0027. API268+추가stream1/Web36·타입/build/lint·36캡처133요청 통과. 공개DTO 보완 후HTTP/controller12 재검증 통과.3protocol·보존/revision/재시작/분기/export/안전링크 검증, 시험 자원 정리. TEST_PLAN R4-07 |
+| R4-08 | 두 모델 답변 비교 | 완료·검증 종료 | R4-COMPARE/migration0028. API271/Web36·타입/build/lint·비교16/기존36캡처 통과. 추가 guest/첨부/혼합protocol HTTP 검증·임시 DB/볼륨/터널 정리. TEST_PLAN R4-08 |
+| R4-09 | 종합 회귀·운영 인계 | 완료·검증 종료 | 종합349시험·Linux backup6/33테이블복구/queued거부·Linux config symlink·28migration재실행·관리자144캡처 통과, 보존/문서/자원정리 종료. TEST_PLAN R4-09. 운영 미반영 |
+
+R4-00은 제품 코드·DB/migration·설정·의존성·운영 서비스를 변경하지 않았다. 시험 harness 정렬 검사를 실제 좌표 검증으로 보완했다. 운영 계정/모바일 인수·실제 Provider 호출은 미실행이다.
+
+CRUD 후속 제외: 파일 관리 확장은 RAG 단계 보류, 답변 분기 관리와 사용자 계정 관리 확장은 제외. 기존 두 모델 비교 요구는 유지한다. 메시지 변경에 필요한 내부 분기/첨부 참조 정합성 보호는 제외하지 않는다.
+
 ## 템플릿 헤더 버튼 순서 정정 (2026-11-05)
 
 새 템플릿 왼쪽/새로고침 오른쪽 정정을 제품3677af6으로 운영 반영했다. 이전 반대 순서 기록보다 이 결정이 우선한다. Web-only 배포·Linux build/타입·4서비스 healthy·외부 HTTPS/배포 번들 순서 확인 통과. API/DB container 및 설정 보존. 실계정 관리자 화면 조작은 사용자 확인 대기이며 상세 결과는 TEST_PLAN 최신 절을 따른다.

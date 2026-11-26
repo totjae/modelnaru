@@ -42,6 +42,7 @@ import {
   providerParameterPolicy,
 } from './provider-parameter-policy.js';
 import { RequestTraceService } from './request-trace.service.js';
+import { reasoningOptions } from './model-reasoning.js';
 const uuid = (v: unknown): v is string =>
   typeof v === 'string' &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(
@@ -59,6 +60,7 @@ const keys = [
   'systemPrompt',
   'historyMessageLimit',
   'contextTokenLimit',
+  'imageTokenEstimate',
   'requestTraceLimit',
   'responseTimeoutSeconds',
   'webSearchEnabled',
@@ -101,6 +103,13 @@ export function templateParameterFields(): ProviderParameterField[] {
           : field,
       );
     }
+  }
+  for (const [key, options] of [
+    ['reasoningEffort', reasoningOptions['openai-effort']],
+    ['outputEffort', reasoningOptions['anthropic-adaptive']],
+  ] as const) {
+    const field = fields.get(key);
+    if (field) fields.set(key, { ...field, options: [...options] });
   }
   return [...fields.values()];
 }

@@ -12,8 +12,13 @@ import {
   type CustomDestination,
 } from './provider-destination.js';
 import { DatabaseService } from './database.service.js';
+import { ProviderActivityService } from './provider-activity.service.js';
+import { ProviderNotFoundError } from './providers.repository.js';
+import type { ModelReasoningConfig } from './model-reasoning.js';
 
 export interface ChatProviderRuntime {
+  reasoningConfig?: ModelReasoningConfig | null;
+  modelVersion?: string;
   apiKey: string;
   baseUrl: string;
   destination?: CustomDestination | null;
@@ -28,6 +33,8 @@ export interface ChatProviderRuntime {
 }
 
 interface RawRuntimeRow {
+  reasoning_config: ModelReasoningConfig | null;
+  model_version: string;
   base_url: string;
   kind: 'builtin' | 'custom';
   auth_mode: 'bearer' | 'none';
@@ -71,12 +78,26 @@ export class ChatProviderService {
   constructor(
     private readonly database: DatabaseService,
     private readonly credentials: ProviderCredentialService,
+    private readonly activity: ProviderActivityService,
   ) {}
+
+  async acquire(providerModelId: string) {
+    let release: (() => Promise<void>) | undefined;
+    try {
+      release = await this.activity.acquire({ modelId: providerModelId });
+      return { runtime: await this.resolve(providerModelId), release };
+    } catch (error) {
+      await release?.();
+      if (error instanceof ProviderNotFoundError)
+        throw new ChatProviderUnavailableError();
+      throw error;
+    }
+  }
 
   async resolve(providerModelId: string): Promise<ChatProviderRuntime> {
     const rows = await this.database.getClient()<RawRuntimeRow[]>`
       SELECT m.id AS provider_model_id, m.model_id, m.context_window,
-        m.max_output_tokens, m.image_token_estimate,
+        m.max_output_tokens, m.image_token_estimate, m.reasoning_config, m.xmin::text AS model_version,
         m.supports_image_input, m.supports_web_search,
         c.template_id, c.base_url, c.kind, c.auth_mode, c.destination_kind,
         host(c.approved_local_ip) AS approved_local_ip, c.approved_local_port,
@@ -122,6 +143,8 @@ export class ChatProviderService {
               nonce: row.credential_nonce!,
             }),
       baseUrl: row.base_url,
+      reasoningConfig: row.reasoning_config,
+      modelVersion: row.model_version,
       destination,
       contextWindow:
         row.kind === 'custom'

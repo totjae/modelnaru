@@ -18,6 +18,8 @@ import type { AdminRequest } from './auth.guard.js';
 import { AdminMutationGuard, AdminSessionGuard } from './auth.guard.js';
 import { AuthService } from './auth.service.js';
 import { ProviderError, ProvidersService } from './providers.service.js';
+import type { ProviderModelPatch } from './providers.repository.js';
+import { parseModelReasoning } from './model-reasoning.js';
 
 interface ResponseLike {
   setHeader(name: string, value: string): void;
@@ -288,19 +290,6 @@ export class ProvidersController {
       this.invalidInput();
     }
     try {
-      if (
-        patch.baseUrl !== undefined ||
-        patch.authMode !== undefined ||
-        patch.apiKey !== undefined ||
-        patch.destinationKind !== undefined ||
-        patch.approvedLocalIp !== undefined ||
-        patch.approvedLocalPort !== undefined
-      )
-        return await this.providers.updateCustom(
-          id,
-          patch,
-          this.audit(request),
-        );
       return await this.providers.update(id, patch, this.audit(request));
     } catch (error) {
       this.mapError(error);
@@ -310,7 +299,7 @@ export class ProvidersController {
   @Delete('provider-connections/:id')
   @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(AdminMutationGuard)
-  async disable(
+  async delete(
     @Param('id') id: string,
     @Req() request: AdminRequest,
     @Res({ passthrough: true }) response: ResponseLike,
@@ -318,11 +307,22 @@ export class ProvidersController {
     response.setHeader('Cache-Control', 'no-store');
     if (!uuid(id)) this.invalidInput();
     try {
-      await this.providers.update(
-        id,
-        { isEnabled: false },
-        this.audit(request),
-      );
+      await this.providers.delete(id, this.audit(request));
+    } catch (error) {
+      this.mapError(error);
+    }
+  }
+
+  @Get('provider-connections/:id/deletion-impact')
+  @UseGuards(AdminSessionGuard)
+  async deletionImpact(
+    @Param('id') id: string,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    if (!uuid(id)) this.invalidInput();
+    try {
+      return await this.providers.deletionImpact(id);
     } catch (error) {
       this.mapError(error);
     }
@@ -355,12 +355,50 @@ export class ProvidersController {
   ) {
     response.setHeader('Cache-Control', 'no-store');
     const input = recordBody(body);
-    const patch: {
-      isEnabled?: boolean;
-      supportsImageInput?: boolean;
-      supportsWebSearch?: boolean;
-      imageTokenEstimate?: number | null;
-    } = {};
+    const patch: ProviderModelPatch = {};
+    if (input && 'reasoningConfig' in input) {
+      try {
+        patch.reasoningConfig = parseModelReasoning(input.reasoningConfig);
+      } catch {
+        this.invalidInput();
+      }
+    }
+    if (input && 'modelId' in input) {
+      if (
+        typeof input.modelId !== 'string' ||
+        !input.modelId ||
+        input.modelId.length > 255 ||
+        input.modelId !== input.modelId.trim() ||
+        [...input.modelId].some(
+          (c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127,
+        )
+      )
+        this.invalidInput();
+      patch.modelId = input.modelId;
+    }
+    if (input && 'displayName' in input) {
+      if (
+        input.displayName !== null &&
+        (typeof input.displayName !== 'string' ||
+          input.displayName.length > 255)
+      )
+        this.invalidInput();
+      patch.displayName = input.displayName || null;
+    }
+    for (const key of ['contextWindow', 'maxOutputTokens'] as const) {
+      if (input && key in input) {
+        const value = input[key];
+        if (
+          value !== null &&
+          (typeof value !== 'number' ||
+            !Number.isInteger(value) ||
+            value < 1 ||
+            value > 2_147_483_647)
+        )
+          this.invalidInput();
+        patch[key] = value;
+      }
+    }
     if (typeof input?.isEnabled === 'boolean') {
       patch.isEnabled = input.isEnabled;
     }
@@ -396,6 +434,23 @@ export class ProvidersController {
     }
     try {
       return await this.providers.updateModel(id, patch, this.audit(request));
+    } catch (error) {
+      this.mapError(error);
+    }
+  }
+
+  @Delete('provider-models/:id')
+  @UseGuards(AdminMutationGuard)
+  @HttpCode(204)
+  async deleteModel(
+    @Param('id') id: string,
+    @Req() request: AdminRequest,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    if (!uuid(id)) this.invalidInput();
+    try {
+      await this.providers.deleteModel(id, this.audit(request));
     } catch (error) {
       this.mapError(error);
     }

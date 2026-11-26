@@ -1,3 +1,5 @@
+import { ChatExportController, ChatExportRepository } from './chat-export.js';
+import { ChatSearchController, ChatSearchRepository } from './chat-search.js';
 import { ChatTemplatesRepository } from './chat-templates.js';
 import {
   AdminChatTemplatesController,
@@ -38,6 +40,7 @@ import { ProviderDiscoveryService } from './provider-discovery.js';
 import { ProvidersController } from './providers.controller.js';
 import { ProvidersRepository } from './providers.repository.js';
 import { ProvidersService } from './providers.service.js';
+import { ProviderActivityService } from './provider-activity.service.js';
 import { DATABASE_HEALTH } from './tokens.js';
 import { UsersController } from './users.controller.js';
 import { UsersRepository } from './users.repository.js';
@@ -74,6 +77,8 @@ import { TitleGenerationController } from './title-generation.controller.js';
     PrincipalAccessController,
     ModelFavoritesController,
     ChatsController,
+    ChatSearchController,
+    ChatExportController,
     ChatJobsController,
     SummarizationController,
     TitleGenerationController,
@@ -86,6 +91,7 @@ import { TitleGenerationController } from './title-generation.controller.js';
     ChatTemplatesRepository,
     modelNaruConfigProvider,
     DatabaseService,
+    ProviderActivityService,
     AuthRepository,
     AuthRateLimiter,
     AuthService,
@@ -102,6 +108,8 @@ import { TitleGenerationController } from './title-generation.controller.js';
     AccessRepository,
     AccessService,
     ChatsRepository,
+    ChatSearchRepository,
+    ChatExportRepository,
     ChatsService,
     ChatMessagesRepository,
     ChatProviderService,

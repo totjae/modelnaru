@@ -10,6 +10,7 @@ import { streamProvider } from './chat-streaming.js';
 import { providerTemplateById } from './provider-catalog.js';
 import {
   normalizeProviderParameters,
+  ProviderParameterValidationError,
   providerParameterPolicy,
   type ProviderGenerationParameters,
 } from './provider-parameter-policy.js';
@@ -59,6 +60,7 @@ export class SummarizationService {
                 parameterPolicy: providerParameterPolicy(
                   template,
                   model.modelId,
+                  model.reasoningConfig,
                 ),
               }
             : {}),
@@ -100,8 +102,17 @@ export class SummarizationService {
           : { temperature: input.temperature }),
         ...(input.topP === null ? {} : { topP: input.topP }),
       },
+      runtime.reasoningConfig,
     );
     const temperature = normalized.temperature ?? null;
+    if (
+      Object.keys(input.providerParameters).some(
+        (key) => !Object.hasOwn(normalized, key),
+      )
+    )
+      throw new ProviderParameterValidationError(
+        'Unsupported summary setting.',
+      );
     const topP = normalized.topP ?? null;
     const providerParameters = { ...normalized };
     delete providerParameters.maxOutputTokens;
@@ -225,6 +236,7 @@ export class SummarizationService {
       inputTokens = null;
       outputTokens = null;
       let checking = false;
+      let releaseProvider: (() => Promise<void>) | undefined;
       const timer = setInterval(() => {
         if (checking) return;
         checking = true;
@@ -237,9 +249,9 @@ export class SummarizationService {
       }, 15_000);
       timer.unref();
       try {
-        const currentRuntime = await this.providers.resolve(
-          settings.providerModelId,
-        );
+        const acquired = await this.providers.acquire(settings.providerModelId);
+        const currentRuntime = acquired.runtime;
+        releaseProvider = acquired.release;
         const currentBudget = contextBudget(
           currentRuntime,
           currentRuntime.contextWindow ?? 16_384,
@@ -270,11 +282,13 @@ export class SummarizationService {
                   : {}),
                 ...(settings.topP !== null ? { topP: settings.topP } : {}),
               },
+              currentRuntime.reasoningConfig,
             ),
             signal,
             maximumGeneratedTextBytes: 16_384,
             systemPrompt: settings.prompt,
             template: currentRuntime.template,
+            reasoningConfig: currentRuntime.reasoningConfig ?? null,
           },
           runtimeProviderFetch(currentRuntime),
         )) {
@@ -298,12 +312,16 @@ export class SummarizationService {
         throw new ContextSummarizationUnavailableError();
       } finally {
         clearInterval(timer);
-        await this.repository.finishAttempt(
-          usageId,
-          status,
-          inputTokens,
-          outputTokens,
-        );
+        try {
+          await this.repository.finishAttempt(
+            usageId,
+            status,
+            inputTokens,
+            outputTokens,
+          );
+        } finally {
+          await releaseProvider?.();
+        }
       }
       offset = end;
     }

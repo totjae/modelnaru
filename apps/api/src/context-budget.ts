@@ -29,6 +29,7 @@ export function contextBudget(
   requestedWindow: number,
   requestedOutput?: number,
   imageCount = 0,
+  imageTokenEstimate = 4096,
 ) {
   const window = Math.min(requestedWindow, runtime.contextWindow ?? 16_384);
   if (
@@ -45,12 +46,18 @@ export function contextBudget(
   }
   const output =
     requestedOutput ?? Math.min(runtime.maxOutputTokens ?? 8_192, 8_192);
-  if (imageCount && runtime.imageTokenEstimate == null)
-    throw new Error('CHAT_IMAGE_BUDGET_UNKNOWN');
+  if (
+    !Number.isInteger(imageTokenEstimate) ||
+    imageTokenEstimate < 1024 ||
+    imageTokenEstimate > 2147483647
+  )
+    throw new ProviderParameterValidationError(
+      'Invalid conversation image token reservation.',
+    );
   const input =
     window -
     output -
     Math.max(1_024, Math.ceil(window * 0.1)) -
-    imageCount * Math.max(1_024, runtime.imageTokenEstimate ?? 0);
+    imageCount * imageTokenEstimate;
   return { input, output, window };
 }

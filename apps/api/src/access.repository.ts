@@ -9,8 +9,10 @@ import type {
 import type { AuthenticatedPrincipal } from './auth.service.js';
 import { DatabaseService } from './database.service.js';
 import type { ProviderAuditContext } from './providers.repository.js';
+import type { ModelReasoningConfig } from './model-reasoning.js';
 
 export interface AccessModelRecord {
+  reasoningConfig?: ModelReasoningConfig | null;
   connectionEnabled: boolean;
   connectionName: string;
   displayName: string | null;
@@ -80,6 +82,7 @@ export interface GuestAccessUpdateInput extends AccessUpdateInput {
 }
 
 interface RawAccessModelRow {
+  reasoning_config?: ModelReasoningConfig | null;
   connection_enabled: boolean;
   connection_name: string;
   display_name: string | null;
@@ -453,7 +456,7 @@ export class AccessRepository {
         ? await sql<RawAccessModelRow[]>`
             SELECT m.id, m.model_id, m.display_name, m.is_enabled,
               m.is_available, c.name AS connection_name, c.template_id,
-              m.supports_image_input, m.supports_web_search,
+              m.supports_image_input, m.supports_web_search, m.reasoning_config,
               c.is_enabled AS connection_enabled
             FROM user_model_permissions p
             JOIN provider_models m ON m.id = p.provider_model_id
@@ -466,7 +469,7 @@ export class AccessRepository {
         : await sql<RawAccessModelRow[]>`
             SELECT m.id, m.model_id, m.display_name, m.is_enabled,
               m.is_available, c.name AS connection_name, c.template_id,
-              m.supports_image_input, m.supports_web_search,
+              m.supports_image_input, m.supports_web_search, m.reasoning_config,
               c.is_enabled AS connection_enabled
             FROM guest_model_permissions p
             JOIN provider_models m ON m.id = p.provider_model_id
@@ -476,6 +479,7 @@ export class AccessRepository {
             ORDER BY lower(c.name), m.model_id
           `;
     return rows.map((row) => ({
+      reasoningConfig: row.reasoning_config ?? null,
       connectionEnabled: row.connection_enabled,
       connectionName: row.connection_name,
       displayName: row.display_name,

@@ -1,6 +1,10 @@
+import { readCitations, type CitationData } from './chat-citations';
 import { ChatApiError, chatApi, checkedJson } from './chat-api';
 
 export interface JobSnapshot {
+  comparisonId?: string | null;
+  comparisonIndex?: number | null;
+  citations?: CitationData;
   id: string;
   kind: 'turn' | 'regenerate';
   conversationId: string;
@@ -8,13 +12,15 @@ export interface JobSnapshot {
   userMessageId: string | null;
   branchId: string;
   revision: string;
-  status: 'pending' | 'streaming' | 'completed' | 'failed' | 'cancelled';
+  status:
+    'queued' | 'pending' | 'streaming' | 'completed' | 'failed' | 'cancelled';
   content: string;
   errorCode: string | null;
 }
 export type ActiveJob = Pick<
   JobSnapshot,
   | 'id'
+  | 'comparisonId'
   | 'kind'
   | 'assistantMessageId'
   | 'userMessageId'
@@ -23,7 +29,9 @@ export type ActiveJob = Pick<
   | 'status'
 >;
 export const isRunning = (job: Pick<JobSnapshot, 'status'>) =>
-  job.status === 'pending' || job.status === 'streaming';
+  job.status === 'queued' ||
+  job.status === 'pending' ||
+  job.status === 'streaming';
 
 export function applyJobEvent(
   job: JobSnapshot,
@@ -46,6 +54,9 @@ export function applyJobEvent(
     throw new Error('Invalid terminal');
   return {
     ...job,
+    ...(data.citations === undefined
+      ? {}
+      : { citations: readCitations(data.citations) }),
     revision: data.revision,
     content: job.content + (typeof data.text === 'string' ? data.text : ''),
     status:
@@ -154,7 +165,10 @@ export async function followJob(
           throw new Error('Frame overflow');
       }
       await get;
-      if (getError) throw getError instanceof Error ? getError : new Error('Snapshot failed');
+      if (getError)
+        throw getError instanceof Error
+          ? getError
+          : new Error('Snapshot failed');
       if (job && !isRunning(job)) {
         onConnection('ended');
         return;

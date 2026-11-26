@@ -1,3 +1,4 @@
+import { emptyCitations, mergeCitations } from './chat-citations.js';
 import { Injectable, Logger } from '@nestjs/common';
 import { contextBudget } from './context-budget.js';
 
@@ -95,17 +96,22 @@ export class ChatExecutionService {
     const principal = this.chatPrincipal(input.principal);
     let assistantMessageId: string | undefined;
     let content = '';
+    let citations = emptyCitations();
     let inputTokens: number | null = null;
     let outputTokens: number | null = null;
     let traceId: string | null = null;
+    let releaseProvider: (() => Promise<void>) | undefined;
     try {
       await this.messages.assertConversation(principal, input.conversationId);
       await this.access.assertModelAllowed(principal, input.providerModelId);
-      const runtime = await this.providers.resolve(input.providerModelId);
+      const acquired = await this.providers.acquire(input.providerModelId);
+      const runtime = acquired.runtime;
+      releaseProvider = acquired.release;
       let parameters = normalizeProviderParameters(
         runtime.template,
         runtime.modelId,
         input.parameters,
+        runtime.reasoningConfig,
       );
       if (
         Object.keys(input.parameters).some(
@@ -147,6 +153,7 @@ export class ChatExecutionService {
         turn.contextTokenLimit,
         parameters.maxOutputTokens,
         turn.imageAttachments.length,
+        turn.imageTokenEstimate,
       );
       const effectiveContextLimit = budget.input;
       parameters = { ...parameters, maxOutputTokens: budget.output };
@@ -202,6 +209,7 @@ export class ChatExecutionService {
         parameters,
         systemPrompt: turn.systemPrompt,
         template: runtime.template,
+        reasoningConfig: runtime.reasoningConfig ?? null,
         webSearchEnabled: turn.webSearchEnabled,
       };
       const providerRequest = buildProviderStreamRequest(
@@ -263,6 +271,13 @@ export class ChatExecutionService {
           if (event.type === 'text_delta') {
             content += event.text;
             await emit(event);
+          } else if (event.type === 'citations') {
+            citations = mergeCitations(citations, event.citations);
+            await this.messages.saveCitations(
+              turn.assistantMessageId,
+              citations,
+            );
+            await emit({ type: 'citations', citations });
           } else if (event.type === 'usage') {
             inputTokens = event.inputTokens ?? inputTokens;
             outputTokens = event.outputTokens ?? outputTokens;
@@ -349,6 +364,8 @@ export class ChatExecutionService {
       } catch {
         // The browser may already have closed the stream.
       }
+    } finally {
+      await releaseProvider?.();
     }
   }
 

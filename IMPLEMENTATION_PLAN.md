@@ -1,5 +1,160 @@
 # ModelNaru 새 버전 실행 계획
 
+## R4 운영 배포 실행 계약 (2026-11-27, 사용자 승인)
+
+사용자가 기존 데이터/설정 유지·배포 전 백업·배포 후 정상 동작 검증을 명시 승인했다. 이전 운영 미반영/승인 전 조건을 이 작업에 한해 대체한다. 메인 직접 수행, 서버 mihoservice_server, 확인된 root `/home/totquf4171/modelnaru-git`, project `modelnaru-git`, public `https://chat.mihoservice.xyz`, 기존 loopback32432·PostgreSQL 컨테이너/데이터/설정/키·Nginx/인증서 유지. 시작 HEAD 로컬/서버674dfaf, 서버 tracked tree clean, migration21·4서비스healthy·유휴 확인.
+
+생성 허용 `scripts/deploy-r4.py`, `scripts/r4-deployment-smoke.mjs`. 기존 검증된 backup.py를 재사용하고 비공개 backup/rollback metadata는 서버의 지정 data/backups 및 tmp/r4-deploy-*에0600/0700으로만 저장한다. 로컬 R4 변경을 검토·commit하고 baseline 이후 한 release Git bundle/code archive를 전송해 Git fast-forward 경로를 유지한다. 새 제한 builder에서 빌드→기존 image/tag·source 보존→유휴 확인/maintenance lock·앱만 중지→backup/verify/격리restore→기존 행/첨부/설정 snapshot→ff-only→추가0022~0028 migration→동일old-column 행/파일/설정 비교→API/Web만 no-deps 갱신·gateway 재개→health/외부HTTPS/무료시험→정리 순서다. DB 컨테이너 재생성·init/reset·키/비밀번호 변경·유료 Provider 호출·자동backup timer 활성화·기존데이터 삭제 금지.
+
+정상 검증은 임시 명시 fixture 계정/키없는 mock Provider만 사용하며 수동제목/짧은문맥으로 운영 제목/요약 모델의 호출을 방지한다. 실제 로그인/생성·비교/선택·수정/삭제·검색/export와 출처·운영 자격증명 복호화/원본보존을 확인한다. fixture는 정확한 UUID만 정리하고 기존계정/대화/권한을 건드리지 않는다. 실패 시 신규접수를 차단한 상태에서 원인 분석하며, migration 적용 후 현재DB를 구버전 image로 임의 실행하지 않는다. 보존backup/image/source로 복구가 필요하면 최신변경사본과 실제복구범위를 먼저 확인한다.
+
+문서 수정 허용 README/DEPLOYMENT_RUNBOOK/DEPLOYMENT_PROFILE/TEST_PLAN/IMPLEMENTATION_STATUS/IMPLEMENTATION_PLAN/HANDOFF/REFACTOR_V4/SPEC_STATUS/PROVIDER_CONTRACT_TESTS/AGENTS(신규세부문서가 필요할 때만등록). 완료조건은 backup/restore 성공·실제마이그레이션28/앱healthy/HTTPS·핵심기능/원본보존·fixture/builder정리와 롤백정보 인계다. 유료실키 인수는 별도이며 불필요한 재승인을 묻지 않는다.
+
+## R4 순차 구현 실행 계약 (2026-11-26)
+
+사용자가 전체 R4 계획의 순차 구현을 요청했다. 기존의 계획만 허용 조건은 이 요청으로 대체한다. **각 단계 검증을 종료하고 결과/제한을 기록한 뒤에만 다음 단계에 착수한다. 필수 검사 실패·필수 환경 미확보 상태로 건너뛰지 않는다.** 기존 데이터·설정은 유지한다. 운영 배포/데이터 초기화/실키 유료 호출은 포함하지 않는다. 격리 fixture 검증과 로컬 구현은 승인 범위이며 별도 재확인을 요구하지 않는다.
+
+R4-00 담당은 메인. 수정 허용은 `README.md`, `SPEC_STATUS.md`, `DEVELOPMENT_WORKFLOW.md`, `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`, `HANDOFF.md`, `REFACTOR_V4.md`, `TEST_PLAN.md`. 기존 미커밋 7개 문서와 REFACTOR_V4/사용자 이미지 보존. 제품 파일 변경 없음. 검증은 기존 단위시험·typecheck·build·lint와 R3 loopback fixture 브라우저, 문서 링크/diff. 실제 DB 시험은 환경 유무와 skip 이유를 기록하고 R4-01에서 격리 복구 환경을 확보한 후 데이터 변경 단계에 진입한다. 실제 운영 사용자 인수 대기는 과거 상태 그대로 보존한다.
+
+R4-00 시험 호환 보완 허용: `apps/web/test/r3-browser.mjs`. 현재 Edge의 computed justifyContent가 `flow-end`를 반환해 `flex-end` 문자열 비교가 실패했다. 제품 CSS는 그대로 두고 실제 각 줄 버튼 오른쪽 좌표와 action 행 content box 끝의 정렬(1px 미만)을 검증하도록 교체한다. 동작 기대 완화/skip이 아니라 시각 요구의 직접 측정이며 불일치 시 실패해야 한다.
+
+아래 R4-P는 계획 단계 기록이다. 진행 상태의 현재 원장은 IMPLEMENTATION_STATUS의 R4 표이며 새 기술 계약/정확한 파일 범위는 각 단계 착수 전에 이 절 아래에 추가한다.
+
+## R4 — 선택 개선 계획 (2026-11-26)
+
+R4-09 종료 결과(2026-11-27): 전체 순차 구현/검증 종료. 추가 backup queued 보호·최신28migration/33테이블복구·349시험/브라우저196캡처·원본보존/문서/시험자원정리를 TEST_PLAN R4-09에 기록했다. 운영 반영은 별도이며 더 진행할 미구현 R4 단계는 없다.
+
+### R4-09 실행 계약 (2026-11-27)
+
+형식 검증 추가 허용: `apps/web/test/n11-browser.mjs`에 기존 Prettier만 적용한다(브라우저144캡처 통과한 fixture의 공백 정렬, 동작 변경 없음).
+
+종합검사 결함 보완 허용: `scripts/backup.py` ACTIVE_SQL에 queued를 추가하고, `scripts/test-backup-integration.py`에 비교 parent/job fixture 및 queued만 남은 경우 백업거부/서비스보존 검사를 추가한다. 원인: 두 모델 사이 queued는 진행 중이지만 기존 pending/streaming만 세던 유휴 판정이 누락했다. 정책/운영환경/이전migration 변경 금지, Linux 실제복구/실패회복 통과 전 완료 처리 금지.
+
+선행 R4-08 필수검증·문서화·전용자원 정리 종료. 메인 직접 수행. 앞 단계에서 통과한 API/Web/실DB/HTTP 결과를 재사용하고 최근 변경 또는 미확인 범위만 추가 검증한다. 기존 관리자 N11 브라우저, workspace config/database/provider/admin-tool 시험/타입, 보존 대상·문서 링크/명세 상태/이전migration·의존성 변경 없음, 현행 migration 전체를 포함한 Linux 백업/복구를 점검한다. 생성 fixture는 tmp/r4-final-*와 승인서버 /tmp/modelnaru-r4-*만, 코드-only allowlist 기존 backup/시험script·migration·예제배포파일 사용. 운영 서비스/실DB/키·기존사용자파일·배포/유료호출 금지. 제품 수정은 결함 원인과 정확한 파일을 먼저 추가한다. 문서 수정 허용 README/DEPLOYMENT_RUNBOOK/PROVIDER_CONTRACT_TESTS/TEST_PLAN/IMPLEMENTATION_STATUS/IMPLEMENTATION_PLAN/HANDOFF/REFACTOR_V4/SPEC_STATUS/DEVELOPMENT_WORKFLOW/AI_INTEGRATION_SPEC/API_SPEC/CHAT_STATE_SPEC/DATABASE_SCHEMA/WEB_UI_SPEC/SECURITY_SPEC/GUEST_ACCESS_SPEC/ADMIN_LOGGING_SPEC/FILE_PROCESSING_SPEC. 완료는 필수 검사 통과·기존데이터/설정보존 근거·운영 미반영 한계·시험자원 정리를 포함한 최종인계다.
+
+### R4-08 실행 계약 (2026-11-27)
+
+검증 harness 등록 추가 허용: `eslint.config.mjs`의 기존 JavaScript browser 시험 목록에 `apps/web/test/comparison-browser.mjs` 한 항목을 추가한다. 규칙·의존성 변경 없음.
+
+선행 R4-07 공개DTO 보완 검증까지 종료. 메인 수행, CHAT_STATE_SPEC R4-COMPARE 원장. 생성 허용: `packages/database/migrations/0028_chat_comparisons.sql`, `apps/api/src/chat-comparisons.ts`, `apps/web/app/chat-comparison.tsx`, `apps/api/test/chat-comparisons-postgres.test.ts`, `apps/api/test/chat-comparisons-http-postgres.test.ts`, `apps/web/test/comparison-browser.mjs`. 수정 허용: `apps/api/src/chat-jobs.repository.ts`, `apps/api/src/chat-jobs.service.ts`, `apps/api/src/chat-messages.repository.ts`, `apps/api/src/chats.repository.ts`, `apps/api/src/chats.controller.ts`, `apps/api/src/chat-streaming.ts`, `apps/api/src/chat-export.ts`, `apps/api/src/chat-templates.ts`, `apps/api/src/providers.repository.ts`, `apps/api/src/attachments.repository.ts`, `apps/api/src/attachment-lifecycle.repository.ts`, `apps/web/app/chat-workspace.tsx`, `apps/web/app/job-subscription.ts`, `apps/web/app/chat-api.ts`, `apps/web/app/styles.css`, `apps/api/test/chat-jobs-postgres.test.ts`, `apps/api/test/chats.controller.test.ts`, `apps/api/test/chat-streaming.test.ts`, `apps/web/test/job-subscription.test.ts`, `apps/web/test/r3-browser.mjs`. fixture는新queued/comparison 필드 호환 보완과 객관적 검증 추가만 허용. 기존 기대값/보안/한도 완화 금지. 문서: CHAT_STATE_SPEC/AI_INTEGRATION_SPEC/DATABASE_SCHEMA/API_SPEC/SECURITY_SPEC/GUEST_ACCESS_SPEC/ADMIN_LOGGING_SPEC/FILE_PROCESSING_SPEC/PROVIDER_CONTRACT_TESTS/WEB_UI_SPEC/README/REFACTOR_V4/PLAN/STATUS/HANDOFF/TEST_PLAN. 의존성·이전migration·기존데이터/설정·운영 배포 변경 금지. 타입/build/lint·전체단위/실DB/HTTP·브라우저 검증·시험자원 정리 후 R4-09 착수한다.
+
+### R4-07 실행 계약 (2026-11-27)
+
+선행 R4-06 검증 종료. 메인 수행, AI_INTEGRATION_SPEC R4-CITATIONS 원장. 생성 허용: `apps/api/src/chat-citations.ts`, `apps/web/app/chat-citations.tsx`, `packages/database/migrations/0027_message_citations.sql`, `apps/api/test/chat-citations.test.ts`, `apps/api/test/chat-citations-postgres.test.ts`. 수정 허용: `apps/api/src/chats.controller.ts`(publicJob 출처 snapshot), `apps/api/src/chat-streaming.ts`, `apps/api/src/chat-execution.service.ts`, `apps/api/src/chat-jobs.repository.ts`, `apps/api/src/chat-jobs.service.ts`, `apps/api/src/chat-messages.repository.ts`, `apps/api/src/chats.repository.ts`, `apps/api/src/chat-export.ts`, `apps/api/src/chat-search.ts`, `apps/web/app/chat-workspace.tsx`, `apps/web/app/chat-search.tsx`, `apps/web/app/job-subscription.ts`, `apps/web/app/styles.css`, `apps/api/test/chat-streaming.test.ts`, `apps/api/test/chat-jobs-postgres.test.ts`, `apps/api/test/chat-jobs-http-postgres.test.ts`, `apps/api/test/chat-export.test.ts`, `apps/web/test/job-subscription.test.ts`, `apps/web/test/r3-browser.mjs`. 영향받는 기존 fixture는 interface 필드 추가만 허용, 기존 기대값 완화 금지. 문서: AI_INTEGRATION_SPEC/CHAT_STATE_SPEC/DATABASE_SCHEMA/API_SPEC/SECURITY_SPEC/PROVIDER_CONTRACT_TESTS/WEB_UI_SPEC/README/REFACTOR_V4/PLAN/STATUS/HANDOFF/TEST_PLAN. 기존 migration·데이터/설정·의존성·배포 변경 금지. 타입/build/lint·전체 API/Web·실제DB/HTTP·브라우저 안전링크/재접속/다운로드 및 자체 자원 정리 후 R4-08 착수.
+
+### R4-06 실행 계약 (2026-11-26)
+
+선행 R4-05 검증 종료. 메인 수행, CHAT_STATE_SPEC R4-EXPORT 원장. 생성 허용: `apps/api/src/chat-export.ts`, `apps/web/app/chat-export.tsx`, `apps/api/test/chat-export.test.ts`, `apps/api/test/chat-export-postgres.test.ts`. 수정 허용: `apps/api/src/app.module.ts`, `apps/web/app/chat-workspace.tsx`, `apps/web/app/styles.css`, `apps/web/app/chat-api.ts`, `apps/api/test/chat-jobs-http-postgres.test.ts`, `apps/web/test/r3-browser.mjs`. 문서: CHAT_STATE_SPEC, API_SPEC, SECURITY_SPEC, WEB_UI_SPEC, README, REFACTOR_V4, IMPLEMENTATION_PLAN, IMPLEMENTATION_STATUS, HANDOFF, TEST_PLAN. DB/schema·기존 데이터/설정·의존성·배포 변경 금지. snapshot read-only와 명시 whitelist를 지킨다. 타입/build/lint·단위/전체 API/Web·실제 DB/HTTP·다운로드 브라우저 검사와 시험 자원 정리 종료 후 R4-07 착수한다.
+
+### R4-05 실행 계약 (2026-11-26)
+
+선행 R4-04 검증 종료. 메인 수행, CHAT_STATE_SPEC R4-SEARCH 원장. 생성 허용: `apps/api/src/chat-search.ts`, `apps/web/app/chat-search.tsx`, `apps/api/test/chat-search-postgres.test.ts`, `apps/api/test/chat-search.test.ts`. 수정 허용: `apps/api/src/app.module.ts`, `apps/web/app/chat-workspace.tsx`, `apps/web/app/styles.css`, `apps/web/app/chat-api.ts`, `apps/api/test/chat-jobs-http-postgres.test.ts`, `apps/web/test/r3-browser.mjs`. 문서: CHAT_STATE_SPEC, API_SPEC, SECURITY_SPEC, GUEST_ACCESS_SPEC, WEB_UI_SPEC, README, REFACTOR_V4, IMPLEMENTATION_PLAN, IMPLEMENTATION_STATUS, HANDOFF, TEST_PLAN. DB/기존 데이터/설정·migration·의존성·운영 변경 금지. 검색/원문은 read-only. 타입/lint/build·단위/전체 API/Web·실제 DB/HTTP·성능/브라우저 검증과 시험 자원 정리를 종료한 뒤 R4-06 착수한다.
+
+### R4-04 실행 계약 (2026-11-26)
+
+검증 harness 추가 허용: `apps/api/test/conversation-image-budget-postgres.test.ts`.0025 전후 보존 비교를 유지하고 현재 repository 호출 전 후속 migration도 적용해 현행 스키마로 검증한다.
+
+선행 R4-03I 검증 종료. 메인 직접 수행, CHAT_STATE_SPEC R4-MESSAGE 원장. 수정 허용: `apps/api/src/chats.controller.ts`, `apps/api/src/chats.service.ts`, `apps/api/src/chats.repository.ts`, `apps/api/src/chat-messages.repository.ts`, `apps/api/src/chat-jobs.repository.ts`, `apps/api/src/chat-jobs.service.ts`, `apps/web/app/chat-workspace.tsx`, `apps/web/app/styles.css`, `apps/web/app/chat-icons.tsx`, `apps/web/app/chat-api.ts`. 생성 허용: `packages/database/migrations/0026_message_revisions.sql`, `apps/api/test/message-revisions-postgres.test.ts`, `apps/api/src/chat-message-revisions.ts`. 시험 수정 허용: `apps/api/test/chats.controller.test.ts`, `apps/api/test/chat-jobs.test.ts`, `apps/api/test/chat-jobs-postgres.test.ts`, `apps/api/test/chat-jobs-http-postgres.test.ts`, `apps/api/test/chat-execution.service.test.ts`, `apps/api/test/chat-branches.test.ts`, `apps/web/test/r3-browser.mjs` 및 새 필드가 필요한 기존 fixture만. 문서: API_SPEC, DATABASE_SCHEMA, CHAT_STATE_SPEC, SECURITY_SPEC, FILE_PROCESSING_SPEC, WEB_UI_SPEC, ADMIN_LOGGING_SPEC, README, REFACTOR_V4, IMPLEMENTATION_PLAN, IMPLEMENTATION_STATUS, HANDOFF, TEST_PLAN. 기존 SQL·원문/설정/사용량·키·의존성·운영 변경 금지. 스키마 변경은 추가형, 새 분기 관리 UI/파일 관리 확장 금지. 타입/build/lint·전체 API/Web·격리 DB/HTTP와 브라우저 검증/자원 정리가 끝나기 전 R4-05 착수 금지.
+
+### R4-03I 실행 계약 (2026-11-26)
+
+선행 R4-03 검증 종료(TEST_PLAN). 메인이 직접 수행, 계약 원장 AI_INTEGRATION_SPEC R4-IMAGE. 수정 허용: `apps/api/src/context-budget.ts`, `apps/api/src/chats.controller.ts`, `apps/api/src/chats.repository.ts`, `apps/api/src/chat-messages.repository.ts`, `apps/api/src/chat-jobs.repository.ts`, `apps/api/src/chat-jobs.service.ts`, `apps/api/src/chat-execution.service.ts`, `apps/api/src/chat-templates.ts`, `apps/api/src/chat-templates.controller.ts`, `apps/web/app/provider-manager.tsx`, `apps/web/app/chat-workspace.tsx`, `apps/web/app/chat-template-manager.tsx`, `apps/web/app/chat-template-picker.tsx`, `apps/web/app/chat-template-types.ts`, `apps/web/app/styles.css`. 생성 허용: `packages/database/migrations/0025_conversation_image_budget.sql`, `apps/api/test/conversation-image-budget-postgres.test.ts`. 시험 수정 허용: `apps/api/test/context-budget.test.ts`, `apps/api/test/chats.controller.test.ts`, `apps/api/test/chat-execution.service.test.ts`, `apps/api/test/chat-jobs-postgres.test.ts`, `apps/api/test/chat-jobs-http-postgres.test.ts`, `apps/api/test/chat-templates.test.ts`, `apps/api/test/chat-templates-postgres.test.ts`, `apps/web/test/n11-browser.mjs`, `apps/web/test/r3-browser.mjs`. 타입 검사에서 새 필드가 필요한 기존 fixture만 추가 수정 가능하며 동작 기대/검사를 완화하지 않는다.
+
+문서 수정 허용: AI_INTEGRATION_SPEC, API_SPEC, DATABASE_SCHEMA, CHAT_STATE_SPEC, PROVIDER_REGISTRATION_SPEC, FILE_PROCESSING_SPEC, WEB_UI_SPEC, README, REFACTOR_V4, IMPLEMENTATION_PLAN, IMPLEMENTATION_STATUS, HANDOFF, TEST_PLAN. 기존 migration·데이터/설정·키·의존성·배포 변경 금지. 타입/lint/build 후 관련 단위·전체 API/Web·실제 격리 PostgreSQL·브라우저 검사 및 자원 정리까지 종료한 뒤 R4-04 착수한다.
+
+### R4-03 실행 계약 (2026-11-26)
+
+선행 R4-02M 검증 종료. 메인이 수행한다. 계약 원장 AI_INTEGRATION_SPEC R4-REASONING. 수정 허용 제품: `apps/api/src/provider-parameter-policy.ts`, `apps/api/src/chat-streaming.ts`, `apps/api/src/providers.controller.ts`, `apps/api/src/providers.service.ts`, `apps/api/src/providers.repository.ts`, `apps/api/src/chat-provider.service.ts`, `apps/api/src/access.service.ts`, `apps/api/src/access.repository.ts`, `apps/api/src/chats.repository.ts`, `apps/api/src/chat-jobs.service.ts`, `apps/api/src/chat-jobs.repository.ts`, `apps/api/src/chat-execution.service.ts`, `apps/api/src/chat-templates.ts`, `apps/api/src/chat-templates.controller.ts`, `apps/api/src/summarization.service.ts`, `apps/api/src/summarization.repository.ts`, `apps/api/src/title-generation.service.ts`, `apps/web/app/provider-manager.tsx`, `apps/web/app/provider-parameter-fields.tsx`, `apps/web/app/chat-api.ts`, `apps/web/app/styles.css`. 생성 허용: `apps/api/src/model-reasoning.ts`, `apps/web/app/model-reasoning-form.tsx`, `packages/database/migrations/0024_model_reasoning.sql`, `apps/api/test/model-reasoning-postgres.test.ts`. 시험 수정 허용: `apps/api/test/provider-parameter-policy.test.ts`, `apps/api/test/chat-streaming.test.ts`, `apps/api/test/providers.controller.test.ts`, `apps/api/test/providers.service.test.ts`, `apps/api/test/chat-jobs-postgres.test.ts`, `apps/api/test/chat-templates.test.ts`, `apps/api/test/chat-templates-postgres.test.ts`, `apps/api/test/providers-custom-http-postgres.test.ts`, `apps/web/test/provider-parameter-fields.test.ts`, `apps/web/test/n11-browser.mjs`, `apps/web/test/r3-browser.mjs`.
+
+문서 수정 허용: AI_INTEGRATION_SPEC, PROVIDER_REGISTRATION_SPEC, PROVIDER_CONTRACT_TESTS, API_SPEC, DATABASE_SCHEMA, CHAT_STATE_SPEC, WEB_UI_SPEC, SECURITY_SPEC, ADMIN_LOGGING_SPEC, README, REFACTOR_V4, IMPLEMENTATION_PLAN, IMPLEMENTATION_STATUS, HANDOFF, TEST_PLAN. 기존 migration·데이터/설정·key·의존성·배포·유료 호출 변경 금지. 실제 wire는 로컬 mock으로 검증한다. 모든 저장/복원/사용자·게스트 policy·템플릿·생성/재생성·요약·제목 경로에 동일 override를 전달하고, 활성 호출/대기 job 중 관리 변경은409다. 타입/lint/build→관련/전체 API·Web 및 실제 PostgreSQL/브라우저 검증을 끝낸 뒤 R4-03I를 시작한다.
+
+### R4-02M 실행 계약 (2026-11-26)
+
+경합 보완 수정 허용: `apps/api/src/provider-activity.service.ts`, `apps/api/src/chat-jobs.repository.ts`. 모델 tombstone은 부모 Provider를 삭제하지 않으므로 부모 잠금을 획득한 뒤 새 statement로 모델 가용성을 재확인한다. 잠금 대기 전 snapshot으로 삭제된 모델 호출을 접수하지 않는지 실제 DB에서 검증한다.
+
+검증 추가 수정 허용: `apps/api/test/providers-custom-http-postgres.test.ts`. 실제 HTTP 모델 PATCH/DELETE의 관리자·사용자/CSRF 거부·no-store와 삭제 후404를 기존 격리 fixture에서 검증한다.
+
+선행 R4-02 검증 종료. 메인이 직접 설계·구현·검증한다. 계약 원장은 PROVIDER_REGISTRATION_SPEC의 R4-MODEL. 수정 허용: `apps/api/src/providers.repository.ts`, `apps/api/src/providers.service.ts`, `apps/api/src/providers.controller.ts`, `apps/web/app/provider-manager.tsx`, `apps/web/app/provider-diagnostics.tsx`, `apps/web/app/styles.css`, `apps/api/test/providers.controller.test.ts`, `apps/api/test/providers.service.test.ts`, `apps/api/test/providers-custom-postgres.test.ts`, `apps/web/test/n11-browser.mjs`. 생성 허용: `packages/database/migrations/0023_custom_model_lifecycle.sql`, `apps/api/test/custom-model-lifecycle-postgres.test.ts`, `apps/web/app/custom-model-form.tsx`. 문서 수정 허용: PROVIDER_REGISTRATION_SPEC, API_SPEC, DATABASE_SCHEMA, WEB_UI_SPEC, PROVIDER_CONTRACT_TESTS, SECURITY_SPEC, ADMIN_LOGGING_SPEC, README, REFACTOR_V4, IMPLEMENTATION_PLAN, IMPLEMENTATION_STATUS, HANDOFF, TEST_PLAN. 기존 migration/데이터/설정/키/의존성/운영 변경 금지. 격리 PostgreSQL과 기존 loopback 브라우저로 검증한다. CRUD·동기화·삭제/재등록·참조/권한·busy 경합·부분 문자열/빈 결과·모바일 검사를 종료하기 전 R4-03 착수 금지.
+
+### R4-02 실행 계약 (2026-11-26)
+
+선행 R4-00/01 검증 종료. 메인이 설계·구현·검증한다. 기능 계약 원장은 PROVIDER_REGISTRATION_SPEC의 R4-PROVIDER, API/DB는 각 문서의 동일 ID. 수정 허용 제품: `apps/api/src/providers.controller.ts`, `apps/api/src/providers.service.ts`, `apps/api/src/providers.repository.ts`, `apps/api/src/chat-provider.service.ts`, `apps/api/src/chat-execution.service.ts`, `apps/api/src/chat-jobs.repository.ts`, `apps/api/src/summarization.service.ts`, `apps/api/src/title-generation.service.ts`, `apps/api/src/app.module.ts`, `apps/web/app/provider-manager.tsx`, `apps/web/app/custom-provider-form.tsx`, `apps/web/app/chat-workspace.tsx`. 생성 허용: `apps/api/src/provider-activity.service.ts`, `packages/database/migrations/0022_provider_lifecycle.sql`. 시험 수정 허용: `apps/api/test/providers.controller.test.ts`, `apps/api/test/providers.service.test.ts`, `apps/api/test/providers-custom-postgres.test.ts`, `apps/api/test/chat-jobs-postgres.test.ts`, `apps/api/test/chat-jobs-http-postgres.test.ts`, `apps/api/test/chat-execution.service.test.ts`, `apps/api/test/summarization.service.test.ts`, `apps/api/test/title-generation.test.ts`, `apps/api/test/n08-postgres.test.ts`, `apps/web/test/n11-browser.mjs`. 생성 허용 시험: `apps/api/test/provider-activity-postgres.test.ts`. ignored tmp에서 격리 DB 실행 보조 스크립트/결과를 만들 수 있다.
+
+수정 허용 문서: `PROVIDER_REGISTRATION_SPEC.md`, `API_SPEC.md`, `DATABASE_SCHEMA.md`, `SECURITY_SPEC.md`, `ADMIN_LOGGING_SPEC.md`, `WEB_UI_SPEC.md`, `README.md`, `REFACTOR_V4.md`, `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`, `HANDOFF.md`, `TEST_PLAN.md`. 기존 SQL/설정/비밀/의존성/lockfile/운영 수정 금지. 한 번에 한 API 인스턴스라는 현행 배포 범위에서 짧은 DB transaction의 호출 등록과 Provider 행 lock으로 key/delete 경합을 막으며 네트워크 중 DB connection을 점유하지 않는다. 기존 message/usage/model UUID·권한·즐겨찾기를 보존하는 tombstone 방식이다.
+
+검증은 API 관련 단위·타입/lint/build, 실제 격리 PostgreSQL의 tombstone/credential 폐기·동시 요청/키 교체·참조 보존과 startup 호출 기록 정리, 내장/커스텀 편집/삭제 취소/완료/키 비노출 및 모바일 브라우저다. 실패 시 R4-02M으로 진행하지 않는다. 정확한 변경이 필요한 추가 파일은 먼저 이 계약에 등록한다.
+
+### R4-01 실행 계약 (2026-11-26)
+
+선행 R4-00 검증 종료. 메인이 백업/복구 구현과 검증을 직접 수행한다. 계약 원장은 DEPLOYMENT_RUNBOOK의 R4-BACKUP. 수정 허용: `bin/modelnaru`, `.gitignore`, `README.md`, `DEPLOYMENT_RUNBOOK.md`, `DEPLOYMENT_PROFILE.md`, `SERVER_CONFIG_SPEC.md`, `SECURITY_SPEC.md`, `FILE_PROCESSING_SPEC.md`, `REFACTOR_V4.md`, `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`, `HANDOFF.md`, `TEST_PLAN.md`. 생성 허용: `scripts/backup.py`, `scripts/test-backup.py`, `scripts/test-backup-integration.py`, `deploy/modelnaru-backup.service`, `deploy/modelnaru-backup.timer`. ignored tmp에는 전송용 code-only archive와 검증 결과를 생성할 수 있다. API/DB/schema/패키지/lockfile 변경, 운영 서비스 변경, 실키 호출 금지.
+
+지원 범위는 표준 Compose 로컬 PostgreSQL·config v2·배포 root 내부 data/secrets다. 외부 경로/심볼릭 링크/다른 DB는 작업 전 명시 오류로 중단한다. 설정을 자동 변환하지 않는다. create는 기존 app 컨테이너만 잠시 중지하여 파일/DB 일관성을 확보하고 finally에서 원래 실행 집합만 재개한다. 격리 복구는 별도 network-none PostgreSQL에서만 수행하며 복원 API/job worker를 시작하지 않는다. 실제 운영 restore 명령은 제공하지 않는다.
+
+필수 검증: Python 단위(손상·경로·보관·잠금·공간·실패 재개), 기존 shell 구문, 별도 `/tmp/modelnaru-r4-*` fixture의 실제 PostgreSQL 백업/복구·migration·인증 hash 검증·AES credential 복호화·대화/분기/첨부/템플릿 보존과 원본 불변. 운영 timer는 활성화하지 않는다. 필수 검증 실패 시 R4-02로 넘어가지 않는다.
+
+사용자가 우선순위 목록의 1~4·6·9와 Provider 이름/API 키 수정·삭제, 모델 추론량, 사용자 복사 버튼 위치 변경을 선택했다. 이어 **계획 정리부터**라고 명시했다. 이번 작업은 문서 설계이며 제품 구현·배포는 시작하지 않는다. 요구/현행 조사/제안/인수는 [REFACTOR_V4.md](./REFACTOR_V4.md), 상태는 IMPLEMENTATION_STATUS R4가 원장이다. 과거 N00~N14의 본문 검색 제외는 당시 범위이며 이번 선택 요구를 배제하는 근거가 아니다.
+
+### R4-P 현재 계획 작업 계약
+
+2026-11-26 CRUD 후속 범위: 커스텀 Provider의 수동·조회 모델 모두 CRUD(R4-02M), Provider 모델 문자열 필터(R4-02M), 대화별 공통 이미지 예약 토큰/모델 체크박스(R4-03I), 사용자 메시지 수정·삭제·복사(R4-04)를 포함한다. 파일 관리 확장은 RAG로 보류, 분기 관리·사용자 계정 관리 확장은 제외한다. 원래 두 모델 비교는 유지한다. 요구는 REFACTOR_V4의 13개 ID를 따른다.
+
+- 담당: 메인 직접 조사·설계·문서화. 하위 워커 배정 없음.
+- 선행: AGENTS/HANDOFF/DEVELOPMENT_WORKFLOW 및 현행 코드·최근 배포 기록 확인. 기준 HEAD `674dfafdadab890dacc2f1a1a1e867a57ffc97bc`, 시작 시 clean.
+- 읽기: REFACTOR_V3, README, IMPLEMENTATION_STATUS, TEST_PLAN, 이 계획 및 아래 단계별 기준 문서와 코드 후보.
+- 수정 허용: `AGENTS.md`, `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`, `HANDOFF.md`, `DEVELOPMENT_WORKFLOW.md`, `WEB_UI_SPEC.md`, `TEST_PLAN.md`, `REFACTOR_V4.md`(앞선 계획에서 생성한 파일의 후속 갱신).
+- 생성 허용: `REFACTOR_V4.md`, `design/refactor-v4/user-copy-before.png`(사용자 첨부 원본의 정확 복사).
+- 금지: 제품 코드·migration·package/lockfile·배포 파일 변경, 운영 접속/변경, 실제 Provider 호출, 계정·키 수정, timer 활성화. 비밀정보는 읽거나 출력하지 않는다.
+- 완료: 요구 13개 및 제외/보류 추적, 설계안/확정사항 구분, 단계 순서·선행·설계 대상·중단 조건, 원본 이미지 hash 일치, 신규 문서 색인 등록·링크·diff 확인.
+- 중단: 첨부 누락/정책 충돌은 명시하고 추측 확정하지 않는다. 구현은 후속 사용자 요청 전까지 진행하지 않는다.
+
+### R4 순서·의존관계
+
+우선순위는 기존 기능 확인→데이터 보호→Provider/추론 설정 기반→UI·탐색/반출→출처→비교다. 번호는 추천 목록 번호가 아닌 작업 ID다. 모든 단계는 메인 담당이며 R4-P 이후 **설계 확정(D)→구현(I)→검증(V)**을 순차 수행한다. 현재는 P만 허용되었고 D/I/V는 미착수다.
+
+| 단계 | 작업 | 선행 | 완료 산출물 |
+| --- | --- | --- | --- |
+| R4-00 | 검증 기준선·현재 문서 정리 | R4-P, 후속 구현 진행 요청 | 현재 기능/배포/미검증 표와 과거 이력 구분, 실행 가능한 검증 기준선. 실제 계정 인수 결과와 대기를 분리 |
+| R4-01 | 백업 자동화·격리 복구 | R4-00 | 백업 계약·로컬 도구·운영 안내 및 격리 복구 증거. 외부 보관/운영 timer는 별도 상태 |
+| R4-02 | Provider 수정·삭제 | R4-00, DB 변경 전 R4-01 복구 증거 | 내장/커스텀 편집, 실제 삭제 의미, credential·이력 보존, 경합/권한 시험 |
+| R4-02M | 커스텀 전체 모델 CRUD·목록 필터 | R4-02 | 수동/조회 모델 CRUD, 내장 모델 정보 보존, 동기화 override/삭제 보존, literal 부분 검색 |
+| R4-03 | 모델 추론량 설정 | R4-02M | 모델 capability override와 세 protocol 표시/저장/전송 정합성, mock 계약 시험 |
+| R4-03I | 대화별 공통 이미지 토큰 | R4-03 | 대화 저장/예산/snapshot 전환, 모델 토큰 UI 제거·이미지 checkbox 직접 설정, 기존 대화 회귀 |
+| R4-04 | 사용자 메시지 수정·삭제·복사 | R4-00, 데이터 변경 전 R4-01 | 상태/API 계약·후속 문맥/요약/첨부 보존과 WEB_UI_SPEC R4-UI-COPY 만족, 2테마·4폭 인수. 복사 위치만 분리할 경우 메인이 별도 파일 계약 등록 |
+| R4-05 | 본문 검색 | R4-04, schema 변경 시 R4-01 | 소유권 제한 검색·결과 위치 이동·분기/페이지 경계·수정/삭제 반영 검증 |
+| R4-06 | 대화 내보내기 | R4-05 | 선택 경로 전체 Markdown/JSON, 권한·분기·큰 대화 인수 |
+| R4-07 | 검색 출처 보존·표시 | R4-01, R4-03, R4-06 | parser→저장→재접속→UI→export 출처 연결 및 protocol fixture |
+| R4-08 | 두 모델 답변 비교 | R4-02M, R4-03, R4-03I, R4-04, R4-06, R4-07 | 서버 순차 비교·quota·취소/복원·후속 답변 선택·모바일 인수. 별도 분기 관리 UI 추가 없음 |
+| R4-09 | 종합 회귀·운영 인계 | R4-01~08(02M/03I 포함) | 시험·미검증 원장, 배포/복구 계획. 운영 반영은 별도 요청된 범위에서만 수행 |
+
+### 단계별 설계 문서와 코드 조사 범위
+
+아래 파일은 **향후 설계의 읽기 대상/구현 후보**이며 지금 수정 허용 목록이 아니다. 각 D 단계에서 해당 기준 문서만 편집하고 정확한 endpoint/type/schema/오류·검증을 확정한 뒤 I 단계의 수정·생성 파일 목록을 이 계획에 추가한다. 새 SQL 번호와 새 파일 경로는 당시 저장소 상태 확인 후 지정하며 wildcard 허용을 하지 않는다. 계약 없이 아래 후보 전체를 일괄 수정하지 않는다.
+
+공통 문서 갱신 대상은 `REFACTOR_V4.md`(요구 추적·제안의 기준 문서 이관), `IMPLEMENTATION_PLAN.md`, `IMPLEMENTATION_STATUS.md`, `HANDOFF.md`, `TEST_PLAN.md`다. 추가 기준 문서는 아래와 같다. 설계 확정 후 관련 본문은 기준 문서 한 곳에서 관리하고 REFACTOR_V4에는 링크를 남긴다.
+
+| 단계 | 추가 기준 문서(D 단계 편집 후보) | 제품·시험 읽기 대상/I 단계 후보 |
+| --- | --- | --- |
+| R4-00 | `README.md`, `DEVELOPMENT_WORKFLOW.md`, `SPEC_STATUS.md` | `package.json`, `apps/api/package.json`, `apps/web/package.json`, `apps/web/test/r3-browser.mjs`, `apps/web/test/n10-browser.mjs`, `apps/web/test/n11-browser.mjs` |
+| R4-01 | `README.md`, `DEPLOYMENT_RUNBOOK.md`, `DEPLOYMENT_PROFILE.md`, `SERVER_CONFIG_SPEC.md`, `SECURITY_SPEC.md`, `FILE_PROCESSING_SPEC.md` | `bin/modelnaru`, `compose.yaml`, `deploy/compose.production.yaml`, `packages/config/src/schema.ts`, `apps/api/src/main.ts`, `apps/api/src/attachment-lifecycle.service.ts`, `scripts/test-n12-deployment.py` |
+| R4-02 | `PROVIDER_REGISTRATION_SPEC.md`, `API_SPEC.md`, `DATABASE_SCHEMA.md`, `SECURITY_SPEC.md`, `ADMIN_LOGGING_SPEC.md`, `WEB_UI_SPEC.md` | `apps/web/app/provider-manager.tsx`, `apps/web/app/custom-provider-form.tsx`, `apps/api/src/providers.controller.ts`, `apps/api/src/providers.service.ts`, `apps/api/src/providers.repository.ts`, `apps/api/src/provider-credentials.ts`, `apps/api/src/chat-provider.service.ts`, `apps/api/src/access.repository.ts`, `apps/api/test/providers.controller.test.ts`, `apps/api/test/providers.service.test.ts`, `apps/api/test/providers-custom-postgres.test.ts` |
+| R4-03 | `AI_INTEGRATION_SPEC.md`, `PROVIDER_REGISTRATION_SPEC.md`, `PROVIDER_CONTRACT_TESTS.md`, `API_SPEC.md`, `DATABASE_SCHEMA.md`, `WEB_UI_SPEC.md` | `apps/api/src/provider-parameter-policy.ts`, `apps/api/src/chat-streaming.ts`, `apps/api/src/provider-catalog.ts`, `apps/api/src/providers.controller.ts`, `apps/api/src/providers.service.ts`, `apps/api/src/providers.repository.ts`, `apps/api/src/chat-provider.service.ts`, `apps/api/src/access.service.ts`, `apps/api/src/chat-templates.ts`, `apps/api/src/chat-templates.controller.ts`, `apps/api/src/summarization.service.ts`, `apps/web/app/provider-manager.tsx`, `apps/web/app/provider-parameter-fields.tsx`, `apps/api/test/provider-parameter-policy.test.ts`, `apps/api/test/chat-streaming.test.ts`, `apps/web/test/provider-parameter-fields.test.ts` |
+| R4-02M | `PROVIDER_REGISTRATION_SPEC.md`, `API_SPEC.md`, `DATABASE_SCHEMA.md`, `WEB_UI_SPEC.md`, `PROVIDER_CONTRACT_TESTS.md` | `apps/web/app/provider-manager.tsx`, `apps/web/app/provider-diagnostics.tsx`, `apps/api/src/providers.controller.ts`, `apps/api/src/providers.service.ts`, `apps/api/src/providers.repository.ts`, `apps/api/src/provider-discovery.ts`, `apps/api/test/providers.controller.test.ts`, `apps/api/test/providers-custom-postgres.test.ts`, `apps/web/test/n11-browser.mjs` |
+| R4-03I | `AI_INTEGRATION_SPEC.md`, `CHAT_STATE_SPEC.md`, `API_SPEC.md`, `DATABASE_SCHEMA.md`, `PROVIDER_REGISTRATION_SPEC.md`, `WEB_UI_SPEC.md` | `apps/api/src/context-budget.ts`, `apps/api/src/chat-provider.service.ts`, `apps/api/src/chat-execution.service.ts`, `apps/api/src/chat-jobs.repository.ts`, `apps/api/src/chats.controller.ts`, `apps/api/src/chats.repository.ts`, `apps/api/src/chat-templates.ts`, `apps/api/src/chat-templates.controller.ts`, `apps/web/app/provider-manager.tsx`, `apps/web/app/chat-workspace.tsx`, `apps/api/test/context-budget.test.ts`, `apps/api/test/chat-jobs-postgres.test.ts`, `apps/web/test/n11-browser.mjs` |
+| R4-04 | `WEB_UI_SPEC.md`, `CHAT_STATE_SPEC.md`, `API_SPEC.md`, `DATABASE_SCHEMA.md`, `SECURITY_SPEC.md`, `FILE_PROCESSING_SPEC.md`(참조 정합성만) | `apps/web/app/chat-workspace.tsx`, `apps/web/app/styles.css`, `apps/web/app/message-copy-button.tsx`, `apps/web/app/chat-icons.tsx`, `apps/api/src/chats.controller.ts`, `apps/api/src/chats.repository.ts`, `apps/api/src/chat-messages.repository.ts`, `apps/api/src/chat-branches.ts`, `apps/api/src/summarization.repository.ts`, `apps/api/src/attachments.repository.ts`, `apps/api/test/chats.controller.test.ts`, `apps/api/test/chat-branches.test.ts`, `apps/web/test/r3-browser.mjs` |
+| R4-05 | `CHAT_STATE_SPEC.md`, `API_SPEC.md`, `DATABASE_SCHEMA.md`, `SECURITY_SPEC.md`, `GUEST_ACCESS_SPEC.md`, `WEB_UI_SPEC.md` | `apps/api/src/chats.controller.ts`, `apps/api/src/chats.repository.ts`, `apps/api/src/chats.service.ts`, `apps/api/src/conversation-cursor.ts`, `apps/web/app/chat-workspace.tsx`, `apps/web/app/chat-message-pagination.ts`, `apps/api/test/chats.controller.test.ts`, `apps/api/test/n09-postgres.test.ts` |
+| R4-06 | `CHAT_STATE_SPEC.md`, `API_SPEC.md`, `SECURITY_SPEC.md`, `WEB_UI_SPEC.md`, `README.md` | `apps/api/src/chats.controller.ts`, `apps/api/src/chats.repository.ts`, `apps/api/src/chat-branches.ts`, `apps/web/app/chat-workspace.tsx`, `apps/api/test/chats.controller.test.ts`, `apps/api/test/chat-branches.test.ts` |
+| R4-07 | `AI_INTEGRATION_SPEC.md`, `CHAT_STATE_SPEC.md`, `DATABASE_SCHEMA.md`, `API_SPEC.md`, `SECURITY_SPEC.md`, `PROVIDER_CONTRACT_TESTS.md`, `WEB_UI_SPEC.md` | `apps/api/src/chat-streaming.ts`, `apps/api/src/chat-execution.service.ts`, `apps/api/src/chat-jobs.repository.ts`, `apps/api/src/chat-job-events.ts`, `apps/api/src/chat-messages.repository.ts`, `apps/api/src/chats.repository.ts`, `apps/web/app/chat-workspace.tsx`, `apps/web/app/job-subscription.ts`, `apps/web/app/safe-markdown.tsx`, `apps/api/test/chat-streaming.test.ts`, `apps/api/test/chat-jobs-postgres.test.ts` |
+| R4-08 | `CHAT_STATE_SPEC.md`, `AI_INTEGRATION_SPEC.md`, `API_SPEC.md`, `DATABASE_SCHEMA.md`, `GUEST_ACCESS_SPEC.md`, `ADMIN_LOGGING_SPEC.md`, `WEB_UI_SPEC.md` | `apps/api/src/chat-jobs.service.ts`, `apps/api/src/chat-jobs.repository.ts`, `apps/api/src/chat-execution.service.ts`, `apps/api/src/chats.controller.ts`, `apps/api/src/access.repository.ts`, `apps/api/src/chat-branches.ts`, `apps/web/app/chat-workspace.tsx`, `apps/web/app/job-subscription.ts`, `apps/web/app/chat-response-navigation.ts`, `apps/api/test/chat-jobs-http-postgres.test.ts`, `apps/api/test/chat-jobs-postgres.test.ts` |
+| R4-09 | `README.md`, `DEPLOYMENT_RUNBOOK.md`, `PROVIDER_CONTRACT_TESTS.md` | 앞 단계에서 확정한 변경 파일과 기존 API/Web/DB 시험. 추가 범위는 먼저 이 계획에 등록 |
+
+### 공통 검증·중단 조건
+
+- 기존 실제 명령(실행 위치 저장소 root): `pnpm --filter @modelnaru/api test`, `pnpm --filter @modelnaru/web test`, `pnpm typecheck`, `pnpm build`. 변경 lint는 확정 파일에 `pnpm exec eslint <파일 목록> --max-warnings=0`를 적용한다. 문서만 수정한 이번 작업에서는 제품 시험을 실행하지 않는다.
+- DB·브라우저 시험의 환경 변수/fixture/외부 module은 실행 harness를 먼저 읽고 구성한다. `r3-browser.mjs`의 `MODELNARU_BROWSER_MODULE` 등 환경이 없으면 통과로 기록하지 않는다. 의존성을 임의 설치해 해결하지 않는다.
+- 각 단계는 REFACTOR_V4 해당 절의 오류·권한·보존·인수 항목과 새 계약을 검증해야 완료다. 코드 존재/단위시험/fixture/실DB/실Provider/운영 인수를 구분한다.
+- API/DB 계약 미확정, 허용 파일 밖 변경 필요, 기존 데이터 손실 위험, 실제 자격증명/운영 권한 필요 시 해당 구현을 중단하고 메인이 범위·계약을 먼저 정리한다. 계획의 미결정만으로 전체 독립 작업을 중단하지 않는다.
+- 현재 기능과 과거 이력 분리 시 이전 증거를 삭제하지 않는다. 기존 미검증 항목을 새 계획만으로 완료 처리하지 않는다.
+
 ## 헤더 순서 정정 운영 반영 (2026-11-05)
 
 완료: 제품3677af6 Web-only 운영 배포와 외부 검증을 마쳤다. 실제 결과는 TEST_PLAN의 템플릿 헤더 순서 운영 검증 완료 절을 따른다. 아래 계약과 로컬 상태는 배포 전 기록이다.

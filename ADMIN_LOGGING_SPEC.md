@@ -1,5 +1,21 @@
 # 관리자 로그 및 감사 기록 명세
 
+## R4-COMPARE — 사용량 기록 (2026-11-27, 구현·검증 완료)
+
+CHAT_STATE_SPEC R4-COMPARE의 두 답변은 각각 기존 usage_events/chat_quota_reservations를 사용한다. 비교 parent를 새로운 과금 요청으로 세지 않는다. 각 job 전송·완료/실패/중지·제공된 토큰을 유지하고 미전송분만 환급한다. 요약/제목의 기존 별도 operation_type은 유지한다. 비교 본문·API key·개별 raw payload를 새 감사 로그에 기록하지 않는다. 신규 관리자 보고서/가격 추정은 범위 밖이다. 검증은 TEST_PLAN R4-08, 미결정 없음.
+
+## R4-MESSAGE 사용량 보존 (2026-11-26, 구현·검증 완료)
+
+메시지 편집은 새 turn job/새 usage event로 계상한다. 기존 원문·assistant usage/토큰·요청 기록을 재작성하지 않으며 현재 경로 삭제는 과거 사용량을 지우지 않는다. pending 자동 제목 task만 취소 상태로 종료한다. 삭제 성공 시 해당 대화의 세션 전송 trace cache는 비워 오래된 표시를 방지한다. 원문/첨부 내용을 새 감사 필드에 저장하지 않는다. 계약 CHAT_STATE_SPEC R4-MESSAGE.
+
+## R4-MODEL 감사 (2026-11-26, 로컬 구현·검증 완료)
+
+custom 정보 수정은 provider.model_updated, 삭제는 provider.model_deleted로 provider_model UUID를 기록한다. 삭제 after에는 modelId만 기록하며 중복 삭제는 추가 감사 없이204다. 기존 manual 생성/동기화/활성·capability 감사는 유지한다. 원문 대화·키·민감 목적지는 추가하지 않는다. 기능 원장은 PROVIDER_REGISTRATION_SPEC R4-MODEL이다.
+
+## R4-PROVIDER 감사 (2026-11-26, 로컬 구현·검증 완료)
+
+수정 audit에는 이름/활성·credentialChanged 여부만 추가하고 key/암호문/nonce/tag/목적지 비밀값은 기록하지 않는다. 삭제 성공은 provider.deleted에 deleted/credentialRemoved boolean과 Provider UUID만 기록한다. DELETE 재시도는 중복 감사 기록을 만들지 않는다. 실패한 transaction은 설정과 audit 모두 rollback한다. 삭제 의미·호출 보호는 PROVIDER_REGISTRATION_SPEC R4-PROVIDER를 따른다.
+
 ## R3 템플릿 감사 (2026-11-05, 구현)
 
 관리자 저장/삭제는 같은 transaction의 audit_logs에 template.saved/template.deleted, target_type=chat_template, after_data={id,version}을 기록한다. 프롬프트·파라미터 본문·대화 내용은 추가하지 않는다. 사용자 적용은 기존 대화 설정 경로를 사용하며 별도 원문 로그를 만들지 않는다. DB 시험에서 prompt가 audit payload에 없는지 확인했다(TEST_PLAN R3).

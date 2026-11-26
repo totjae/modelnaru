@@ -19,6 +19,7 @@ import {
 import { ChatExecutionService } from './chat-execution.service.js';
 import {
   ChatMessageStateError,
+  ChatMessageEditError,
   ChatSettingsConflictError,
   ChatRegenerationTargetError,
   ChatAttachmentError,
@@ -72,6 +73,8 @@ function publicJob(job: ChatJobRecord) {
   return {
     id: job.id,
     kind: job.kind,
+    comparisonId: job.comparisonId ?? null,
+    comparisonIndex: job.comparisonIndex ?? null,
     status: job.status,
     revision: job.revision,
     conversationId: job.conversationId,
@@ -79,6 +82,7 @@ function publicJob(job: ChatJobRecord) {
     userMessageId: job.userMessageId,
     assistantMessageId: job.assistantMessageId,
     content: job.content,
+    citations: job.citations ?? { sources: [], truncated: false },
     errorCode: job.errorCode,
     inputTokens: job.inputTokens,
     outputTokens: job.outputTokens,
@@ -186,6 +190,8 @@ function parseCreate(body: unknown): CreateConversationInput | undefined {
     input.systemPrompt === undefined ? '' : systemPrompt(input.systemPrompt);
   const historyMessageLimit = input.historyMessageLimit ?? 0;
   const contextTokenLimit = input.contextTokenLimit ?? 100_000;
+  const imageTokenEstimate =
+    input.imageTokenEstimate === undefined ? 4096 : input.imageTokenEstimate;
   const requestTraceLimit = input.requestTraceLimit ?? 3;
   const responseTimeoutSeconds = input.responseTimeoutSeconds ?? 120;
   const webSearchEnabled = input.webSearchEnabled ?? false;
@@ -202,6 +208,7 @@ function parseCreate(body: unknown): CreateConversationInput | undefined {
     parsedSystemPrompt === undefined ||
     !validInteger(historyMessageLimit, 0, 10_000) ||
     !validInteger(contextTokenLimit, 1_000, 2_000_000) ||
+    !validInteger(imageTokenEstimate, 1024, 2147483647) ||
     !validInteger(requestTraceLimit, 0, 3) ||
     !validInteger(responseTimeoutSeconds, 1, 1_800) ||
     typeof webSearchEnabled !== 'boolean' ||
@@ -214,6 +221,7 @@ function parseCreate(body: unknown): CreateConversationInput | undefined {
   }
   return {
     contextTokenLimit,
+    imageTokenEstimate,
     defaultProviderModelId,
     generationParameters,
     historyMessageLimit,
@@ -244,6 +252,7 @@ export function parseUpdate(
           'systemPrompt',
           'historyMessageLimit',
           'contextTokenLimit',
+          'imageTokenEstimate',
           'requestTraceLimit',
           'responseTimeoutSeconds',
           'defaultProviderModelId',
@@ -279,6 +288,11 @@ export function parseUpdate(
       return undefined;
     }
     output.contextTokenLimit = input.contextTokenLimit;
+  }
+  if (input.imageTokenEstimate !== undefined) {
+    if (!validInteger(input.imageTokenEstimate, 1024, 2147483647))
+      return undefined;
+    output.imageTokenEstimate = input.imageTokenEstimate;
   }
   if (input.requestTraceLimit !== undefined) {
     if (!validInteger(input.requestTraceLimit, 0, 3)) return undefined;
@@ -412,7 +426,10 @@ function parseParameters(value: unknown): ChatParameters | undefined {
   return output;
 }
 
-function parseMessage(body: unknown):
+function parseMessage(
+  body: unknown,
+  allowEmpty = false,
+):
   | {
       attachmentIds: string[];
       content: string;
@@ -434,7 +451,7 @@ function parseMessage(body: unknown):
         typeof attachmentId !== 'string' || !UUID.test(attachmentId),
     ) ||
     new Set(attachmentIds).size !== attachmentIds.length ||
-    (content.length < 1 && attachmentIds.length === 0) ||
+    (!allowEmpty && content.length < 1 && attachmentIds.length === 0) ||
     content.length > 200_000 ||
     typeof input.providerModelId !== 'string' ||
     !UUID.test(input.providerModelId) ||
@@ -578,6 +595,40 @@ export class ChatsController {
         request.authenticatedSession!.principal,
         id,
         page,
+      );
+    } catch (error) {
+      this.mapError(error);
+    }
+  }
+
+  @Delete(':id/messages/:messageId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(AuthenticatedMutationGuard)
+  async deleteMessage(
+    @Param('id') id: string,
+    @Param('messageId') messageId: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const input = recordBody(body);
+    if (
+      !UUID.test(id) ||
+      !UUID.test(messageId) ||
+      !input ||
+      Object.keys(input).some((k) => k !== 'settingsRevision') ||
+      typeof input.settingsRevision !== 'string' ||
+      !REVISION.test(input.settingsRevision) ||
+      BigInt(input.settingsRevision) > 9223372036854775807n
+    )
+      this.invalidInput();
+    try {
+      await this.chats.deleteMessage(
+        request.authenticatedSession!.principal,
+        id,
+        messageId,
+        input.settingsRevision,
       );
     } catch (error) {
       this.mapError(error);
@@ -934,6 +985,16 @@ export class ChatJobsController {
         409,
       );
     }
+    if (error instanceof ChatMessageEditError)
+      throw new HttpException(
+        {
+          error: {
+            code: 'CHAT_MESSAGE_EDIT_INVALID',
+            message: '이 메시지는 수정할 수 없거나 변경된 내용이 없습니다.',
+          },
+        },
+        409,
+      );
     if (error instanceof ChatRegenerationTargetError) {
       throw new HttpException(
         {
@@ -1037,10 +1098,13 @@ export class ChatJobsController {
     body: unknown,
     key: string | undefined,
     regeneration: boolean,
+    editing = false,
   ) {
     const raw = recordBody(body);
     const settingsRevision = raw?.settingsRevision;
-    const parsed = regeneration ? parseRegeneration(body) : parseMessage(body);
+    const parsed = regeneration
+      ? parseRegeneration(body)
+      : parseMessage(body, editing);
     if (
       !key ||
       !IDEMPOTENCY_KEY.test(key) ||
@@ -1051,6 +1115,197 @@ export class ChatJobsController {
     )
       this.invalid();
     return { key, parsed, settingsRevision };
+  }
+
+  @Post(':id/comparisons')
+  @UseGuards(AuthenticatedMutationGuard)
+  async startComparison(
+    @Param('id') id: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const input = recordBody(body);
+    if (
+      !UUID.test(id) ||
+      !input ||
+      Object.keys(input).some(
+        (k) =>
+          !['content', 'attachmentIds', 'settingsRevision', 'models'].includes(
+            k,
+          ),
+      ) ||
+      !Array.isArray(input.models) ||
+      input.models.length !== 2
+    )
+      this.invalid();
+    const models = input.models.map((value) => recordBody(value));
+    if (
+      models.some(
+        (model) =>
+          !model ||
+          Object.keys(model).some(
+            (k) => !['providerModelId', 'parameters'].includes(k),
+          ),
+      )
+    )
+      this.invalid();
+    const first = this.startInput(
+      {
+        content: input.content,
+        attachmentIds: input.attachmentIds,
+        settingsRevision: input.settingsRevision,
+        ...models[0],
+      },
+      key,
+      false,
+    );
+    const second = parseRegeneration(models[1]);
+    const message = first.parsed as NonNullable<
+      ReturnType<typeof parseMessage>
+    >;
+    if (!second || second.providerModelId === message.providerModelId)
+      this.invalid();
+    const session = request.authenticatedSession!;
+    if (session.principal.type === 'admin')
+      throw new HttpException({ error: { code: 'CHAT_NOT_FOUND' } }, 404);
+    try {
+      const result = await this.jobs.start({
+        ...message,
+        comparison: second,
+        principal: session.principal,
+        conversationId: id,
+        kind: 'turn',
+        idempotencyKey: first.key,
+        settingsRevision: first.settingsRevision,
+        sessionId: session.row.id,
+        absoluteExpiresAt: session.absoluteExpiresAt,
+      });
+      response.status?.(result.reused ? 200 : 202);
+      return {
+        comparison: await this.jobs.comparison(
+          session.principal,
+          id,
+          result.job.comparisonId!,
+        ),
+      };
+    } catch (error) {
+      return this.mapStartError(error, request, id);
+    }
+  }
+
+  @Get(':id/comparisons/latest')
+  @UseGuards(AuthenticatedSessionGuard)
+  async latestComparison(
+    @Param('id') id: string,
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    if (!UUID.test(id)) this.invalid();
+    if (request.authenticatedSession!.principal.type === 'admin')
+      throw new HttpException({ error: { code: 'CHAT_NOT_FOUND' } }, 404);
+    try {
+      return {
+        comparison: await this.jobs.comparison(
+          request.authenticatedSession!.principal,
+          id,
+        ),
+      };
+    } catch (error) {
+      this.mapError(error);
+    }
+  }
+  @Get(':id/comparisons/:comparisonId')
+  @UseGuards(AuthenticatedSessionGuard)
+  async getComparison(
+    @Param('id') id: string,
+    @Param('comparisonId') comparisonId: string,
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    if (!UUID.test(id) || !UUID.test(comparisonId)) this.invalid();
+    if (request.authenticatedSession!.principal.type === 'admin')
+      throw new HttpException({ error: { code: 'CHAT_NOT_FOUND' } }, 404);
+    try {
+      return {
+        comparison: await this.jobs.comparison(
+          request.authenticatedSession!.principal,
+          id,
+          comparisonId,
+        ),
+      };
+    } catch (error) {
+      this.mapError(error);
+    }
+  }
+  @Post(':id/comparisons/:comparisonId/cancel')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(AuthenticatedMutationGuard)
+  async cancelComparison(
+    @Param('id') id: string,
+    @Param('comparisonId') comparisonId: string,
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    if (!UUID.test(id) || !UUID.test(comparisonId)) this.invalid();
+    if (request.authenticatedSession!.principal.type === 'admin')
+      throw new HttpException({ error: { code: 'CHAT_NOT_FOUND' } }, 404);
+    try {
+      await this.jobs.cancelComparison(
+        request.authenticatedSession!.principal,
+        id,
+        comparisonId,
+      );
+    } catch (error) {
+      this.mapError(error);
+    }
+  }
+  @Post(':id/comparisons/:comparisonId/choose')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AuthenticatedMutationGuard)
+  async chooseComparison(
+    @Param('id') id: string,
+    @Param('comparisonId') comparisonId: string,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const input = recordBody(body);
+    if (
+      !UUID.test(id) ||
+      !UUID.test(comparisonId) ||
+      !input ||
+      Object.keys(input).some(
+        (k) => !['messageId', 'settingsRevision'].includes(k),
+      ) ||
+      typeof input.messageId !== 'string' ||
+      !UUID.test(input.messageId) ||
+      typeof input.settingsRevision !== 'string' ||
+      !REVISION.test(input.settingsRevision) ||
+      BigInt(input.settingsRevision) > 9223372036854775807n
+    )
+      this.invalid();
+    if (request.authenticatedSession!.principal.type === 'admin')
+      throw new HttpException({ error: { code: 'CHAT_NOT_FOUND' } }, 404);
+    try {
+      return {
+        comparison: await this.jobs.chooseComparison(
+          request.authenticatedSession!.principal,
+          id,
+          comparisonId,
+          input.messageId,
+          input.settingsRevision,
+        ),
+      };
+    } catch (error) {
+      this.mapError(error);
+    }
   }
 
   @Post(':id/jobs')
@@ -1089,6 +1344,44 @@ export class ChatJobsController {
         error.code === 'CHAT_SERVER_BUSY'
       )
         response.setHeader('Retry-After', '1');
+      return this.mapStartError(error, request, id);
+    }
+  }
+
+  @Post(':id/messages/:messageId/edit-jobs')
+  @UseGuards(AuthenticatedMutationGuard)
+  async startEdit(
+    @Param('id') id: string,
+    @Param('messageId') messageId: string,
+    @Headers('idempotency-key') key: string | undefined,
+    @Body() body: unknown,
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    if (!UUID.test(id) || !UUID.test(messageId)) this.invalid();
+    const {
+      key: validatedKey,
+      parsed,
+      settingsRevision,
+    } = this.startInput(body, key, false, true);
+    const message = parsed as NonNullable<ReturnType<typeof parseMessage>>;
+    if (message.attachmentIds.length) this.invalid();
+    try {
+      const result = await this.jobs.start({
+        ...message,
+        principal: request.authenticatedSession!.principal,
+        conversationId: id,
+        kind: 'turn',
+        editUserMessageId: messageId,
+        idempotencyKey: validatedKey,
+        settingsRevision,
+        sessionId: request.authenticatedSession!.row.id,
+        absoluteExpiresAt: request.authenticatedSession!.absoluteExpiresAt,
+      });
+      response.status?.(result.reused ? 200 : 202);
+      return { job: publicJob(result.job) };
+    } catch (error) {
       return this.mapStartError(error, request, id);
     }
   }

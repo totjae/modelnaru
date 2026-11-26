@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   normalizeTitle,
   TitleGenerationService,
@@ -6,6 +6,9 @@ import {
 import type { TitleGenerationRepository } from '../src/title-generation.repository.js';
 import type { ChatProviderService } from '../src/chat-provider.service.js';
 import { providerTemplateById } from '../src/provider-catalog.js';
+
+const releaseProvider = vi.fn(async () => {});
+beforeEach(() => releaseProvider.mockClear());
 
 afterEach(() => vi.unstubAllGlobals());
 const task = {
@@ -25,6 +28,9 @@ function fixture() {
     finish: vi.fn(async () => {}),
   };
   const providers = {
+    async acquire(this: { resolve: () => Promise<unknown> }) {
+      return { runtime: await this.resolve(), release: releaseProvider };
+    },
     resolve: vi.fn(() =>
       Promise.resolve({
         template: providerTemplateById('openai')!,
@@ -86,6 +92,7 @@ describe('N08 automatic title failure isolation', () => {
       3,
     );
     expect(release).toHaveBeenCalledOnce();
+    expect(releaseProvider).toHaveBeenCalledOnce();
   });
   it('does not call Provider without a slot and isolates upstream failure', async () => {
     const { repository, service } = fixture();
@@ -93,6 +100,7 @@ describe('N08 automatic title failure isolation', () => {
     vi.stubGlobal('fetch', fetch);
     await service.forJob('job', () => null);
     expect(fetch).not.toHaveBeenCalled();
+    expect(releaseProvider).not.toHaveBeenCalled();
     await expect(
       service.forJob('job', () => () => {}),
     ).resolves.toBeUndefined();
@@ -104,5 +112,6 @@ describe('N08 automatic title failure isolation', () => {
       null,
       null,
     );
+    expect(releaseProvider).toHaveBeenCalledOnce();
   });
 });

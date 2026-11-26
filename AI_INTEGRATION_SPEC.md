@@ -1,5 +1,61 @@
 # AI 연동 및 모델 설정 명세
 
+## R4-COMPARE — 공통 문맥 실행 (2026-11-27, 구현·검증 완료)
+
+두 모델 비교의 상태·보존·입출력 원장은 [CHAT_STATE_SPEC.md R4-COMPARE](./CHAT_STATE_SPEC.md)다. 기존 protocol별 adapter와 R4-REASONING을 각각 적용한다. 두 runtime/파라미터를 접수 전에 검증하고, 유효 입력 예산의 최소값으로 한 번 준비한 문맥·공통 이미지 예약값·A.startedAt의 runtime 시각을 공유한다. 첫 답변은 두 번째 입력에 포함하지 않는다. 공통 한도에 맞춘 요약 결과를 공유하며 두 번째 실행에서 다시 요약할 필요가 없다. 프로토콜별 wire 구조는 달라도 같은 canonical context를 변환한다.
+
+이미지/웹 검색 미지원 모델이 하나라도 있으면 접수 전체를 거부한다. 각 모델별 usage/출처·정규화 파라미터를 보존하고 미전송 예약만 반환한다. 실제 요약 전송 시점의 기존 quota 정책은 유지한다. 실키 Provider 호출은 이번 검증 범위 밖이며 검증 근거는 TEST_PLAN R4-08이다. 미결정 없음.
+
+## R4-CITATIONS — 구조화 출처 (2026-11-27, 구현·검증 완료)
+
+목적/범위: 기존 SSE protocol별 구조화 웹 출처를 원문 답변과 독립된 `citations={sources:[{url,title,provider}],truncated:boolean}`로 정규화한다. provider는 openai/anthropic/gemini protocol이다. 본문 URL을 출처로 추측하거나 Responses/Interactions adapter·crawler를 추가하지 않는다. 원본 offset은 단위/stream part 차이가 있어 inline 위치를 임의 계산하지 않고 답변 아래 번호·제목·도메인의 링크 목록을 제공한다. 원문 안의 기존 인용은 변경하지 않는다.
+
+입력: OpenAI 호환 `choices[0].delta.annotations[].url_citation`(type=url_citation), Anthropic `content_block_delta.delta.citation`(type=citations_delta, citation.type=web_search_result_location) 및 content_block_start의 text.citations, Gemini `candidates[0].groundingMetadata.groundingChunks[].web.{uri,title}`. Gemini stream은 chunk가 증분이며 전체 source 순서를 수신 순서로 유지한다. 지원되지 않는 metadata/손상 item은 답변 생성 실패 없이 무시한다. 암호화 search payload·cited_text·HTML searchEntryPoint·검색어·raw metadata는 정규화 저장/export에 넣지 않는다.
+
+상한/보안: 절대 HTTP(S), URL2048자 이하, userinfo/제어문자 금지. 제목 제어문자 제거·200 codepoint 이하, 누락 시 hostname. URL canonical href 완전 동일 중복은 첫 항목 유지. 메시지당24개·JSON UTF-8 16KiB 이내, 초과한 경우 truncated=true로 UI/파일에 알린다. 각 batch 최대256개만 검사하며 이후는 잘림 표시. 서로 다른 URL은 query/fragment를 임의 제거하지 않는다. 링크는 React text+안전한 href, 새창 noopener/noreferrer/referrerPolicy no-referrer. 자동 fetch/favicon/HTML 삽입 없음.
+
+상태/저장: migration0027은 messages/chat_jobs.citations JSONB NOT NULL 기본 빈 envelope를 추가하고 기존 row내용/설정/수정시각을 재작성하지 않는다. 배열/boolean shape·개수/DB serialized24KiB CHECK. job 출처 갱신은 append와 같은 직렬 commit queue, job revision+1와 message 출처를 한 transaction에 저장한 뒤 `state` SSE의 citations로 전달한다. terminal/recover는 저장된 출처를 유지하고 GET snapshot/이전 메시지/분기/export에서 복원한다. legacy execution도 출처 수신 즉시 저장 후 event를 내보낸다. raw trace 정책은 기존과 동일하며 별도 출처 로그를 추가하지 않는다. 모델 입력에 출처 metadata를 다시 넣지 않는다.
+
+검증:3protocol fixture·없는/중복/손상/위험URL·한글/emoji·과다/byte상한·commit/revision·취소/재시작·branch 격리·조회/export·2테마모바일/UI 안전링크. Provider 실제 호출은 제외. 미결정 없음; offset inline 배치·검색suggestion HTML·외부preview·신규adapter는 보류.
+
+근거(2026-11-27 확인): [OpenAI Chat Completions URL citation](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/retrieve), [Anthropic web search](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-search-tool), [Anthropic citations delta](https://platform.claude.com/docs/en/api/typescript/messages), [Gemini GenerateContent grounding](https://aistudio.google.com/api-reference/generate-content). Gemini byte offset/증분 chunk 계약을 확인했으며 저장은 URL/title로 한정한다.
+
+
+## R4-IMAGE — 대화 공통 이미지 예약값 (2026-11-26, 구현·검증 완료)
+
+목적/적용: 사용자·게스트의 각 대화에 imageTokenEstimate 정수를 저장한다. 이 대화의 모든 모델·일반 생성/재생성/추후 비교에서 실제 포함 이미지 수×공통값을 문맥에서 예약한다. 실제 청구량/모델 추론량이 아니며 이미지 capability·byte 제한·출력/문맥 안전 여유는 유지한다.
+
+기본/이행: 새 대화는4096, 범위1024~2147483647. 기존 대화는 migration0025에서 max(4096, 모든 기존 모델 image_token_estimate의 최댓값)으로 새 열만 초기화한다. 선택 모델뿐 아니라 모델 전환/과거 첨부에서도 기존 예약보다 작아지지 않게 하는 보수적 이행이다. 큰 기존값 때문에 문맥이 부족하면 사용자가 대화 설정에서 확인 후 조정한다. 기존 모델 열/값·capability·설정/대화 원문은 삭제·재작성하지 않는다. 모델의 옛 예약값은 호환 API에서 보존되지만 새 실행 계산에는 사용하지 않는다. 새 이미지 입력 checkbox는 이 값이 null이어도 직접 저장한다. Provider가 실제 이미지를 지원하는지 관리자가 확인해야 한다.
+
+API/상태: 대화 GET/create/PATCH의 imageTokenEstimate. create 생략4096, PATCH 생략유지; null/문자열/소수/범위 밖400. 기존 소유권/CSRF/settingsRevision·활성 job409를 재사용한다. 준비된 turn은 대화 잠금 안에서 값을 읽고 job.image_token_estimate_snapshot에 저장; 실행은 해당 turn값을 고정한다. 기존 job snapshot은null로 남겨 사후 사실을 만들지 않는다. 모델 전환은 대화값을 유지한다. 템플릿 선택필드도 지원하며 미지정은 대화값 유지, 명시값만 preview/apply하고 기존 템플릿 JSON은 변경하지 않는다. 이미지 없는 제목/요약은 예약0으로 영향 없다.
+
+검증: migration 전의 여러 모델값/null·대화/설정 보존, 새 대화 기본/범위·소유권·revision·busy, 모델 전환/게스트/템플릿 보존, 일반/재생성 snapshot, 이미지0/1/여러장과 과거 첨부·문맥 초과, UI 저장/재접속·checkbox 단독/실패복원·두 테마/모바일. R4-08 비교 통합은 해당 단계에서 추가 검증한다. 외부 Provider·실기기·운영 배포는 제외. 미결정 없음; 전 계정 일괄 덮어쓰기/파일 관리 확장은 범위 밖이다.
+
+## R4-REASONING — 모델별 추론 capability (2026-11-26, 구현·검증 완료)
+
+목적: 내장/호환/커스텀 모델에 관리자가 지원하는 추론 방식·값을 지정하고 대화/요약 설정·템플릿·실제 wire에 동일하게 적용한다. 기존 reasoning_config=null은 기존 자동 policy/설정을 유지한다. 모델명만으로 새 외부 모델의 실제 지원을 인증하지 않는다. 기본값 선택은 해당 추론 필드 미전송이며 명시 none/0과 구분한다.
+
+관리자 모델 PATCH의 reasoningConfig는 null(자동 복원) 또는 아래 객체다. key 외 임의 body/header/엔진 확장 입력은 받지 않는다. source/manual 여부와 무관하며 builtin도 가능하다. sync는 값을 변경하지 않는다. protocol은 Provider template.defaultFormat을 기준으로 검사한다.
+
+| mode | 허용 설정 | 전송과 제한 |
+| --- | --- | --- |
+| unsupported | mode만 | 추론 제어 필드를 선택/전송하지 않음. 모델 자체의 추론을 강제로 끄는 의미가 아님 |
+| openai-effort | options: none/minimal/low/medium/high/xhigh/max 중 비어 있지 않은 중복 없는 부분집합, allowSampling:boolean, tokenParameter: auto/max_tokens/max_completion_tokens | OpenAI Chat Completions 형식에서만 reasoning_effort. allowSampling=false면 temperature/topP 금지. 출력 한도 필드는 기존 자동 또는 명시 선택으로 별칭도 지원 |
+| gemini-level | options: minimal/low/medium/high 중 부분집합 | native Gemini thinkingConfig.thinkingLevel만 선택 가능 |
+| gemini-budget | minimum/maximum:0~131072 정수, minimum<=maximum | native Gemini thinkingConfig.thinkingBudget. 0은 minimum=0일 때만 허용. level과 동시 전송 없음 |
+| anthropic-budget | minimum/maximum:1024~131072 정수, minimum<=maximum | native Messages thinking.type=enabled/budget_tokens. 요청 budget은 max_tokens보다 작아야 함. 선택하지 않으면 미전송. sampling 동시 사용 금지. 기존 thinkingDisplay 지원 |
+| anthropic-adaptive | options:low/medium/high/xhigh/max 중 부분집합 | native Messages output_config.effort + thinking.type=adaptive. effort 미설정이면 두 필드 미전송. budget 입력 없음, sampling 금지 |
+
+숫자/enum/불명 필드·protocol 불일치는400 PROVIDER_INPUT_INVALID. 허용값은 서비스 지원 보증이 아니라 관리자의 모델 capability 설정이다. 초기 UI 제안값은 low/medium/high, budget1024~32768이며 관리자가 확인하고 저장한다. 현재 자동 profile을 일괄 재작성하지 않는다. NovelAI 기존 enable_thinking 경로는 자동 상태에서 유지한다.
+
+보존/경합: 추가 migration의 nullable JSON만 사용하고 기존 대화 generationParameters/키/모델값은 변경하지 않는다. 관리자 capability 변경은 부모 Provider lock·활성 registry/pending/streaming job 검사 후 저장한다. job 접수는 runtime을 읽을 때의 모델 xmin을 부모 잠금 이후 재검사하여 변경 경합을409 CHAT_MODEL_CONFLICT로 거부하고 사용자에게 새로고침을 안내한다. 접수된 job에는 추론 설정 snapshot을 남기고 실행 runtime/정규화 값은 접수 당시 값을 유지한다. 완료 대화의 저장값은 그대로 보존하며 모델 정책 변경 후 유효하지 않은 명시값은 무음 누락 없이 거부/템플릿 제외 확인 경로를 따른다.
+
+모든 경로: 관리자 GET/PATCH→사용자·게스트 allowed-model policy→대화 설정 저장/GET→템플릿 preview/apply→일반/재생성 job 및 legacy SSE→request builder, 요약 설정/실행·제목 builder가 같은 reasoningConfig를 전달한다. 추론 budget과 출력 상한을 혼동하지 않고 최종 출력값 확정 뒤 Anthropic budget 경계를 다시 검사한다. override 없는 기존 동작 회귀를 유지한다.
+
+검증: protocol별 body fixture(미설정/none/0/범위/별칭/미지원/동시 설정), DB migration 보존·sync·busy/version 경합·snapshot, 실제 HTTP 저장/권한·템플릿, 두 테마/모바일 관리자 폼과 대화 선택/복원. 외부 Provider 실호출·운영 배포는 범위 밖. 미결정 항목 없음; 비표준 엔진별 JSON·새 protocol·개별 모델 최신 목록 자동 보증은 범위 밖이다.
+
+공식 근거 확인2026-11-26: [OpenAI reasoning](https://developers.openai.com/api/docs/guides/reasoning)는 Chat Completions reasoning_effort와 모델별 허용값 차이를 설명한다. [Gemini GenerateContent](https://aistudio.google.com/api-reference/generate-content)는 thinkingConfig의 budget/level을 정의한다. [Claude manual thinking](https://platform.claude.com/docs/en/build-with-claude/extended-thinking)은 최소1024 및 출력 한도보다 작은 budget, [effort](https://platform.claude.com/docs/en/build-with-claude/effort)는 모델별 effort, [adaptive](https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost)는 adaptive 전송을 정의한다. 현행 Chat Completions/GenerateContent/Messages 범위를 유지하며 다른 API로 이전하지 않는다.
+
 ## R3-OUTPUT 사용자 결정 (2026-11-05, 구현·로컬 검증 완료)
 
 최대 출력 토큰 미설정 시 기존 기본값 8,192와 모델 한도 처리를 유지한다. 직접 설정한 경우 그 값을 출력 예약·job snapshot·Provider 요청에 적용하며, 기존 공통 상한 8,192를 명시값에 일괄 적용하지 않는다. 아래 N08 및 기존 OUTPUT-8192 기록의 공통 상한은 이전 구현 기록이며 이 새 요구의 목표 동작이 아니다.

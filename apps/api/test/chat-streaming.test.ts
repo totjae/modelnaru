@@ -735,3 +735,80 @@ describe('chat provider streaming', () => {
     });
   });
 });
+
+it('preserves structured citations through fragmented native and compatible streams', async () => {
+  const url = 'https://example.test/source';
+  const cases: [Protocol, string[]][] = [
+    [
+      'openai',
+      [
+        frame({
+          choices: [
+            {
+              delta: {
+                content: '한글',
+                annotations: [
+                  {
+                    type: 'url_citation',
+                    url_citation: { url, title: '출처' },
+                  },
+                ],
+              },
+              finish_reason: 'stop',
+            },
+          ],
+        }),
+        'data: [DONE]\n\n',
+      ],
+    ],
+    [
+      'anthropic',
+      [
+        frame(anthropicText('한글')),
+        frame({
+          type: 'content_block_delta',
+          delta: {
+            type: 'citations_delta',
+            citation: {
+              type: 'web_search_result_location',
+              url,
+              title: '출처',
+            },
+          },
+        }),
+        frame({ type: 'message_delta', delta: { stop_reason: 'end_turn' } }),
+        frame({ type: 'message_stop' }),
+      ],
+    ],
+    [
+      'gemini',
+      [
+        frame({
+          candidates: [
+            {
+              content: { parts: [{ text: '한글' }] },
+              groundingMetadata: {
+                groundingChunks: [{ web: { uri: url, title: '출처' } }],
+              },
+              finishReason: 'STOP',
+            },
+          ],
+        }),
+      ],
+    ],
+  ];
+  for (const [protocol, frames] of cases) {
+    const events = await collect(protocol, frames, { splitBytes: true });
+    expect(events).toContainEqual({
+      type: 'citations',
+      citations: {
+        sources: [{ url, title: '출처', provider: protocol }],
+        truncated: false,
+      },
+    });
+    expect(events.filter((e) => e.type === 'text_delta')).toEqual([
+      { type: 'text_delta', text: '한글' },
+    ]);
+    expect(events.at(-1)?.type).toBe('done');
+  }
+});

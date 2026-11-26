@@ -1,5 +1,181 @@
 # ModelNaru 시험 계획·결과
 
+## R4-09 종합 회귀·운영 인계 — 검증 종료 (2026-11-27)
+
+R4-08 필수검증/문서화/전용자원 정리 후 착수했다. 최근 전체 API271/Web36·비교/기존대화 브라우저 검증은 R4-08 결과를 재사용하고 변경·미확인 범위를 아래처럼 추가 확인했다. 모든 단계 종료 후 다음 단계로 진행했고 운영 배포/실데이터 초기화/실키 유료 호출은 수행하지 않았다.
+
+- workspace 추가 단위시험: config15·database22·admin-cli5 통과. database 초기 환경변수 미설정 skip은 별도 PostgreSQL17+loopback tunnel에서 재실행해 **28 migration 전체 적용/재실행·제약 포함22개 통과**로 종료했다. Windows에서 제외되는 config symlink1건은 변경 없는 Linux admin-tool runtime의 실제 writeConfigAtomic로 거부/원본 바이트 보존을 별도 확인했다. 기존 skip/기대값을 변경하지 않았다. 전체 workspace typecheck 통과. 종합 자동시험은 API271+Web36+config15+database22+admin-cli5=349개 통과와 별도 Linux 검증이다.
+- 관리자 N11 브라우저144캡처·292 HTTP요청 통과. Provider 이름/키/삭제 영향·커스텀 전체모델 CRUD/동기화·문자열필터·추론·이미지 checkbox/공통 설정 회귀를 검증했다. R4-08 비교16·기존대화36을 포함한 최신 브라우저196캡처,2테마/다양한 화면 폭. 제품 API/Web build·형식·lint는 R4-08 및 최종 변경 대상 검사 통과. N11 fixture 공백만 Prettier로 정렬했다.
+- 발견/수정: backup.py의 ACTIVE_SQL이 queued를 세지 않아 모델 사이 대기 중 백업할 수 있었다. PLAN의 정확한 파일 범위를 추가한 후 queued를 포함하고 Linux 실제 시험을 보강했다. 새 합성 비교parent/답변/출처/job을 포함한 최신 migration28개·**33테이블**을 backup→verify→restore-check로 복구했다. 계정/Provider/모델/대화/분기/첨부/템플릿/비교/job의 전체 행 일치, 관리자 password verifier·Provider credential 복호화·config/key바이트 일치·첨부1개 복구를 확인했다. 운영 데이터는 사용하지 않았다.
+- Linux 백업 단위6개 통과. 실제 실패주입 dump·checksum손상·동시유지보수·첨부processing·queued단독 거부, 원래 실행api/gateway재개·원래 정지web유지·원본DB/config/secret 보존도 통과했다. stdout/문서에 합성 비밀값도 출력하지 않았다.
+- 보존 검사: HEAD의 기존 migration21개 내용 불변(작업 트리 CRLF/LF 차이는 정규화하여 비교), 추가0022~0028만 존재. package.json/lockfile/런타임config예제/Compose/tsconfig 변경 없음. 기존 작업 트리를 reset하거나 덮어쓰지 않았고 커밋/배포 없음. 관련 문서 링크는 코드블록 예시를 제외해 실제경로 확인, diff/구문/형식 검사 통과.
+- 자원 정리: 전용 modelnaru-r4-final-db-20261127(label09)의 schema0 확인 후 container/anonymous volume·tunnel 제거. 백업전용 /tmp/modelnaru-r4-final-20261127-0110의 Compose container/network/volume0·restore-check container0 검증 후 정확한 임시root만 제거. 합성config/키/DB/백업도 함께 제거했다. tmp/r4-final-backup-result.json에는 restored=true/tables33/credentials verified/readyAttachments1/productionTouched=false만 보존했다.
+
+실행: 기존 API/Web build/test/typecheck/브라우저 명령은 R4-08. 추가 `pnpm --filter @modelnaru/config --filter @modelnaru/database --filter @modelnaru/admin-cli test`, `pnpm typecheck`, 격리DB 환경에서 `pnpm --filter @modelnaru/database test`. 관리자 브라우저는 repo에서 `pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs`(MODELNARU_BROWSER_MODULE 설정). Linux의 새 /tmp/modelnaru-r4-* root에 allowlist35개 코드파일만 전송 후 `python3 scripts/test-backup.py` 및 `python3 scripts/test-backup-integration.py` 실행. 개발 PC 파일이나 실제 DB URL/키를 배포 명령으로 복사하지 않는다.
+
+완료 범위: 요청된 R4 기능/문서/순차 검증. 운영 반영은 별도이며 README/DEPLOYMENT_RUNBOOK의 기존설치 보존 업데이트·백업/복구 절차를 인계한다. 파일 관리확장은 RAG로 보류, 분기/사용자 계정 관리확장 제외. 실제 Provider 모든조합·실사용자/실기기 인수·운영 예약 활성화를 수행했다고 주장하지 않는다.
+
+## R4-08 두 모델 순차 비교 — 검증 종료 (2026-11-27)
+
+담당 메인, 선행 R4-07 검증/정리 후 구현. 기준 CHAT_STATE_SPEC R4-COMPARE·PLAN 정확한 파일 계약. 운영 데이터·키/설정·기존 migration은 변경하지 않았다. 모든 Provider 응답은 무료 loopback mock이며 실키 호출 없음.
+
+- API build 후 격리 PostgreSQL17에서 전체 Vitest64파일 **271통과/0skip**,111.95초. 일반 생성·설정/권한·모델/이미지·수정/삭제·검색/내보내기·출처 회귀 포함. API/Web typecheck, API/Web build, 변경 코드 lint(경고0), diff 검사 통과. Web8파일36통과.
+- 신규 DB 시험: 남은quota1 전체rollback/2개예약, 같은키/실행사이busy, shared question/context, cancelled미전송환급, 선택필수/revision/원문·설정 보존, job7일purge후부모결과, restart2개정리. 레거시 message 경로의 비교중/선택전 거부와 이후생성중choose409 검증. 추가 guest/globalquota1rollback·2예약/환급·타인404도 통과.
+- 신규 실제 HTTP 시험: 인증/CSRF·동일키 동시200/202·외부호출1개, 순차실행/공통wire와timestamp, A/B각실패·세션폐기·B중지·서버강제재시작, 미실행환급·출처DTO·선택후현재경로/export·대화모델보존 검증. 추가 text첨부공유/대기job보호/종료해제와 이미지미지원접수400·무변경, **OpenAI→Gemini 혼합protocol** canonical질문/system시각 일치까지 통과. 최종추가 HTTP1시험78.85초; extra DB1시험도 통과.
+- 비교 브라우저: 실제 Edge+빌드Web,2테마×360/768/1024/1440,16캡처. 중복모델차단/취소·429초안보존·502동일키확인·새로고침복원·두상태전환·선택충돌/성공·설정보존·중지·모바일화살표탭·출처안전/외부요청0·입력창같은행 검증. 기존 R3도36캡처 회귀 통과, 콘솔오류/외부요청0. tmp/comparison-browser 및 tmp/r3-browser는 로컬 증거이며 배포물은 아니다.
+- 발견/보완: 실패 message에는completed_at이 없으므로 보존job.finished_at을 경과시간에 사용. job삭제후 기록없음은null. 브라우저 fixture 작업GET 누락과 viewport 전환 직후 동기검사를 실제응답/표시대기로 보완(제품오류와 구분). 이미지 fixture는 DB가 요구하는 width/height를 갖추도록 정정. 전송버튼 줄바꿈은 제품 grid5열로 수정하고 같은행 검사로 재검증. 기존 검사를 skip하거나 기대값을 완화하지 않았다.
+- 자원: 승인된 modelnaru-r4-comparison-test-20261127(label08)만 사용. 모든 시험schema0 확인 후 해당 container/anonymous volume·SSH tunnel 제거. 운영 서비스/DB/파일과 실제 설정은 접근·변경하지 않았다. 정확한 공개 endpoint/필드와보존조건은 API_SPEC/DATABASE_SCHEMA 및 CHAT_STATE_SPEC를 참조한다.
+
+실행(C:\Users\Jae\Documents\APIchat): `pnpm --filter @modelnaru/api build`, 격리DB환경변수 설정 후 `pnpm --filter @modelnaru/api exec vitest run --silent=true`; 추가는 test/chat-comparisons-postgres.test.ts와 test/chat-comparisons-http-postgres.test.ts. `pnpm --filter @modelnaru/web test`, typecheck/build, `node test/comparison-browser.mjs`/`node test/r3-browser.mjs`(web폴더, MODELNARU_BROWSER_MODULE 설정 필요). 실제 DB URL/키는 문서에 기록하지 않는다. 운영배포/실Provider 유료 인수는 범위 밖이며 R4-09 착수 가능.
+
+## R4-07 구조화 출처 검증 종료 (2026-11-27)
+
+AI_INTEGRATION_SPEC R4-CITATIONS/migration0027 구현. 기존 메시지/설정을 유지하며 source envelope를 additive로 저장한다. 출처 없는 본문 URL은 추측하지 않고 임의 inline offset을 만들지 않는다.
+
+- 전체 API **62파일268시험·skip0** 통과, `tmp/r4-citations-api-all.log`. 추가 native/호환 fragmented stream 인수1을 넣고 해당37시험 전체 통과(`tmp/r4-citations-stream.log`), 총 현행269시험. Web **8파일36시험**, API/Web 타입/build·변경 lint/format/diff 통과.
+- 새 정규화2시험: OpenAI delta annotations·Anthropic delta/start citations·Gemini grounding web, 한글/emoji·없는/중복/손상metadata·위험 scheme/userinfo/control·24개/16KiB 상한. 추가 stream 시험은3protocol의 실제 SSE byte 분할→본문/출처/done 전달을 확인했다.
+- 실DB 새1: migration0027 적용 전후 기존 메시지 row/대화 설정·수정시각 보존, detail/export·guest/타인·잘못된 JSON shape 거부·삭제 후 현재경로 제외/원본 출처 유지. 기존 job 시험에 source commit revision4/동시terminal 보존/완료후갱신거부/restart·미실행quota환급/서비스 state와GET 동일/재생성 빈 출처 격리를 추가해 통과.
+- 실제 HTTP mock wire annotations→job/message저장→JSONexport source 동일 검증. 기존 SSE/권한/부분 실패/취소 회귀 통과. Web 단위는 source state 중복/revision/terminal 유지·unsafe URL 거부를 확인했다.
+- 브라우저 **36캡처133요청 errors0/external0**, `tmp/r3-browser/result.json`. 출처 state 수신→reload GET복원→terminal·답변별 출처/없음 격리·HTML처럼 생긴 제목을 literal text로 표시·안전 링크 속성·2테마390/1440·내보내기JSON출처 포함. dark390 육안 확인. 초기 fixture는 취소 답변에서 원본 출처를 찾았으므로 실제 이전 답변 전환을 넣어 검사했다. 초기 job state 개수 가정도 구독 전에 발생한 streaming state 대신 실제 citation payload를 직접 검증하도록 수정했다.
+- DB name/label07·잔여 schema0 확인 후 자체 DB/volume/SSH tunnel 정리. 운영 migration/배포와 실키 Provider 호출은 미실행이다.
+
+추가 보완: R4-08 코드 착수 전 경로 검토에서 chats.controller의 publicJob whitelist가 citations를 누락한 것을 발견했다. repository/브라우저 mock 검증만으로 실제 공개 DTO 복원을 보장하지 못한 검증 공백이다. 공개 GET·동일키 재응답에 citations를 추가하고 API build 후 실제 HTTP GET/동일키 응답과 controller **12시험 재통과**(`tmp/r4-citations-dto.log`,91.93초), 타입/lint/format/diff 통과. 별도07dto DB/schema0 확인과 container/volume/tunnel 정리 완료.
+
+R4-07 보완 검증까지 종료한 후 R4-08 두 모델 비교 착수 가능.
+
+
+## R4-06 대화 내보내기 검증 종료 (2026-11-27)
+
+CHAT_STATE_SPEC R4-EXPORT 구현. 현재 선택 경로 전체를 repeatable-read 읽기 전용 snapshot과 필드 whitelist로 Markdown/JSON 직렬화한다. 기존 데이터·설정·DB schema·의존성은 변경하지 않았다.
+
+- API build 후 전체 **60파일265시험 통과·skip0**, `tmp/r4-export-api-all.log`. Web **8파일35시험**, API/Web 타입/build·변경 lint·format/diff 통과.
+- 새 단위2/실DB1: 한글/경로·header 제어문자 파일명, 옵션/배열 거부, JSON 원문 보존·미완성 코드 fence의 blockquote 격리, prompt opt-in·최종16MiB 상한. 120메시지/failed/cancelled/만료 첨부와 공유참조·사용자/guest 격리·원본 row/대화 수정시각 무변경·본문8MiB/10000메시지 상한·nested 삭제 이후50→0 경로/원본10001 유지·abort 확인. 초기 fixture의 완료시각 제약/SQL 문자열 escape와 타입을 수정했고 제품 기대값은 완화하지 않았다.
+- 실제 HTTP: 인증401·타인404·잘못된 형식400·생성 중409·no-store/nosniff/attachment·수정된 현재 경로만 JSON 반환·Markdown prompt opt-in 통과.
+- 브라우저 **32캡처120요청, errors0/external0**, `tmp/r3-browser/result.json`. 실제 JSON/Markdown 다운로드·한글 파일명·UI 최근 메시지와 별개120개·prompt 기본 제외/체크 포함·취소와2테마390/1440·기존 회귀 통과. `tmp/r3-browser/export.json`, `export.md`, dark390 캡처 육안 확인.
+- 이름/label06·잔여 schema0 확인 후 자체 DB/volume/SSH tunnel 정리. 운영 배포·실계정/실기기·Provider 호출은 미실행이다.
+
+R4-06 검증 종료 후 R4-07 착수 가능.
+
+
+## R4-05 현재 경로 본문 검색 검증 종료 (2026-11-26)
+
+CHAT_STATE_SPEC R4-SEARCH 구현. 별도 검색/원문 조회는 read-only이며 기존 제목 검색·데이터/설정·schema/의존성을 유지한다.
+
+- API build 후 전체 **58파일262시험 통과·skip0**, `tmp/r4-search-api-all.log`. Web **8파일35시험**, API/Web 타입/build·변경 lint/format/diff 통과.
+- 새 단위2건: Unicode NFC/literal·잘못된 query/page/배열/control 거부, microsecond cursor 보존/owner-query binding·malformed/날짜 검증. 초기 시험은 HttpException의 일반 message 대신 실제 response.error.code/status를 확인하도록 고쳤다.
+- 실제 DB 인수1:10002메시지로3페이지150결과 정확한 순서·중복0(동일 밀리초에 다른 microsecond), 타인/guest 격리·literal %/_/역슬래시·긴 한글 본문snippet240자·최근50개 밖 원문전체/주변21개·중첩 삭제 후 결과와 오래된 context404·원래 메시지10000개 보존 확인. 최초 원문 조회가3초 timeout이었다. target을 materialized visible에서 다시 찾던 CTE를 원본 messages PK 조회로 바꿔 중복 계산을 제거하고 같은3초 상한으로 통과했다.
+- 최종 전체 회귀 중 성능 **10002메시지·5회142/176/135/155/182ms, 중앙155ms·최대182ms**(SSH loopback/0.5CPU 격리 PostgreSQL, 실제 운영 성능 보증 아님), `tmp/r4-search-performance.json`. 첫 개별 재검증은 중앙244ms/최대245ms였다.
+- 실제 HTTP: 인증401/잘못된 입력400·타인 결과0/원문404·no-store·수정 후 새 본문 검색·현재 경로 삭제 후 결과0/context404 확인. 기존 HTTP/SSE·변경 경로 회귀 포함.
+- 브라우저 **28캡처118요청·errors0/external0**, `tmp/r3-browser/result.json`. 빈 결과/시간 오류/부분 문자열·특수문자 literal 표시/추가 페이지/원문 위치 초점·읽기 전용/branch 무변경/현재 대화 이동·2테마390/1440와 기존 메시지/템플릿 회귀 통과. 초기 새로고침 직후 sidebar 상태 검사 경합은 첫 화면 완료 후 aria-expanded를 확인하도록 수정. 상태 한글화·카드 왼쪽 정렬 보완 후 build→브라우저 재실행 통과, dark390 육안 확인.
+- label05/name·잔여 schema0 확인 후 자체 DB/volume/SSH tunnel 정리. 운영 서비스/실계정/실기기·Provider 호출은 미실행이다.
+
+R4-05 필수 검증 종료. 다음은 R4-06 대화 내보내기다.
+
+## R4-04 사용자 메시지 수정·삭제·외부 아이콘 검증 종료 (2026-11-26)
+
+CHAT_STATE_SPEC R4-MESSAGE/migration0026 구현. 수정은 원문 보존 새 turn job, 삭제는 현재 경로의 해당 질문·이후 제거다. 원래 메시지·설정·사용량·다른 경로·첨부 파일/수명을 유지하며 새 links/view로 첨부를 공유한다. 이전 active branch만 archive한다.
+
+- API build 후 최종 전체 **56파일259시험 통과·skip0**, `tmp/r4-message-api-final.log`. Web **8파일35시험**, API/Web 타입·build와 변경 파일 lint/format/diff 통과.
+- 새 실제 DB 인수1: 원문 두 턴→재생성 중첩 경로에서 첫 질문 수정 후 문맥은 수정 질문/공유 첨부만 포함, 다른 후속 질문 누출0. 원래 messages/usage row 동일·attachment/storage/수명 동일·links1·재생성에서도 공유텍스트 유지, archive 활성화 거부·같은 내용 수정 전체 rollback·동일 key 재사용1job·busy/revision/타인 거부 확인. 중첩경로 삭제 후 GET와 다음 일반 요청에 이전 내용0, cleanup 큐0 확인.
+- 실제 HTTP harness 추가: 원래 질문/답변을 로컬 Provider로 생성한 뒤 edit-jobs202/재시도200·물리 호출1, 원문/옛답변이 새 wire에 없음, edit/delete 타인404·CSRF403·no-store·활성 중409·삭제204/반복409·원문 row 보존 확인. 기존 SSE/재접속/취소/재시작/보조 호출 회귀 유지.
+- 최초 전체 실행은55파일258통과/이미지 migration 시험1실패였다. 해당 시험이0025까지만 준비한 뒤 현행 repository를 호출해0026 열이 없었다.0025 전후 원본 비교를 그대로 유지하고 이후 현행 migration도 적용하도록 harness를 보완하여 최종259 통과. 새 DB 시험의 RowList any 반환은 ID를 명시 문자열로 변환해 lint 해결. 기대값 완화/skip 없음.
+- 브라우저 **24캡처109요청·errors0/external0**, `tmp/r3-browser/result.json`. 사용자 bubble 밖 하단 우측 수정/삭제/복사44px 좌표·순서, 두 테마360/768/1024/1440·키보드·생성 중 비활성, 편집 원문/취소/실패 초안/성공/재접속, 삭제 취소/실패/성공/빈 경로 확인. AI 복사/탐색/재생성·템플릿/게스트/관리자 기존 회귀 통과. 오류 toast는 텍스트+버튼을 포함하므로 exact-text 대신 alert의 실제 오류 내용을 검증하도록 고쳤다. 편집창/버튼 테마와 남은 마지막 답변 재생성 조건 보완 후 build→브라우저 재실행 통과. dark360 일반/편집 화면 육안 확인.
+- 자체 시험 DB label04/name·잔여 schema0 확인 후 DB/volume/SSH tunnel 정리. 기존 마이그레이션 checksum·실제 데이터/설정·운영 서비스/Provider 실호출은 변경하지 않았다. R4-05/06 현재 경로 검색/export에서 수정·삭제 반영을 추가 검증한다.
+
+R4-04 필수 검증 종료. 다음은 R4-05 본문 검색이다.
+
+## R4-03I 대화 공통 이미지 예약값 검증 종료 (2026-11-26)
+
+계약 AI_INTEGRATION_SPEC R4-IMAGE, migration0025. 기존 모델값은 유지하고 새 대화 열·job snapshot만 추가했다. 기존 대화 이행 시 timestamp trigger를 동일 transaction 안에서 잠시 비활성/복원하여 원래 수정 시각과 정렬을 보존했다.
+
+- API build 완료 후 전체 **55파일258시험 통과·skip0**, `tmp/r4-image-api-all.log`. Web **8파일35시험**, API/Web 타입·build·변경 파일 lint/포맷·diff 통과. 관련 단위4파일25시험 선행 통과.
+- 새 격리 DB 인수1건: 여러 모델값2048/16384/null을 준비하고0025 적용 전후 대화의 새 열 외 모든 필드·모델 전체 row 동일, 이전 대화16384/새 기본4096 확인. capability는 null 모델값에서도 직접 활성화. 대화 저장/GET·모델 전환·소유권/revision 거부·활성 job409·guest·템플릿 미지정 유지/명시 적용·일반12288/재생성4096 snapshot과 이전 snapshot 유지 확인. 단위에서 이미지0/1/여러장·legacy 모델값 무시·큰 값 문맥 부족·null/소수/범위 밖 거부 확인. 기존 첨부/실제 HTTP 회귀도 전체258에 포함했다.
+- 관리자 브라우저 **144캡처292요청**, 모델 토큰 폼 없음·null 상태 직접 체크·저장실패 원복/성공·새로고침 보존·기존 관리자 회귀 통과. 초기 실패 인수에서 Playwright check()가 체크 상태 유지를 기대해 원복을 실패로 판정한 것을 click 후 명시적 원복 검증으로 수정했다. 제품 동작 변경 없이 재실행 통과. `tmp/ui-feedback/n11/result.json`, errors0/external0.
+- 사용자 브라우저 **16캡처88요청**, 공통 이미지값4096→8192 저장·새로고침 복원·두 테마390/1440 화면·기존 템플릿/재생성/게스트 회귀 통과. `tmp/r3-browser/result.json`, errors0/external0. dark390 설정과 관리자 checkbox 화면 육안 확인.
+- 자체 시험 DB label03I/name·잔여 schema0 확인 후 DB/volume/SSH tunnel 정리. 실계정/실기기/Provider 호출·운영 배포는 미실행. R4-08에서 두 모델 비교 통합을 추가 검증한다.
+
+R4-03I 필수 검증 종료. 다음은 R4-04 사용자 메시지 수정·삭제·복사다.
+
+## R4-03 모델 추론량 검증 종료 (2026-11-26)
+
+AI_INTEGRATION_SPEC R4-REASONING과 migration0024 구현. 기존 nullable 자동 정책·데이터/설정/credential·migration checksum을 보존하고 실제 Provider/운영은 변경하지 않았다.
+
+- API build 이후 전체 **54파일256시험 통과·skip0**, `tmp/r4-reasoning-api-all.log`. Web **8파일35시험 통과**. API/Web 타입·build·변경 파일 lint/포맷·diff 검사 통과.
+- 공통 policy/builder fixture: 별칭 OpenAI effort/none/출력 필드·sampling·verbosity 보존, Gemini level/budget0 배타, Claude adaptive/manual/출력 경계·미설정 미전송·알 수 없는 필드/protocol 거부. 실제 HTTP mock의 wire body와 job reasoning snapshot, 활성 중 설정409·CSRF/권한·사용자 allowed policy 확인.
+- 별도 PostgreSQL: migration 이전 행 보존·sync override 유지·대화/게스트/요약/템플릿 전달·유효하지 않은 템플릿값 제외·model xmin 충돌 시 job 미접수·설정 복원 후 snapshot 유지 통과. 초기 fixture의 guest 테이블명/preview 응답명/타입을 실제 계약에 맞춰 수정한 뒤 전체 통과했으며 기대값 완화나 skip 없음.
+- 관리자 브라우저 **144캡처294요청**, 추론 방식/옵션/출력 필드 저장·실패 초안 유지·복원 및 기존 관리자 회귀 통과. 모바일 육안 확인에서 checkbox/name 정렬 문제를 수정하고 build→144캡처 재실행 통과. `tmp/ui-feedback/n11/result.json`, errors0/external0.
+- 사용자 브라우저 **12캡처86요청**, 대화 설정의 미설정·명시 none 저장→새로고침 복원→high 변경과 기존 템플릿/재생성/게스트 회귀 통과. `tmp/r3-browser/result.json`, errors0/external0. 최초 관리자 selector가 새 details와 중복되거나 접근성 이름이 부정확한 실패는 정확한 panel selector/aria-label로 해결했다.
+- label03/name 확인 및 잔여 schema0 확인 후 자체 격리 DB·익명 volume·SSH tunnel 정리. 외부 Provider 인증·실기기·운영 배포는 미실행이며 fixture를 공급자 실지원 보증으로 해석하지 않는다.
+
+R4-03 필수 검증 종료. 다음은 R4-03I 대화 공통 이미지 토큰이다.
+
+## R4-02M 커스텀 전체 모델 CRUD·필터 검증 종료 (2026-11-26)
+
+계약 PROVIDER_REGISTRATION_SPEC R4-MODEL, migration0023과 custom manual/discovered CRUD·동기화 제외/override·내장/커스텀 literal 검색을 구현했다. 기존 SQL/실제 데이터·설정·운영은 변경하지 않았다.
+
+- API 빌드 완료 후 전체 회귀 **53파일/251시험 통과·skip0·exit0**, `tmp/r4-model-api-final.log`. Web 단위 **8파일/34시험 통과**. API/Web 타입·build, 변경 파일 lint/포맷·diff 검증 통과.
+- 별도 PostgreSQL: 기존 모델 row를0023 직전에 만들고 신규2필드 외 모든 값의 동일성 확인. custom 조회/수동 CRUD·중복 ID rollback·활성 호출409·이름/한도/가용성 sync 보존·rename 전ID/삭제 ID 재발견 제외·동일 ID 명시 재등록 새UUID·builtin403·삭제반복/새 호출 차단 통과. 대화 기본UUID·메시지/usage row·권한/즐겨찾기 보존, summary/title/template 모델만 해제·나머지 설정/버전 유지 확인. 실제 DB lock 대기를 관측한 뒤 삭제를 commit하여 대기하던 호출의404와 등록 잔재0 확인.
+- 초기 신규 시험은 PostgreSQL bigint의 문자열 `"2"` 반환을 number로 기대해 실패했고 실제 타입으로 수정했다. 최초 전체 회귀는 빌드와 병행하여 dist 서버를 시작한 HTTP sync1건이500이었다. 기존 빌드를 읽는 harness임을 확인하고 빌드를 완료한 뒤 같은 HTTP/DB 시험2건 및 전체251건을 다시 실행해 통과했다. 제품 기대값 완화/skip 없음.
+- 브라우저 **140캡처·292 HTTP 요청·errors0·external0**, `tmp/ui-feedback/n11/result.json`. 편집 실패 초안/성공, 조회 모델 편집, 삭제 취소/활성오류/성공, builtin 편집/삭제 버튼 없음, gp/GP/앞뒤공백/한글/대괄호/%/빈값/빈결과와 접기 검색어 보존·검색 중 요청0 통과. 390/1440·라이트/다크 검색/편집 캡처를 추가했고 dark390 폼을 육안 확인했다. 기존320~1440 관리자 회귀도 통과.
+- 실제 HTTP 추가 인수1건 통과: 새 모델 생성/수정/삭제204·반복204·삭제후PATCH404, 일반 사용자403·잘못된 CSRF403·no-store 확인(`tmp/r4-model-http-permissions.log`). 변경 시험 lint/format 통과. label/name이 일치하는 시험 DB의 잔여 schema0 확인 후 자체 컨테이너·익명 volume과 SSH tunnel 정리 완료. 운영 배포/실계정/실기기/실제 Provider 호출은 범위 밖이다.
+
+R4-02M 필수 검증 종료. 다음은 R4-03 모델 추론량 설정이다.
+
+후속 타입 보완: 추가 HTTP 권한 시험의 DELETE RequestInit에 body:undefined를 전달한2곳이 exactOptionalPropertyTypes 검사에서 발견됐다. 미설정 body를 생략하도록 시험 호출만 수정하여 API typecheck/lint를 재확인했다. 해당 HTTP 실행 결과와 제품 동작은 동일하며, 이후 모든 추가 시험 변경 후에도 타입 검사를 종료 조건에 포함한다.
+
+## R4-02 Provider 수정·삭제 검증 종료 (2026-11-26)
+
+내장/커스텀 공통 이름·키 편집, 영향 확인 후 tombstone 삭제와 credential 폐기, 실제 채팅/요약/제목/진단/동기화 호출 등록을 구현했다. migration0022는 추가형이며 기존 SQL checksum·운영 설정·데이터를 변경하지 않았다. 단일 API 인스턴스가 호출 등록 복구의 전제다. API/DB/보존 계약은 PROVIDER_REGISTRATION_SPEC R4-PROVIDER를 따른다.
+
+- 최종 전체 API: `MODELNARU_TEST_DATABASE_URL`을 SSH로 연결한 별도 loopback 시험 DB로 지정하고 `pnpm --filter @modelnaru/api exec vitest run --silent=true` 실행. **52파일/248시험 통과·skip0·exit0**, 로그 `tmp/r4-api-final.log`. 테스트마다 임시 schema를 생성·삭제하며 운영 DB와 연결하지 않았다. 비밀값이나 실제 Provider 호출은 사용하지 않았다.
+- 새 DB 인수: 활성 호출 중 key/delete 거부와 원래 key/name 유지, duplicate-name 전체 rollback, 삭제/호출 시작 경합, custom stale-version 거부, 재시작의 호출 잔재 정리, 삭제 재시도 감사1건, credential3필드/hintNULL·목록 제거·이름 재사용/새UUID 통과. 대화/메시지·사용량 원문 row, 선택 model UUID·권한·즐겨찾기 보존 및 제목/요약/추천 template 모델 해제·template 나머지 설정 유지 확인.
+- 최초 관련 단위9건과 전체 DB 회귀 N08은 이전 resolve-only fixture 때문에 실패했다. 실제 호출의 acquire/finally release를 검증하는 fixture로 갱신한 뒤 기존 기대값을 유지하여 재검사했다. N08은 실제 DB 호출 등록을 사용한다. 최종 전체248통과 결과가 이전 실패를 대체한다.
+- API typecheck/build, Web Next build(타입 포함), 변경 TS/TSX/mjs lint/포맷 통과. 신규 migration 외 기존 SQL 변경 없음. Windows symlink와 loopback 접근은 허용된 실행 권한에서 검증했다.
+- N11 browser: 기존 tsx로 실행(`pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs`, 기존 Playwright module 환경변수 사용), **132캡처·287 HTTP 요청**, 내장 키 교체/빈 키 유지·key input 비움, 커스텀 편집, 삭제 취소/사용 중 오류/성공·목록 보존/제거와 기존 관리자 인수 통과. `tmp/ui-feedback/n11/result.json`, dark390 Provider 화면 육안 확인. 최초 순수 Node 실행은 TypeScript 내부 .js import를 해석하지 못했고 기존 tsx 로더로 실행하여 해결했다. 의존성 추가 없음.
+- 시험 DB의 잔재 schema0 확인 후 label/이름이 일치하는 자체 컨테이너·volume만 제거했고 PC의 해당 SSH tunnel도 종료했다. 운영 서비스·예약·실계정/모바일 실기기·실키 호출은 미변경/미실행이다.
+
+R4-02 필수 검증 종료. 다음 단계는 R4-02M 커스텀 전체 모델 CRUD/목록 필터다.
+
+## R4-01 백업·격리 복구 검증 종료 (2026-11-26)
+
+신규 stdlib Python 도구와 bin 명령(backup/status/verify/restore-check), maintenance flock, 선택적 systemd 템플릿을 구현했다. DB/API/설정 schema와 의존성은 변경하지 않았다. 실제 운영 설정/데이터/서비스/예약은 변경하지 않았다. 최초 원격 코드 전송은 자동 승인 검토에서 명시적 전송 승인 부족으로 거절됐고, 사용자가 목적지와 code-only payload의 전송 및 격리 검증을 승인한 뒤 진행했다.
+
+- Windows `python scripts/test-backup.py`:5통과/Unix1skip. 승인된 Linux에서는6/6통과(손상/누락/추가 파일/경로·symlink 거부, 보관, 동시 잠금, 공간 부족, 실패 시 원래 서비스 재개). `sh -n bin/modelnaru` 통과.
+- 기존 image를 읽기 전용으로 사용한 `/tmp/modelnaru-r4-*` fixture에서 migration21개를 새 PostgreSQL에 적용했다. 첫 실제 backup은 inactive tools profile 누락으로 admin image 조회 실패. `--profile tools config`로 수정 후 재검증했다. 실패 상태는 완료 세트로 표시하지 않았다.
+- 실제 PostgreSQL 복원29테이블, migration checksum/행 수와 계정·session·Provider·모델·대화·분기·메시지·첨부·템플릿 원문 row 비교 통과. Provider AES-GCM credential 복호화, 관리자 hash의 password verify, ready 첨부1개 존재/크기, config/key byte 보존 통과. 사용한 비밀번호/키는 생성한 fixture 값이며 출력하지 않았다.
+- 실제 dump 실패 주입 후 원래 api/gateway만 재개·기존 중지 web 유지·마지막 정상 세트 보존·partial 표시 통과. 활성 첨부 처리 거부, 동시 backup/stop 거부, 손상 checksum/restore 거부, 원본 DB container/config/secrets 보존 통과.
+- 최종 파일(실행 image ID 기록·완료 rename fsync 포함)로 CLI create/verify/restore-check 재실행 통과. systemd 템플릿은 임시 경로/사용자로 치환하여 `systemd-analyze verify` 통과했으며 설치/활성화하지 않았다. 자체 Compose 프로젝트/복구 컨테이너·volume 및 임시 폴더3개/전송 archive 제거 확인.
+- 추가 문서 로컬 링크12개 존재와 `git diff --check` 통과. 제품 API/Web는 이 단계 변경이 없어 R4-00 타입/빌드/브라우저 기준선을 유지한다. 외부 백업, 운영 덮어쓰기 복구, 운영 예약 활성화, 실계정 로그인과 실Provider 호출은 이 단계 범위 밖이다.
+
+R4-01 필수 검증을 종료했으므로 R4-02 착수가 가능하다. 이 시험의 mock 앱 프로세스 재개 검사를 실제 운영 장애 복구나 새 릴리스 migration 호환성 검증으로 확대 해석하지 않는다.
+
+## R4-00 기준선 검증 종료 (2026-11-26)
+
+기준 HEAD `674dfafdadab890dacc2f1a1a1e867a57ffc97bc`와 기존 계획 문서/이미지를 보존했다. Node24.19.0/pnpm11.25.0, Windows 환경. config15/DB21/admin CLI5/Web34/API238, 합계313 통과. config Unix 권한1·DB integration1·API DB fixture7은 환경 조건에 따라 skip9. 실제 DB 통과로 표시하지 않으며 R4-01 격리 복구 환경에서 이어 검증한다.
+
+최초 `pnpm test`는 API의 loopback/private interface HTTP 시험3건이 sandbox EACCES로 실패했다. 권한 범위를 조정한 API 재시험은238 통과/7 skip, exit0. `pnpm typecheck`, `pnpm lint` exit0. `pnpm build`의 비Web4패키지 통과 후 Windows standalone symlink EPERM으로 Web 실패, 권한 조정 후 `pnpm --filter @modelnaru/web build` exit0. 테스트 기대값·제품 코드·의존성 변경 없음.
+
+R3 브라우저 첫 실행에서 computed justifyContent가 `flow-end`로 반환돼 문자열 비교 실패. 동일 화면의 실제 각 버튼 줄 오른쪽 좌표가 content box 끝과1px 미만으로 정렬되는지 검사하도록 harness만 보완했다. 변경 mjs lint/포맷 통과, Edge fixture 재실행 exit0: `tmp/r3-browser/result.json`,12캡처·78요청·pageerror0·외부요청0. 이 시험은 실계정/실Provider/실기기 인수가 아니다.
+
+로컬 Docker/WSL distro는 없으나 SSH 별칭 서버에서 Docker/Python3 존재를 읽기 전용으로 확인했다. 운영 서비스를 변경하지 않았으며 R4-01 시험은 별도 임시 경로/프로젝트의 synthetic fixture로 수행한다. README/SPEC_STATUS의 현재 상태와 과거 이력을 구분하고 순차 gate를 문서화했다.
+
+## R4-P CRUD 후속 계획 검증 (2026-11-26)
+
+사용자 선택: 커스텀 Provider의 전체 모델(조회 모델 포함) CRUD, 모델 목록 문자열 필터, 대화별 공통 이미지 토큰/모델 checkbox, 사용자 메시지 수정·삭제·복사 아이콘. 파일 관리 확장은 RAG로 보류, 분기/사용자 계정 관리 확장은 제외한다. 기존 계획 단계이며 구현 시험이 아니다.
+
+- 정적 확인: `providers.repository.ts` upsert가 조회 모델 이름/한도를 갱신하므로 override·삭제 상태 유지 설계가 필요함. `provider-manager.tsx`는 이미지 토큰 null일 때 checkbox를 막고 `context-budget.ts`는 모델 토큰을 직접 참조하므로 대화 저장/서버 예산 전환이 필요함.
+- root의 Node 내장 fs/assert 읽기 전용 검사 exit 0: 요구 ID 13개 중복/누락 없음, 구현 후보 경로 109개와 추가 로컬 링크 11개 존재, 제품 파일 diff 없음. `git diff --check` exit 0. 앞선 R4-P의 요구 9개/경로 78개는 후속 보강 전 결과다.
+- 제품 코드·migration·설정·의존성·서버·이미지 원본 변경 없음. 실제 Provider·API/DB·브라우저·단위시험은 실행하지 않았다. 수정/삭제 의미와 이미지 값 전환의 미결정은 REFACTOR_V4 §6에 유지한다.
+
+## R4-P 계획 문서 검증 (2026-11-26)
+
+적용: 기준 HEAD `674dfafdadab890dacc2f1a1a1e867a57ffc97bc` 위의 문서·사용자 이미지 변경만 해당. 사용자는 계획 정리만 요청했다. 요구/설계 제안은 REFACTOR_V4, 정확한 변경 허용 범위는 IMPLEMENTATION_PLAN R4-P를 따른다.
+
+- 정적 조사: Provider 편집·DELETE/API key 분기, 모델 파라미터 정책·wire builder, 본문 검색/출처 공통 event 부재, 복사 DOM 위치와 배포 CLI를 확인했다. 이 조사는 제품 실행 시험이나 운영 재검증이 아니다.
+- 원본 이미지 육안 확인 후 `design/refactor-v4/user-copy-before.png`로 정확 복사. 원본/사본 SHA256 모두 `1FCFD6385490BD29ED3E60C2C5B54ACD3CC9352214A3105C71D28E587805FF7A`로 일치한다.
+- 문서 검증: root에서 Node 내장 `fs`/`assert`와 `git diff`/`git ls-files`를 사용하는 읽기 전용 검사 exit 0. 변경 9개 파일이 허용 목록과 일치, 요구 ID 9개, 추가한 로컬 링크 11개와 제품/시험 후보 경로 78개 존재, 제품 파일 불변 확인. 최초 검사는 계획에 혼입된 다른 언어의 불필요한 문장으로 실패했으며 해당 문장을 제거한 뒤 같은 조건으로 재검사했다. `git diff --check` exit 0. Git의 기존 AGENTS 줄바꿈 변환 안내만 있으며 공백 오류 없음.
+- 미실행: 제품 단위/통합/build/브라우저/실DB 시험, 실제 계정/Provider/모바일 인수, 운영 접속·백업·복구·스케줄 활성화·배포. 기존 R3 통과 수를 R4 시험 결과로 사용하지 않는다.
+
 ## 템플릿 헤더 순서 운영 검증 완료 (2026-11-05)
 
 제품3677af64e65ffddeefcd9bd800c10eda8a751d3e 운영 Web-only 반영 완료. 제한 builder(CPU1.5/RAM3GiB) Linux build/타입 검사 통과. 실행 Web image는 sha256:bd5e6a22a2e05dd58da2238be5f8b66bf8b2e33a6df292825ee615c541756f3e. 준비/교체 직전 active job0, API/DB container ID 및 config/secrets/.runtime.env hash 불변. nginx 검사/reload·health·4서비스 healthy 확인. 임시 builder 제거, 이전 Web 복구 태그 modelnaru-r3-header-rollback-web 보존.

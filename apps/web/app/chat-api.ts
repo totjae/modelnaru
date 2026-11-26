@@ -1,6 +1,13 @@
 import { csrfToken } from './client-auth';
 
 const messages: Record<string, string> = {
+  CHAT_COMPARISON_SELECTION_REQUIRED:
+    '비교 결과에서 계속 대화할 답변을 먼저 선택하세요.',
+  CHAT_IMAGE_MODEL_UNSUPPORTED: '두 모델 모두 이미지 입력을 지원해야 합니다.',
+  CHAT_WEB_SEARCH_MODEL_UNSUPPORTED:
+    '두 모델 모두 현재 웹 검색 설정을 지원해야 합니다.',
+  CHAT_EXPORT_TOO_LARGE: '대화가 내보내기 크기 제한을 초과했습니다.',
+  CHAT_EXPORT_BUSY: '내보내기 시간이 초과됐습니다. 잠시 후 다시 시도하세요.',
   TEMPLATE_CONFLICT:
     '템플릿이 변경되었습니다. 목록을 새로고침한 뒤 다시 선택하세요.',
   TEMPLATE_PREVIEW_CHANGED:
@@ -16,6 +23,14 @@ const messages: Record<string, string> = {
   CHAT_SERVER_BUSY: '서버가 처리 중입니다. 잠시 후 다시 시도하세요.',
   CHAT_SETTINGS_CONFLICT:
     '다른 화면에서 설정이 바뀌었습니다. 현재 서버 값과 초안을 확인한 뒤 다시 적용하세요.',
+  CHAT_SEARCH_BUSY:
+    '검색 시간이 초과됐습니다. 더 구체적인 검색어로 다시 시도하세요.',
+  CHAT_SEARCH_CONTEXT_TOO_LARGE:
+    '메시지가 너무 길어 원문을 한 번에 열 수 없습니다.',
+  CHAT_MESSAGE_EDIT_INVALID:
+    '현재 경로의 질문만 수정할 수 있습니다. 내용을 변경하고 다시 시도하세요.',
+  CHAT_MODEL_CONFLICT:
+    '모델 설정이 변경되었습니다. 화면을 새로고침하고 설정을 확인한 뒤 다시 보내세요.',
   CHAT_IDEMPOTENCY_CONFLICT:
     '시작 요청이 충돌했습니다. 대화를 새로고침해 작업 상태를 확인하세요.',
   ACCESS_DAILY_LIMIT_REACHED:

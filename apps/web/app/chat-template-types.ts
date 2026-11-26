@@ -2,6 +2,7 @@ export interface TemplateSettings {
   systemPrompt?: string;
   historyMessageLimit?: number;
   contextTokenLimit?: number;
+  imageTokenEstimate?: number;
   requestTraceLimit?: number;
   responseTimeoutSeconds?: number;
   webSearchEnabled?: boolean;

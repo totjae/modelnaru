@@ -1,3 +1,4 @@
+import { type Citations } from '../src/chat-citations.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -168,6 +169,23 @@ describe('N06 isolated PostgreSQL job races', () => {
         expect(streaming?.revision).toBe('2');
         const checkpoint = await repository.checkpoint(first.job.id, 'partial');
         expect(checkpoint?.revision).toBe('3');
+        const citations: Citations = {
+          sources: [
+            {
+              url: 'https://example.test/source',
+              title: '한글 source',
+              provider: 'openai',
+            },
+          ],
+          truncated: false,
+        };
+        const cited = await repository.saveCitations(first.job.id, citations);
+        expect(cited?.revision).toBe('4');
+        expect(
+          (
+            await sql`SELECT citations FROM messages WHERE id=${first.job.assistantMessageId}`
+          )[0]?.citations,
+        ).toEqual(citations);
         await repository.markSent(first.job.id);
         const [complete, cancel] = await Promise.all([
           repository.terminal(first.job.id, {
@@ -186,6 +204,13 @@ describe('N06 isolated PostgreSQL job races', () => {
           }),
         ]);
         expect([complete, cancel].filter(Boolean)).toHaveLength(1);
+        expect((complete ?? cancel)?.citations).toEqual(citations);
+        expect(
+          await repository.saveCitations(first.job.id, {
+            sources: [],
+            truncated: false,
+          }),
+        ).toBeNull();
         const terminal = await repository.get(
           input.principal,
           conversationId,
@@ -232,6 +257,7 @@ describe('N06 isolated PostgreSQL job races', () => {
           () => true,
         );
         expect(second.job.status).toBe('pending');
+        await repository.saveCitations(second.job.id, citations);
         expect(await repository.recover()).toBe(1);
         const recovered = await repository.get(
           input.principal,
@@ -241,6 +267,7 @@ describe('N06 isolated PostgreSQL job races', () => {
         expect(recovered).toMatchObject({
           status: 'failed',
           errorCode: 'CHAT_SERVER_RESTARTED',
+          citations,
         });
         const quota =
           await sql`SELECT state FROM chat_quota_reservations WHERE job_id = ${second.job.id}`;
@@ -367,11 +394,16 @@ describe('N06 isolated PostgreSQL job races', () => {
           await service.sessionValid(secondSessionId, input.principal),
         ).toBe(true);
         const changes: string[] = [];
+        const citationEvents: unknown[] = [];
         const subscription = await service.subscribe(
           input.principal,
           conversationId,
           running.job.id,
-          (event) => changes.push(event.name),
+          (event) => {
+            changes.push(event.name);
+            if (event.name === 'state' && event.data.citations)
+              citationEvents.push(event.data.citations);
+          },
         );
         expect(subscription.job.id).toBe(running.job.id);
         for (let i = 0; !releaseProvider && i < 100; i++)
@@ -380,7 +412,7 @@ describe('N06 isolated PostgreSQL job races', () => {
           throw new Error('Mock Provider request did not start');
         releaseProvider(
           new Response(
-            'data: {"choices":[{"delta":{"content":"answer"},"finish_reason":"stop"}]}\n\n' +
+            'data: {"choices":[{"delta":{"content":"answer","annotations":[{"type":"url_citation","url_citation":{"url":"https://example.test/source","title":"한글 source"}}]},"finish_reason":"stop"}]}\n\n' +
               'data: [DONE]\n\n',
             { headers: { 'content-type': 'text/event-stream' } },
           ),
@@ -399,6 +431,8 @@ describe('N06 isolated PostgreSQL job races', () => {
           );
         }
         expect(finished.errorCode).toBeNull();
+        expect(finished.citations).toEqual(citations);
+        expect(citationEvents).toEqual([citations]);
         expect(finished).toMatchObject({
           status: 'completed',
           content: 'answer',
@@ -420,6 +454,10 @@ describe('N06 isolated PostgreSQL job races', () => {
           () => true,
         );
         expect(regeneration.job.userMessageId).toBeNull();
+        expect(regeneration.job.citations).toEqual({
+          sources: [],
+          truncated: false,
+        });
         expect(regeneration.turn?.activateBranchOnComplete).toBe(true);
         await repository.terminal(regeneration.job.id, {
           status: 'completed',

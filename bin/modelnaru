@@ -7,6 +7,21 @@ APICHAT_UID=${APICHAT_UID:-$(id -u)}
 APICHAT_GID=${APICHAT_GID:-$(id -g)}
 export APICHAT_UID APICHAT_GID
 cd "$DEPLOYMENT_ROOT"
+case "$COMMAND" in
+  backup|backup-status|backup-verify|restore-check)
+    shift
+    exec python3 "$SCRIPT_DIR/../scripts/backup.py" "$COMMAND" "$@"
+    ;;
+  start|stop|restart|update)
+    # Cooperates with backup; never run a release change during a snapshot.
+    if [ -L .modelnaru-maintenance.lock ]; then
+      printf '%s\n' 'Maintenance lock must not be a symbolic link.' >&2
+      exit 1
+    fi
+    exec 9>> .modelnaru-maintenance.lock
+    flock -n 9 || { printf '%s\n' 'Another maintenance operation is running.' >&2; exit 1; }
+    ;;
+esac
 # Explicit runtime env files must also retain the checkout's Compose settings.
 set -- --env-file .runtime.env
 if [ -f .env ]; then
@@ -36,7 +51,7 @@ case "$COMMAND" in
     docker compose "$@" exec -T gateway wget -q --spider http://127.0.0.1:8080/
     ;;
   help|-h|--help)
-    printf '%s\n' 'Usage: ./bin/modelnaru <start|stop|restart|update|status|logs|health>' 'start/restart/update: build, validate, stop application, migrate and recreate; wait for health.' 'Update requires an approved release and compatible config/schema. No automatic rollback.'
+    printf '%s\n' 'Usage: ./bin/modelnaru <start|stop|restart|update|status|logs|health|backup|backup-status|backup-verify SET|restore-check SET>' 'start/restart/update: build, validate, stop application, migrate and recreate; wait for health.' 'Update requires an approved release and compatible config/schema. No automatic rollback.' 'backup: private local snapshot; restore-check: isolated check, never overwrites the deployment.'
     ;;
   *) printf 'Unknown command: %s\n' "$COMMAND" >&2; exit 2 ;;
 esac

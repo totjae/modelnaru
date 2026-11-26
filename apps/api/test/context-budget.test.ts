@@ -37,27 +37,35 @@ describe('N08 model context budget', () => {
       contextBudget({ ...runtime, maxOutputTokens: 4_096 }, 100_000).output,
     ).toBe(4_096);
   });
-  it('requires verified image costs and reserves every image', () => {
-    expect(() =>
+  it('uses the conversation reservation even when model costs are null or different', () => {
+    expect(
       contextBudget(
         { contextWindow: 16_000, maxOutputTokens: null },
         16_000,
         64,
         1,
-      ),
-    ).toThrow('CHAT_IMAGE_BUDGET_UNKNOWN');
+      ).input,
+    ).toBe(10_240);
     expect(
       contextBudget(
         {
           contextWindow: 16_000,
           maxOutputTokens: null,
-          imageTokenEstimate: 2_048,
+          imageTokenEstimate: 9_999,
         },
         16_000,
         64,
         2,
+        2048,
       ).input,
     ).toBe(10_240);
+    const runtime = { contextWindow: 16000, maxOutputTokens: null };
+    expect(contextBudget(runtime, 16000, 64, 0, 2147483647).input).toBe(14336);
+    expect(contextBudget(runtime, 16000, 64, 2, 8192).input).toBeLessThan(0);
+    for (const value of [null, 0, 1023, 1024.5, 2147483648, NaN])
+      expect(() =>
+        contextBudget(runtime, 16000, 64, 1, value as number),
+      ).toThrow('Invalid conversation');
   });
   it('counts role/system framing, UTF-8 and JSON escapes before sending', () => {
     const plain = estimateInput('', [{ role: 'user', content: 'a' }]);

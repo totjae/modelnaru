@@ -1,3 +1,5 @@
+import { comparisonError } from './chat-comparisons.js';
+import { emptyCitations, mergeCitations } from './chat-citations.js';
 import { createHash } from 'node:crypto';
 
 import {
@@ -56,6 +58,7 @@ import { contextBudget } from './context-budget.js';
 import { TitleGenerationService } from './title-generation.service.js';
 
 interface StartInput {
+  comparison?: { providerModelId: string; parameters: ChatParameters };
   principal: AuthenticatedPrincipal;
   conversationId: string;
   kind: ChatJobKind;
@@ -66,6 +69,7 @@ interface StartInput {
   content: string;
   attachmentIds: string[];
   regenerateAssistantMessageId?: string;
+  editUserMessageId?: string;
   providerModelId: string;
   parameters: ChatParameters;
 }
@@ -87,11 +91,26 @@ function fingerprint(input: StartInput): Buffer {
   return createHash('sha256')
     .update(
       JSON.stringify({
+        ...(input.comparison
+          ? {
+              comparison: {
+                providerModelId: input.comparison.providerModelId,
+                parameters: Object.fromEntries(
+                  Object.entries(input.comparison.parameters).sort(([a], [b]) =>
+                    a.localeCompare(b),
+                  ),
+                ),
+              },
+            }
+          : {}),
         kind: input.kind,
         conversationId: input.conversationId,
         regenerateAssistantMessageId:
           input.regenerateAssistantMessageId ?? null,
         content: input.content.trim(),
+        ...(input.editUserMessageId
+          ? { editUserMessageId: input.editUserMessageId }
+          : {}),
         attachmentIds: input.attachmentIds,
         providerModelId: input.providerModelId,
         parameters: sortedParameters,
@@ -188,29 +207,20 @@ export class ChatJobsService
     return this.track(this.startJob(input));
   }
 
-  private async startJob(
-    input: StartInput,
-  ): Promise<{ job: ChatJobRecord; reused: boolean }> {
-    const principal = principalOf(input.principal);
-    const requestFingerprint = fingerprint(input);
-    const existing = await this.jobs.existing(
-      principal,
-      input.idempotencyKey,
-      requestFingerprint,
-    );
-    if (existing) return { job: existing, reused: true };
-    await this.access.assertModelAllowed(principal, input.providerModelId);
-    const runtime = await this.providers.resolve(input.providerModelId);
+  private async prepareModel(
+    principal: ChatPrincipal,
+    providerModelId: string,
+    values: ChatParameters,
+  ) {
+    await this.access.assertModelAllowed(principal, providerModelId);
+    const runtime = await this.providers.resolve(providerModelId);
     const normalized = normalizeProviderParameters(
       runtime.template,
       runtime.modelId,
-      input.parameters,
+      values,
+      runtime.reasoningConfig,
     );
-    if (
-      Object.keys(input.parameters).some(
-        (key) => !Object.hasOwn(normalized, key),
-      )
-    )
+    if (Object.keys(values).some((key) => !Object.hasOwn(normalized, key)))
       throw new ProviderParameterValidationError(
         'A setting is unsupported by this model or request format.',
       );
@@ -222,6 +232,39 @@ export class ChatJobsService
         normalized.maxOutputTokens,
       ).output,
     };
+    return { runtime, parameters };
+  }
+
+  private async startJob(
+    input: StartInput,
+  ): Promise<{ job: ChatJobRecord; reused: boolean }> {
+    const principal = principalOf(input.principal);
+    const requestFingerprint = fingerprint(input);
+    const existing = await this.jobs.existing(
+      principal,
+      input.idempotencyKey,
+      requestFingerprint,
+    );
+    if (existing) return { job: existing, reused: true };
+    if (
+      input.comparison &&
+      (input.kind !== 'turn' ||
+        input.editUserMessageId ||
+        input.comparison.providerModelId === input.providerModelId)
+    )
+      comparisonError('CHAT_INPUT_INVALID', 400);
+    const { runtime, parameters } = await this.prepareModel(
+      principal,
+      input.providerModelId,
+      input.parameters,
+    );
+    const second = input.comparison
+      ? await this.prepareModel(
+          principal,
+          input.comparison.providerModelId,
+          input.comparison.parameters,
+        )
+      : null;
     let slotAcquired = false;
     const reserveSlot = () => {
       if (this.slots >= this.loaded.config.limits.maximumGlobalAiGenerations)
@@ -231,6 +274,20 @@ export class ChatJobsService
       return true;
     };
     const startInput: StartChatJobInput = {
+      ...(second
+        ? {
+            comparison: {
+              providerModelId: second.runtime.providerModelId,
+              modelId: second.runtime.modelId,
+              templateId: second.runtime.template.id,
+              parameters: second.parameters,
+              reasoningConfig: second.runtime.reasoningConfig ?? null,
+              ...(second.runtime.modelVersion
+                ? { modelVersion: second.runtime.modelVersion }
+                : {}),
+            },
+          }
+        : {}),
       principal,
       conversationId: input.conversationId,
       kind: input.kind,
@@ -242,6 +299,9 @@ export class ChatJobsService
       startedSessionId: input.sessionId,
       attachmentIds: input.attachmentIds,
       content: input.content.trim(),
+      ...(input.editUserMessageId
+        ? { editUserMessageId: input.editUserMessageId }
+        : {}),
       ...(input.regenerateAssistantMessageId
         ? { regenerateAssistantMessageId: input.regenerateAssistantMessageId }
         : {}),
@@ -249,16 +309,59 @@ export class ChatJobsService
       modelId: runtime.modelId,
       templateId: runtime.template.id,
       parameters,
+      reasoningConfig: runtime.reasoningConfig ?? null,
+      ...(runtime.modelVersion ? { modelVersion: runtime.modelVersion } : {}),
     };
     try {
-      const result = await this.jobs.start(startInput, reserveSlot);
+      const result = await this.jobs.start(
+        startInput,
+        reserveSlot,
+        second
+          ? (turn) => {
+              const limits = [{ runtime, parameters }, second].map((model) => {
+                if (
+                  turn.imageAttachments.length &&
+                  !model.runtime.supportsImageInput
+                )
+                  comparisonError('CHAT_IMAGE_MODEL_UNSUPPORTED', 400);
+                if (
+                  turn.webSearchEnabled &&
+                  (!model.runtime.supportsWebSearch ||
+                    !providerSupportsNativeWebSearch(model.runtime.template))
+                )
+                  comparisonError('CHAT_WEB_SEARCH_MODEL_UNSUPPORTED', 400);
+                return contextBudget(
+                  model.runtime,
+                  turn.contextTokenLimit,
+                  model.parameters.maxOutputTokens,
+                  turn.imageAttachments.length,
+                  turn.imageTokenEstimate,
+                ).input;
+              });
+              return Math.min(...limits);
+            }
+          : undefined,
+      );
       if (!result.turn) {
         if (slotAcquired) this.slots--;
         return { job: result.job, reused: true };
       }
       const job = result.job;
+      const execution =
+        second && result.secondJob && result.secondTurn
+          ? this.runComparison(
+              job,
+              result.turn,
+              result.secondJob,
+              result.secondTurn,
+              input,
+              { runtime, parameters },
+              second,
+              result.inputTokenLimit!,
+            )
+          : this.run(job, result.turn, input, runtime, parameters);
       void this.track(
-        this.run(job, result.turn, input, runtime, parameters)
+        execution
           .catch((error: unknown) =>
             this.logger.error(
               `Chat job ${job.id} failed to settle`,
@@ -289,6 +392,133 @@ export class ChatJobsService
     }
   }
 
+  private async runComparison(
+    firstJob: ChatJobRecord,
+    firstTurn: ChatTurnRecord,
+    secondJob: ChatJobRecord,
+    secondTurn: ChatTurnRecord,
+    input: StartInput,
+    first: { runtime: ChatProviderRuntime; parameters: ChatParameters },
+    second: { runtime: ChatProviderRuntime; parameters: ChatParameters },
+    inputTokenLimit: number,
+  ) {
+    let sharedContext = firstTurn.context;
+    const principal = principalOf(input.principal);
+    try {
+      await this.run(
+        firstJob,
+        firstTurn,
+        input,
+        first.runtime,
+        first.parameters,
+        {
+          inputTokenLimit,
+          runtimeTime: firstJob.startedAt,
+          onContextReady: (context) => {
+            sharedContext = context;
+          },
+        },
+      );
+      const finished = await this.jobs.get(
+        principal,
+        input.conversationId,
+        firstJob.id,
+      );
+      if (
+        !this.stopping &&
+        finished.status === 'completed' &&
+        (await this.jobs.startedSessionValid(secondJob))
+      ) {
+        const next = await this.jobs.activateComparisonSecond(
+          firstJob.comparisonId!,
+        );
+        if (next)
+          await this.run(
+            next,
+            { ...secondTurn, context: sharedContext },
+            {
+              ...input,
+              providerModelId: second.runtime.providerModelId,
+              parameters: second.parameters,
+            },
+            second.runtime,
+            second.parameters,
+            { inputTokenLimit, runtimeTime: firstJob.startedAt },
+          );
+      }
+    } finally {
+      for (const child of [firstJob, secondJob]) {
+        const current = await this.jobs.get(
+          principal,
+          input.conversationId,
+          child.id,
+        );
+        if (['queued', 'pending', 'streaming'].includes(current.status)) {
+          const result = await this.jobs.terminal(child.id, {
+            status: 'cancelled',
+            content: current.content,
+            errorCode: 'CHAT_COMPARISON_NOT_RUN',
+            inputTokens: current.inputTokens,
+            outputTokens: current.outputTokens,
+          });
+          if (result) this.publish(this.terminalEvent(result, ''));
+        }
+      }
+    }
+  }
+
+  async comparison(
+    principal: AuthenticatedPrincipal,
+    conversationId: string,
+    id?: string,
+  ) {
+    return this.jobs.comparison(principalOf(principal), conversationId, id);
+  }
+  async chooseComparison(
+    principal: AuthenticatedPrincipal,
+    conversationId: string,
+    id: string,
+    messageId: string,
+    revision: string,
+  ) {
+    return this.jobs.chooseComparison(
+      principalOf(principal),
+      conversationId,
+      id,
+      messageId,
+      revision,
+    );
+  }
+  async cancelComparison(
+    principal: AuthenticatedPrincipal,
+    conversationId: string,
+    id: string,
+  ) {
+    const view = await this.jobs.requestComparisonCancel(
+      principalOf(principal),
+      conversationId,
+      id,
+    );
+    for (const leg of view.legs) {
+      if (
+        !leg.jobId ||
+        !['queued', 'pending', 'streaming'].includes(leg.status)
+      )
+        continue;
+      const active = this.active.get(leg.jobId);
+      const saved = active
+        ? await active.cancel()
+        : await this.jobs.terminal(leg.jobId, {
+            status: 'cancelled',
+            content: leg.content,
+            errorCode: 'CHAT_CANCELLED',
+            inputTokens: leg.inputTokens,
+            outputTokens: leg.outputTokens,
+          });
+      if (saved && !active) this.publish(this.terminalEvent(saved, ''));
+    }
+  }
+
   async get(
     principal: AuthenticatedPrincipal,
     conversationId: string,
@@ -310,6 +540,12 @@ export class ChatJobsService
     jobId: string,
   ): Promise<void> {
     const job = await this.get(principalValue, conversationId, jobId);
+    if (job.comparisonId)
+      return this.cancelComparison(
+        principalValue,
+        conversationId,
+        job.comparisonId,
+      );
     if (job.status !== 'pending' && job.status !== 'streaming')
       throw new ChatJobConflictError('CHAT_NOT_CANCELLABLE');
     const active = this.active.get(jobId);
@@ -432,6 +668,11 @@ export class ChatJobsService
     input: StartInput,
     runtime: ChatProviderRuntime,
     parameters: ChatParameters,
+    comparison?: {
+      inputTokenLimit: number;
+      runtimeTime: Date;
+      onContextReady?: (context: ChatTurnRecord['context']) => void;
+    },
   ): Promise<void> {
     const controller = new AbortController();
     if (this.stopping) controller.abort();
@@ -445,6 +686,7 @@ export class ChatJobsService
     );
     lifetime.unref();
     let content = '';
+    let citations = emptyCitations();
     let checkpointContent = '';
     let pending = '';
     let inputTokens: number | null = null;
@@ -594,6 +836,12 @@ export class ChatJobsService
     }, 15_000);
     securityTimer.unref();
     try {
+      const current = await this.jobs.get(
+        principalOf(input.principal),
+        input.conversationId,
+        job.id,
+      );
+      if (!['pending', 'streaming'].includes(current.status)) return;
       if (!(await this.jobs.startedSessionValid(job)))
         throw new DOMException('Aborted', 'AbortError');
       await this.access.assertModelAllowed(
@@ -614,8 +862,12 @@ export class ChatJobsService
         turn.contextTokenLimit,
         parameters.maxOutputTokens,
         turn.imageAttachments.length,
+        turn.imageTokenEstimate,
       );
-      const effectiveContextLimit = budget.input;
+      const effectiveContextLimit = Math.min(
+        budget.input,
+        comparison?.inputTokenLimit ?? budget.input,
+      );
       parameters = { ...parameters, maxOutputTokens: budget.output };
       if (
         estimateContextSize(turn.systemPrompt, context) > effectiveContextLimit
@@ -644,6 +896,7 @@ export class ChatJobsService
         estimateContextSize(turn.systemPrompt, context) > effectiveContextLimit
       )
         throw new ContextSummarizationUnavailableError();
+      comparison?.onContextReady?.(context);
       if (turn.imageAttachments.length) {
         const images = await this.attachments.readImages(
           turn.imageAttachments,
@@ -666,6 +919,7 @@ export class ChatJobsService
       );
       const request = buildProviderStreamRequest(
         {
+          ...(comparison ? { runtimeTime: comparison.runtimeTime } : {}),
           apiKey: runtime.apiKey,
           baseUrl: runtime.baseUrl,
           messages: context,
@@ -673,6 +927,7 @@ export class ChatJobsService
           parameters,
           systemPrompt: turn.systemPrompt,
           template: runtime.template,
+          reasoningConfig: runtime.reasoningConfig ?? null,
           webSearchEnabled: turn.webSearchEnabled,
         },
         turn.requestTraceLimit > 0,
@@ -713,6 +968,26 @@ export class ChatJobsService
           content += event.text;
           pending += event.text;
           if (Buffer.byteLength(pending, 'utf8') >= 4096) await flush();
+        } else if (event.type === 'citations') {
+          const merged = mergeCitations(citations, event.citations);
+          if (JSON.stringify(merged) !== JSON.stringify(citations)) {
+            citations = merged;
+            flushing = flushing.then(async () => {
+              const saved = await this.jobs.saveCitations(job.id, merged);
+              if (!saved) throw new DOMException('Aborted', 'AbortError');
+              this.publish({
+                jobId: job.id,
+                name: 'state',
+                revision: saved.revision,
+                data: {
+                  revision: saved.revision,
+                  status: saved.status,
+                  citations: merged,
+                },
+              });
+            });
+            await flushing;
+          }
         } else if (event.type === 'usage') {
           inputTokens = event.inputTokens ?? inputTokens;
           outputTokens = event.outputTokens ?? outputTokens;

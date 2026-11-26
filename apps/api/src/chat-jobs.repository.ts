@@ -1,7 +1,17 @@
+import { randomUUID } from 'node:crypto';
+import {
+  assertComparisonSelected,
+  readComparison,
+  chooseComparison,
+} from './chat-comparisons.js';
+import { type Citations, emptyCitations } from './chat-citations.js';
 import { Injectable } from '@nestjs/common';
 import type { DatabaseTransaction } from '@modelnaru/database';
 
-import { AccessRepository } from './access.repository.js';
+import {
+  AccessRepository,
+  AccessModelNotAllowedError,
+} from './access.repository.js';
 import type { ChatPrincipal } from './chats.repository.js';
 import { ConversationNotFoundError } from './chats.repository.js';
 import type { ChatParameters } from './chat-streaming.js';
@@ -10,12 +20,15 @@ import {
   type ChatTurnRecord,
 } from './chat-messages.repository.js';
 import { DatabaseService } from './database.service.js';
+import type { ModelReasoningConfig } from './model-reasoning.js';
 
 export type ChatJobStatus =
-  'pending' | 'streaming' | 'completed' | 'failed' | 'cancelled';
+  'queued' | 'pending' | 'streaming' | 'completed' | 'failed' | 'cancelled';
 export type ChatJobKind = 'turn' | 'regenerate';
 
 interface JobRow {
+  comparison_id: string | null;
+  comparison_index: number | null;
   id: string;
   kind: ChatJobKind;
   status: ChatJobStatus;
@@ -28,6 +41,7 @@ interface JobRow {
   started_session_id: string;
   maximum_generated_text_bytes: number;
   checkpoint_content: string;
+  citations: Citations;
   error_code: string | null;
   input_tokens: number | null;
   output_tokens: number | null;
@@ -37,6 +51,9 @@ interface JobRow {
 }
 
 export interface ChatJobRecord {
+  comparisonId?: string | null;
+  comparisonIndex?: number | null;
+  citations?: Citations;
   id: string;
   kind: ChatJobKind;
   status: ChatJobStatus;
@@ -59,6 +76,8 @@ export interface ChatJobRecord {
 function mapJob(row: JobRow): ChatJobRecord {
   return {
     id: row.id,
+    comparisonId: row.comparison_id ?? null,
+    comparisonIndex: row.comparison_index ?? null,
     kind: row.kind,
     status: row.status,
     revision: String(row.revision),
@@ -70,6 +89,7 @@ function mapJob(row: JobRow): ChatJobRecord {
     startedSessionId: row.started_session_id,
     maximumGeneratedTextBytes: row.maximum_generated_text_bytes,
     content: row.checkpoint_content,
+    citations: row.citations ?? emptyCitations(),
     errorCode: row.error_code,
     inputTokens: row.input_tokens,
     outputTokens: row.output_tokens,
@@ -85,13 +105,25 @@ export class ChatJobConflictError extends Error {
       | 'CHAT_PRINCIPAL_BUSY'
       | 'CHAT_CONVERSATION_BUSY'
       | 'CHAT_NOT_CANCELLABLE'
-      | 'CHAT_SERVER_BUSY',
+      | 'CHAT_SERVER_BUSY'
+      | 'CHAT_MODEL_CONFLICT',
   ) {
     super(code);
   }
 }
 
+export interface ComparisonModelInput {
+  providerModelId: string;
+  modelId: string;
+  templateId: string;
+  parameters: ChatParameters;
+  reasoningConfig?: ModelReasoningConfig | null;
+  modelVersion?: string;
+}
 export interface StartChatJobInput {
+  comparison?: ComparisonModelInput;
+  reasoningConfig?: ModelReasoningConfig | null;
+  modelVersion?: string;
   principal: ChatPrincipal;
   conversationId: string;
   kind: ChatJobKind;
@@ -103,6 +135,7 @@ export interface StartChatJobInput {
   attachmentIds: string[];
   content: string;
   regenerateAssistantMessageId?: string;
+  editUserMessageId?: string;
   providerModelId: string;
   modelId: string;
   templateId: string;
@@ -139,7 +172,14 @@ export class ChatJobsRepository {
   async start(
     input: StartChatJobInput,
     reserveSlot: () => boolean,
-  ): Promise<{ job: ChatJobRecord; turn?: ChatTurnRecord }> {
+    validateComparison?: (turn: ChatTurnRecord) => number,
+  ): Promise<{
+    job: ChatJobRecord;
+    turn?: ChatTurnRecord;
+    secondJob?: ChatJobRecord;
+    secondTurn?: ChatTurnRecord;
+    inputTokenLimit?: number;
+  }> {
     const { principal } = input;
     return this.database.getClient().begin(async (tx) => {
       await tx`SELECT pg_advisory_xact_lock(hashtext(${`chat-start:${principal.type}:${principal.id}`}))`;
@@ -159,9 +199,39 @@ export class ChatJobsRepository {
         }
         return { job: mapJob(existing[0]) };
       }
+      const provider = await tx<{ id: string }[]>`
+        SELECT c.id FROM provider_connections c
+        JOIN provider_models m ON m.provider_connection_id = c.id
+        WHERE m.id = ${input.providerModelId} AND c.deleted_at IS NULL
+          AND c.is_enabled AND c.status = 'ready' AND m.is_enabled AND m.is_available
+        FOR SHARE OF c`;
+      if (!provider[0]) throw new AccessModelNotAllowedError();
+      const availableModel = await tx<
+        { id: string; version: string }[]
+      >`SELECT id, xmin::text AS version FROM provider_models
+        WHERE id = ${input.providerModelId} AND deleted_at IS NULL AND is_enabled AND is_available`;
+      if (!availableModel[0]) throw new AccessModelNotAllowedError();
+      if (
+        input.modelVersion &&
+        input.modelVersion !== availableModel[0].version
+      )
+        throw new ChatJobConflictError('CHAT_MODEL_CONFLICT');
+      if (input.comparison) {
+        const second = input.comparison;
+        const connection = await tx<
+          { id: string }[]
+        >`SELECT c.id FROM provider_connections c JOIN provider_models m ON m.provider_connection_id=c.id WHERE m.id=${second.providerModelId} AND c.deleted_at IS NULL AND c.is_enabled AND c.status='ready' FOR SHARE OF c`;
+        if (!connection[0]) throw new AccessModelNotAllowedError();
+        const [model] = await tx<
+          { version: string }[]
+        >`SELECT xmin::text AS version FROM provider_models WHERE id=${second.providerModelId} AND deleted_at IS NULL AND is_enabled AND is_available`;
+        if (!model) throw new AccessModelNotAllowedError();
+        if (second.modelVersion && second.modelVersion !== model.version)
+          throw new ChatJobConflictError('CHAT_MODEL_CONFLICT');
+      }
       const active = await tx<Array<{ conversation_id: string }>>`
         SELECT conversation_id FROM chat_jobs
-        WHERE status IN ('pending', 'streaming')
+        WHERE status IN ('queued', 'pending', 'streaming')
           AND (user_id = ${principal.type === 'user' ? principal.id : null}::uuid
             OR guest_id = ${principal.type === 'guest' ? principal.id : null}::uuid)
         LIMIT 1
@@ -173,6 +243,8 @@ export class ChatJobsRepository {
             : 'CHAT_PRINCIPAL_BUSY',
         );
       }
+      if (!input.editUserMessageId)
+        await assertComparisonSelected(tx, principal, input.conversationId);
       if (!reserveSlot()) throw new ChatJobConflictError('CHAT_SERVER_BUSY');
       const turn =
         input.kind === 'regenerate'
@@ -193,6 +265,9 @@ export class ChatJobsRepository {
               principal,
               {
                 attachmentIds: input.attachmentIds,
+                ...(input.editUserMessageId
+                  ? { editUserMessageId: input.editUserMessageId }
+                  : {}),
                 content: input.content,
                 conversationId: input.conversationId,
                 modelId: input.modelId,
@@ -203,6 +278,9 @@ export class ChatJobsRepository {
               },
               tx,
             );
+      const inputTokenLimit = input.comparison
+        ? validateComparison!(turn)
+        : undefined;
       const quota = await this.access.reserveDailyRequest(
         principal,
         input.providerModelId,
@@ -213,14 +291,14 @@ export class ChatJobsRepository {
           conversation_id, user_id, guest_id, started_session_id, kind,
           idempotency_key, request_fingerprint, settings_revision,
           maximum_generated_text_bytes, branch_id, user_message_id,
-          assistant_message_id, provider_model_id
+          assistant_message_id, provider_model_id, model_reasoning_snapshot, image_token_estimate_snapshot
         ) VALUES (
           ${input.conversationId}, ${principal.type === 'user' ? principal.id : null},
           ${principal.type === 'guest' ? principal.id : null}, ${input.startedSessionId},
           ${input.kind}, ${input.idempotencyKey}, ${input.fingerprint},
           ${input.settingsRevision}::bigint, ${input.maximumGeneratedTextBytes},
           ${turn.branchId}, ${turn.userMessageId}, ${turn.assistantMessageId},
-          ${input.providerModelId}
+          ${input.providerModelId}, ${input.reasoningConfig ? tx.json(input.reasoningConfig) : null}, ${turn.imageTokenEstimate}
         ) RETURNING *
       `;
       const row = inserted[0]!;
@@ -240,7 +318,105 @@ export class ChatJobsRepository {
         const keys = turn.imageAttachments.map((image) => image.storageKey);
         await tx`UPDATE attachments SET in_use_job_id=${row.id} WHERE conversation_id=${input.conversationId} AND storage_key=ANY(${keys}::text[])`;
       }
+      if (input.comparison) {
+        const second = input.comparison;
+        const secondTurn = await this.messages.beginComparisonAlternative(
+          tx,
+          principal,
+          input.conversationId,
+          turn,
+          second,
+        );
+        const secondQuota = await this.access.reserveDailyRequest(
+          principal,
+          second.providerModelId,
+          tx,
+        );
+        const [comparison] = await tx<
+          { id: string }[]
+        >`INSERT INTO chat_comparisons(conversation_id,user_message_id,first_assistant_message_id,second_assistant_message_id,input_token_limit)
+          VALUES(${input.conversationId},${turn.userMessageId},${turn.assistantMessageId},${secondTurn.assistantMessageId},${inputTokenLimit!}) RETURNING id`;
+        const [first] = await tx<
+          JobRow[]
+        >`UPDATE chat_jobs SET comparison_id=${comparison!.id},comparison_index=0 WHERE id=${row.id} RETURNING *`;
+        const [secondRow] = await tx<
+          JobRow[]
+        >`INSERT INTO chat_jobs(conversation_id,user_id,guest_id,started_session_id,kind,idempotency_key,request_fingerprint,settings_revision,maximum_generated_text_bytes,branch_id,user_message_id,assistant_message_id,provider_model_id,model_reasoning_snapshot,image_token_estimate_snapshot,comparison_id,comparison_index,status)
+          VALUES(${input.conversationId},${principal.type === 'user' ? principal.id : null},${principal.type === 'guest' ? principal.id : null},${input.startedSessionId},'regenerate',${randomUUID()},${input.fingerprint},${input.settingsRevision}::bigint,${input.maximumGeneratedTextBytes},${secondTurn.branchId},NULL,${secondTurn.assistantMessageId},${second.providerModelId},${second.reasoningConfig ? tx.json(second.reasoningConfig) : null},${turn.imageTokenEstimate},${comparison!.id},1,'queued') RETURNING *`;
+        await tx`INSERT INTO chat_quota_reservations(job_id,usage_date,counter_keys) VALUES(${secondRow!.id},${secondQuota.usageDate}::date,${secondQuota.counterKeys}::text[])`;
+        await tx`UPDATE usage_events SET job_id=${secondRow!.id},conversation_id=${input.conversationId} WHERE assistant_message_id=${secondTurn.assistantMessageId}`;
+        await tx`UPDATE attachments SET in_use_job_id=${secondRow!.id} WHERE in_use_job_id=${row.id}`;
+        return {
+          job: mapJob(first!),
+          turn,
+          secondJob: mapJob(secondRow!),
+          secondTurn,
+          inputTokenLimit: inputTokenLimit!,
+        };
+      }
       return { job: mapJob(row), turn };
+    });
+  }
+
+  async comparison(
+    principal: ChatPrincipal,
+    conversationId: string,
+    id?: string,
+  ) {
+    return this.database
+      .getClient()
+      .begin((tx) => readComparison(tx, principal, conversationId, id));
+  }
+  async chooseComparison(
+    principal: ChatPrincipal,
+    conversationId: string,
+    id: string,
+    messageId: string,
+    revision: string,
+  ) {
+    return this.database
+      .getClient()
+      .begin((tx) =>
+        chooseComparison(
+          tx,
+          principal,
+          conversationId,
+          id,
+          messageId,
+          revision,
+        ),
+      );
+  }
+  async requestComparisonCancel(
+    principal: ChatPrincipal,
+    conversationId: string,
+    id: string,
+  ) {
+    return this.database.getClient().begin(async (tx) => {
+      const comparison = await readComparison(
+        tx,
+        principal,
+        conversationId,
+        id,
+      );
+      await tx`UPDATE chat_comparisons SET cancel_requested=true WHERE id=${id}`;
+      return comparison!;
+    });
+  }
+  async activateComparisonSecond(id: string): Promise<ChatJobRecord | null> {
+    return this.database.getClient().begin(async (tx) => {
+      const [comparison] = await tx<
+        { cancel_requested: boolean }[]
+      >`SELECT cancel_requested FROM chat_comparisons WHERE id=${id} FOR UPDATE`;
+      if (!comparison || comparison.cancel_requested) return null;
+      const [first] = await tx<
+        { status: string }[]
+      >`SELECT status FROM chat_jobs WHERE comparison_id=${id} AND comparison_index=0`;
+      if (first?.status !== 'completed') return null;
+      const [row] = await tx<
+        JobRow[]
+      >`UPDATE chat_jobs SET status='pending',revision=revision+1 WHERE comparison_id=${id} AND comparison_index=1 AND status='queued' RETURNING *`;
+      return row ? mapJob(row) : null;
     });
   }
 
@@ -298,6 +474,20 @@ export class ChatJobsRepository {
     `;
   }
 
+  async saveCitations(
+    jobId: string,
+    citations: Citations,
+  ): Promise<ChatJobRecord | null> {
+    return this.database.getClient().begin(async (tx) => {
+      const [row] = await tx<
+        JobRow[]
+      >`UPDATE chat_jobs SET citations=${tx.json(citations)},revision=revision+1 WHERE id=${jobId} AND status IN ('pending','streaming') RETURNING *`;
+      if (!row) return null;
+      await tx`UPDATE messages SET citations=${tx.json(citations)} WHERE id=${row.assistant_message_id}`;
+      return mapJob(row);
+    });
+  }
+
   async checkpoint(
     jobId: string,
     content: string,
@@ -327,7 +517,7 @@ export class ChatJobsRepository {
         UPDATE chat_jobs SET status = ${input.status}, checkpoint_content = ${input.content},
           error_code = ${input.errorCode}, input_tokens = ${input.inputTokens},
           output_tokens = ${input.outputTokens}, finished_at = now(), revision = revision + 1
-        WHERE id = ${jobId} AND status IN ('pending', 'streaming')
+        WHERE id = ${jobId} AND status IN ('queued', 'pending', 'streaming')
           AND octet_length(${input.content}) <= maximum_generated_text_bytes
         RETURNING *
       `;
@@ -401,7 +591,7 @@ export class ChatJobsRepository {
 
   async recover(): Promise<number> {
     const rows = await this.database.getClient()<JobRow[]>`
-      SELECT * FROM chat_jobs WHERE status IN ('pending', 'streaming') ORDER BY created_at
+      SELECT * FROM chat_jobs WHERE status IN ('queued', 'pending', 'streaming') ORDER BY created_at
     `;
     let recovered = 0;
     for (const row of rows) {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const { chromium } = await import(
@@ -44,6 +44,7 @@ const fields = [
     step: 1,
   },
   { key: 'temperature', minimum: 0, maximum: 2, type: 'number', step: 0.01 },
+  { key: 'reasoningEffort', type: 'select', options: ['none', 'low', 'high'] },
 ];
 const models = [
   {
@@ -72,6 +73,17 @@ const msg = (id, role, content, parentMessageId = null, branchId = 'root') => ({
 });
 const question = msg('q', 'user', '사용자 질문입니다.'),
   original = msg('a', 'assistant', '기존 답변입니다.', 'q');
+const fixtureCitations = {
+  sources: [
+    {
+      url: 'https://example.test/source',
+      title: '한글 출처 <script>literal</script>',
+      provider: 'openai',
+    },
+  ],
+  truncated: false,
+};
+original.citations = fixtureCitations;
 const conv = {
   id: 'chat',
   title: 'R3 검증',
@@ -83,6 +95,7 @@ const conv = {
   titleStatus: 'none',
   activeJob: null,
   contextTokenLimit: 100000,
+  imageTokenEstimate: 4096,
   generationParameters: {},
   historyMessageLimit: 0,
   requestTraceLimit: 0,
@@ -104,6 +117,8 @@ const conv = {
     },
   ],
 };
+let editFail = false,
+  deleteFail = false;
 let role = 'user',
   starts = 0,
   job,
@@ -146,6 +161,7 @@ function terminal(status) {
     content: job.content,
     status,
     errorCode: job.errorCode,
+    citations: job.citations,
   });
   if (status === 'completed') {
     conv.activeBranchId = branch.id;
@@ -220,6 +236,81 @@ const server = createServer(async (req, res) => {
     });
   if (url.pathname === '/api/auth/guest/status')
     return json(res, { enabled: true });
+  if (url.pathname === '/api/conversations/chat/export') {
+    const format = url.searchParams.get('format'),
+      include = url.searchParams.get('includeSystemPrompt') === 'true';
+    if (conv.activeJob)
+      return json(res, { error: { code: 'CHAT_CONVERSATION_BUSY' } }, 409);
+    res.setHeader(
+      'Content-Type',
+      format === 'json' ? 'application/json' : 'text/markdown; charset=utf-8',
+    );
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename*=UTF-8''${encodeURIComponent('modelnaru-한글.' + (format === 'json' ? 'json' : 'md'))}`,
+    );
+    res.end(
+      format === 'json'
+        ? JSON.stringify({
+            conversation: {
+              title: '한글',
+              ...(include ? { systemPrompt: 'private fixture prompt' } : {}),
+            },
+            messages: Array.from({ length: 120 }, (_, i) => ({
+              role: i % 2 ? 'assistant' : 'user',
+              content: `export ${i}`,
+              citations: fixtureCitations,
+            })),
+          })
+        : '# 한글\n\n> export all 120' +
+            (include
+              ? '\n\n## 시스템 프롬프트\n\n> private fixture prompt'
+              : ''),
+    );
+    return;
+  }
+  if (url.pathname === '/api/chat-search') {
+    const query = url.searchParams.get('query');
+    if (query === '없음') return json(res, { results: [], nextCursor: null });
+    if (query === '오류')
+      return json(res, { error: { code: 'CHAT_SEARCH_BUSY' } }, 503);
+    const second = !!url.searchParams.get('cursor');
+    return json(res, {
+      results: [
+        {
+          conversationId: 'chat',
+          title: 'R3 검증',
+          messageId: second ? 'result2' : 'old-result',
+          branchId: 'root',
+          role: 'user',
+          status: 'completed',
+          modelIdSnapshot: null,
+          createdAt: '2026-11-26T00:00:00Z',
+          snippet: second
+            ? '이전 페이지 검색 결과'
+            : '한국어 %_ 검색 결과 <script>plain</script>',
+        },
+      ],
+      nextCursor: second ? null : 'fixture-cursor',
+    });
+  }
+  if (url.pathname.startsWith('/api/chat-search/conversations/'))
+    return json(res, {
+      conversationId: 'chat',
+      title: 'R3 검증',
+      targetMessageId: 'old-result',
+      messages: [
+        {
+          id: 'old-result',
+          role: 'user',
+          status: 'completed',
+          modelIdSnapshot: null,
+          createdAt: '2026-11-26T00:00:00Z',
+          content: '50개 이전 페이지의 원문입니다. 한국어 %_ 검색 결과',
+          truncated: false,
+        },
+      ],
+    });
   if (url.pathname === '/api/access/models') return json(res, { models });
   if (url.pathname === '/api/conversations')
     return json(res, { conversations: [conv], nextCursor: null });
@@ -290,6 +381,64 @@ const server = createServer(async (req, res) => {
       conv.settingsRevision = String(Number(conv.settingsRevision) + 1);
     }
     return json(res, conv);
+  }
+  if (url.pathname.endsWith('/edit-jobs')) {
+    if (editFail)
+      return json(res, { error: { code: 'CHAT_MESSAGE_EDIT_INVALID' } }, 409);
+    const edited = msg('edited-q', 'user', body.content, null, 'edited-branch'),
+      answer = msg(
+        'edited-a',
+        'assistant',
+        '수정된 질문의 답변',
+        'edited-q',
+        'edited-branch',
+      );
+    conv.messages = [edited, answer];
+    conv.activeBranchId = 'edited-branch';
+    conv.settingsRevision = String(Number(conv.settingsRevision) + 1);
+    conv.branches = [
+      {
+        id: 'edited-branch',
+        isSelectable: true,
+        parentBranchId: 'root',
+        forkedFromMessageId: 'q',
+        messages: [answer],
+      },
+    ];
+    return json(
+      res,
+      {
+        job: {
+          id: 'edit-job',
+          kind: 'turn',
+          conversationId: 'chat',
+          branchId: 'edited-branch',
+          userMessageId: 'edited-q',
+          assistantMessageId: 'edited-a',
+          status: 'completed',
+          revision: '1',
+          content: answer.content,
+          errorCode: null,
+        },
+      },
+      202,
+    );
+  }
+  if (
+    req.method === 'DELETE' &&
+    url.pathname.startsWith('/api/conversations/chat/messages/')
+  ) {
+    if (deleteFail)
+      return json(res, { error: { code: 'CHAT_CONVERSATION_BUSY' } }, 409);
+    conv.messages = [];
+    conv.activeBranchId = 'deleted-branch';
+    conv.branches = [
+      { id: 'deleted-branch', isSelectable: true, messages: [] },
+    ];
+    conv.settingsRevision = String(Number(conv.settingsRevision) + 1);
+    res.writeHead(204);
+    res.end();
+    return;
   }
   if (url.pathname.endsWith('/regeneration-jobs')) {
     starts++;
@@ -397,7 +546,7 @@ try {
         await page.locator('.chat-message').evaluateAll((nodes) =>
           nodes.every((node) => {
             const copy = node
-              .querySelector('.message-copy-button')
+              .querySelector('.message-copy .message-copy-button')
               .getBoundingClientRect();
             const rect = node.getBoundingClientRect();
             const css = getComputedStyle(node);
@@ -411,6 +560,27 @@ try {
             );
           }),
         ),
+      );
+      assert(
+        await page.locator('.chat-message.user').evaluate((node) => {
+          const bubble = node
+              .querySelector('.message-bubble')
+              .getBoundingClientRect(),
+            row = node
+              .querySelector('.user-message-actions')
+              .getBoundingClientRect();
+          const buttons = [
+            ...node.querySelectorAll('.user-message-actions button'),
+          ].map((b) => b.getBoundingClientRect());
+          return (
+            row.top >= bubble.bottom &&
+            Math.abs(row.right - bubble.right) < 1 &&
+            buttons.length === 3 &&
+            buttons.every((b) => b.width >= 44 && b.height >= 44) &&
+            buttons[2].left > buttons[1].left &&
+            buttons[1].left > buttons[0].left
+          );
+        }),
       );
       assert(
         await card.evaluate((node) => {
@@ -508,10 +678,68 @@ try {
     .waitFor({ state: 'detached' });
   assert.equal(applyCalls, 1);
   assert.equal(conv.generationParameters.maxOutputTokens, 16384);
+  await page.getByRole('button', { name: '설정', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: '대화 설정' });
+  const reasoning = settings.locator('.parameter-item').filter({
+    has: page.getByText('Reasoning effort', { exact: true }),
+  });
+  const imageBudget = settings.locator('input[name=imageTokenEstimate]');
+  assert.equal(await imageBudget.inputValue(), '4096');
+  await imageBudget.fill('8192');
+  assert.equal(await reasoning.getByRole('combobox').isDisabled(), true);
+  await reasoning.getByRole('checkbox', { name: '직접 설정' }).check();
+  await reasoning.getByRole('combobox').selectOption('none');
+  await settings
+    .getByRole('button', { name: '설정 저장', exact: true })
+    .click();
+  await settings.waitFor({ state: 'detached' });
+  assert.equal(conv.generationParameters.reasoningEffort, 'none');
+  assert.equal(conv.imageTokenEstimate, 8192);
+  await page.reload();
+  await page.getByRole('button', { name: '설정', exact: true }).click();
+  assert.equal(await reasoning.getByRole('combobox').inputValue(), 'none');
+  assert.equal(await imageBudget.inputValue(), '8192');
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await imageBudget.scrollIntoViewIfNeeded();
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.screenshot({
+        path: resolve(output, `image-settings-${theme}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
+  assert.equal(await reasoning.getByRole('checkbox').isChecked(), true);
+  await reasoning.getByRole('combobox').selectOption('high');
+  await settings
+    .getByRole('button', { name: '설정 저장', exact: true })
+    .click();
+  await settings.waitFor({ state: 'detached' });
+  assert.equal(conv.generationParameters.reasoningEffort, 'high');
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: '답변 재생성', exact: true }).click();
   await page.getByRole('button', { name: '답변 중지' }).waitFor();
   await page.getByText('생각하는 중…', { exact: true }).waitFor();
+  assert.equal(
+    await page
+      .getByRole('button', { name: '메시지 수정', exact: true })
+      .isDisabled(),
+    true,
+  );
+  assert.equal(
+    await page
+      .getByRole('button', { name: '메시지 삭제', exact: true })
+      .isDisabled(),
+    true,
+  );
   assert.equal(await card.count(), 1);
   assert.equal(
     await page.getByText('기존 답변입니다.', { exact: true }).count(),
@@ -520,6 +748,20 @@ try {
   await page.reload();
   await page.getByText('생각하는 중…', { exact: true }).waitFor();
   assert.equal(await card.count(), 1);
+  job.citations = {
+    sources: [
+      { url: 'https://example.test/new', title: '새 출처', provider: 'gemini' },
+    ],
+    truncated: false,
+  };
+  job.revision = String(Number(job.revision) + 1);
+  for (const res of listeners)
+    res.write(
+      `id: ${job.revision}\nevent: state\ndata: ${JSON.stringify({ revision: job.revision, status: 'streaming', citations: job.citations })}\n\n`,
+    );
+  await page.getByRole('link', { name: '새 출처', exact: false }).waitFor();
+  await page.reload();
+  await page.getByRole('link', { name: '새 출처', exact: false }).waitFor();
   terminal('completed');
   await page.getByText('새로운 답변입니다.', { exact: true }).waitFor();
   await page
@@ -585,6 +827,257 @@ try {
       );
     }
   }
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => {
+      localStorage.setItem('modelnaru-theme', t);
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 960 });
+      await page.getByRole('button', { name: '내보내기', exact: true }).click();
+      const exportDialog = page.getByRole('dialog', { name: '대화 내보내기' });
+      assert.equal(await exportDialog.getByRole('checkbox').isChecked(), false);
+      await page.screenshot({
+        path: resolve(output, `export-${theme}-${width}.png`),
+        fullPage: true,
+      });
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      );
+      await exportDialog
+        .getByRole('button', { name: '취소', exact: true })
+        .click();
+    }
+  }
+  await page.getByRole('button', { name: '내보내기', exact: true }).click();
+  let exportDialog = page.getByRole('dialog', { name: '대화 내보내기' });
+  await exportDialog.getByRole('combobox').selectOption('json');
+  let downloading = page.waitForEvent('download');
+  await exportDialog.getByRole('button', { name: '파일 내려받기' }).click();
+  let downloaded = await downloading;
+  assert.equal(downloaded.suggestedFilename(), 'modelnaru-한글.json');
+  await downloaded.saveAs(resolve(output, 'export.json'));
+  const exportedDoc = JSON.parse(
+    await readFile(resolve(output, 'export.json'), 'utf8'),
+  );
+  assert.equal(exportedDoc.messages.length, 120);
+  assert.deepEqual(exportedDoc.messages[0].citations, fixtureCitations);
+  assert.equal(exportedDoc.conversation.systemPrompt, undefined);
+  await page.getByRole('button', { name: '내보내기', exact: true }).click();
+  exportDialog = page.getByRole('dialog', { name: '대화 내보내기' });
+  await exportDialog.getByRole('checkbox').check();
+  downloading = page.waitForEvent('download');
+  await exportDialog.getByRole('button', { name: '파일 내려받기' }).click();
+  downloaded = await downloading;
+  await downloaded.saveAs(resolve(output, 'export.md'));
+  assert(
+    (await readFile(resolve(output, 'export.md'), 'utf8')).includes(
+      'private fixture prompt',
+    ),
+  );
+  assert.equal(
+    await page.getByText('출처 정보 없음', { exact: true }).count(),
+    1,
+  );
+  await page.getByRole('button', { name: '이전 답변', exact: true }).click();
+  await page.getByRole('link', { name: '새 출처', exact: false }).waitFor();
+  await page.getByRole('button', { name: '이전 답변', exact: true }).click();
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => {
+      document.documentElement.dataset.theme = t;
+    }, theme);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 960 });
+      const source = page.getByRole('link', {
+        name: '한글 출처',
+        exact: false,
+      });
+      await source.waitFor();
+      assert.equal(
+        await source.getAttribute('href'),
+        'https://example.test/source',
+      );
+      assert.equal(await source.getAttribute('rel'), 'noopener noreferrer');
+      assert.equal(await source.getAttribute('referrerpolicy'), 'no-referrer');
+      assert.equal(
+        await page
+          .locator('.chat-citations script, .chat-citations img')
+          .count(),
+        0,
+      );
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      );
+      await page.screenshot({
+        path: resolve(output, `citations-${theme}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
+  const questionCard = page.locator('.chat-message.user');
+  await questionCard
+    .getByRole('button', { name: '메시지 수정', exact: true })
+    .click();
+  const editor = questionCard.getByRole('textbox', {
+    name: '사용자 메시지 수정 내용',
+  });
+  assert.equal(await editor.inputValue(), '사용자 질문입니다.');
+  await editor.fill('취소할 수정');
+  await questionCard.getByRole('button', { name: '취소', exact: true }).click();
+  assert.equal(conv.messages[0].content, '사용자 질문입니다.');
+  await questionCard
+    .getByRole('button', { name: '메시지 수정', exact: true })
+    .focus();
+  await page.keyboard.press('Enter');
+  await editor.fill('수정한 사용자 질문입니다.');
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    for (const width of [360, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await editor.scrollIntoViewIfNeeded();
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.screenshot({
+        path: resolve(output, `message-edit-${theme}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
+  editFail = true;
+  await questionCard
+    .getByRole('button', { name: '수정하여 전송', exact: true })
+    .click();
+  await page
+    .getByRole('alert')
+    .filter({ hasText: '현재 경로의 질문만 수정할 수 있습니다.' })
+    .waitFor();
+  assert.equal(await editor.inputValue(), '수정한 사용자 질문입니다.');
+  editFail = false;
+  await questionCard
+    .getByRole('button', { name: '수정하여 전송', exact: true })
+    .click();
+  await page.getByText('수정된 질문의 답변', { exact: true }).waitFor();
+  await page.reload();
+  await page.getByText('수정한 사용자 질문입니다.', { exact: true }).waitFor();
+  const deletesBefore = requests.filter(
+    (r) => r.method === 'DELETE' && r.path.includes('/messages/'),
+  ).length;
+  page.once('dialog', (d) => d.dismiss());
+  await questionCard
+    .getByRole('button', { name: '메시지 삭제', exact: true })
+    .click();
+  assert.equal(
+    requests.filter(
+      (r) => r.method === 'DELETE' && r.path.includes('/messages/'),
+    ).length,
+    deletesBefore,
+  );
+  deleteFail = true;
+  page.once('dialog', (d) => d.accept());
+  await questionCard
+    .getByRole('button', { name: '메시지 삭제', exact: true })
+    .click();
+  await page
+    .getByRole('alert')
+    .filter({ hasText: '이 대화에서 생성 중입니다.' })
+    .waitFor();
+  assert.equal(await questionCard.count(), 1);
+  deleteFail = false;
+  page.once('dialog', (d) => d.accept());
+  await questionCard
+    .getByRole('button', { name: '메시지 삭제', exact: true })
+    .click();
+  await page
+    .getByText('첫 메시지를 입력해 대화를 시작하세요.', { exact: true })
+    .waitFor();
+  await page.reload();
+  assert.equal(await page.locator('.chat-message').count(), 0);
+  await page
+    .getByText('첫 메시지를 입력해 대화를 시작하세요.', { exact: true })
+    .waitFor();
+  const listToggle = page.getByRole('button', {
+    name: '대화 목록',
+    exact: true,
+  });
+  if ((await listToggle.getAttribute('aria-expanded')) === 'false')
+    await listToggle.click();
+  await page.getByRole('button', { name: '본문 검색', exact: true }).click();
+  const searchDialog = page.getByRole('dialog', { name: '대화 본문 검색' }),
+    searchQuery = searchDialog.getByRole('textbox', { name: '본문 검색어' });
+  await searchQuery.fill('없음');
+  await searchDialog.getByRole('button', { name: '검색', exact: true }).click();
+  await searchDialog
+    .getByText('검색 결과가 없습니다.', { exact: true })
+    .waitFor();
+  await searchQuery.fill('오류');
+  await searchDialog.getByRole('button', { name: '검색', exact: true }).click();
+  await searchDialog
+    .getByRole('alert')
+    .filter({ hasText: '검색 시간이 초과됐습니다.' })
+    .waitFor();
+  await searchQuery.fill('한국어 %_');
+  await searchDialog.getByRole('button', { name: '검색', exact: true }).click();
+  await searchDialog
+    .getByText('한국어 %_ 검색 결과 <script>plain</script>', { exact: true })
+    .waitFor();
+  await searchDialog
+    .getByRole('button', { name: '검색 결과 더 보기', exact: true })
+    .click();
+  await searchDialog
+    .getByText('이전 페이지 검색 결과', { exact: true })
+    .waitFor();
+  assert.equal(await searchDialog.locator('.chat-search-result').count(), 2);
+  const branchBeforeSearch = conv.activeBranchId;
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await page.screenshot({
+        path: resolve(output, `body-search-${theme}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
+  await searchDialog.locator('.chat-search-result').first().click();
+  await searchDialog.getByRole('article', { name: '검색된 메시지' }).waitFor();
+  assert.equal(
+    await searchDialog
+      .getByRole('article', { name: '검색된 메시지' })
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await searchDialog
+    .getByText('50개 이전 페이지의 원문입니다. 한국어 %_ 검색 결과', {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(conv.activeBranchId, branchBeforeSearch);
+  assert.equal(
+    await searchDialog
+      .getByRole('button', { name: '메시지 수정', exact: true })
+      .count(),
+    0,
+  );
+  await searchDialog
+    .getByRole('button', { name: '현재 대화 열기', exact: true })
+    .click();
+  await searchDialog.waitFor({ state: 'detached' });
   role = 'guest';
   previewExcluded = [];
   await page.reload();
@@ -684,12 +1177,30 @@ try {
     .allTextContents();
   assert.deepEqual(headingActions, ['새 템플릿', '새로고침']);
   await page.setViewportSize({ width: 360, height: 900 });
-  assert.equal(
-    await templateRow
-      .locator('.row-actions')
-      .evaluate((node) => getComputedStyle(node).justifyContent),
-    'flex-end',
-  );
+  const actionAlignment = await templateRow
+    .locator('.row-actions')
+    .evaluate((node) => {
+      const style = getComputedStyle(node);
+      const right =
+        node.getBoundingClientRect().right -
+        parseFloat(style.paddingRight) -
+        parseFloat(style.borderRightWidth);
+      const rows = new Map();
+      for (const button of node.querySelectorAll('button')) {
+        const box = button.getBoundingClientRect();
+        rows.set(
+          Math.round(box.top),
+          Math.max(rows.get(Math.round(box.top)) ?? 0, box.right),
+        );
+      }
+      return { right, rowEnds: [...rows.values()] };
+    });
+  assert(actionAlignment.rowEnds.length > 0);
+  for (const right of actionAlignment.rowEnds)
+    assert(
+      Math.abs(right - actionAlignment.right) < 1,
+      'Each button row must align right',
+    );
   assert(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -712,7 +1223,7 @@ try {
         applyCalls,
         errors,
         external,
-        screenshots: 12,
+        screenshots: 36,
         requests: requests.length,
       },
       null,

@@ -1,5 +1,13 @@
 # ModelNaru 게스트 체험 명세
 
+## R4-COMPARE — 게스트 비교 (2026-11-27, 구현·검증 완료)
+
+게스트도 CHAT_STATE_SPEC R4-COMPARE의 동일 비교 흐름을 사용한다. 허용 모델2개와 개인 session/global/model quota 모두 기존 AccessRepository로 검증·원자 예약한다. 남은 공통 quota1이면 두 요청 모두 rollback하며 미전송 정리 시 관련 counter를 반환한다. 타 사용자/게스트의 결과 접근은404다. 시작 세션 만료/폐기는 대기 요청의 실행을 막는다. 게스트 종료/대화 정리의 기존 cascade/파일 수명은 유지한다. 개인 모델/계정 관리 기능은 추가하지 않는다. TEST_PLAN R4-08이 실제 검증 근거이며 미결정 없음.
+
+## R4-SEARCH 게스트 (2026-11-26, 구현·검증 완료)
+
+게스트 본문 검색/원문 조회는 현재 guest principal이 소유한 대화의 현재 경로에만 허용한다. 다른 guest/user의 결과·원문에 접근하지 않는다. 기존 guest session 만료·삭제·인증 정책을 유지하며 검색은 AI quota를 쓰지 않는다. 계약 CHAT_STATE_SPEC R4-SEARCH.
+
 ## R3-GUEST-TEMPLATE 사용자 결정 (2026-11-05, 구현·격리 검증 완료)
 
 게스트도 시스템 프롬프트·설정 템플릿을 사용할 수 있다. 기존 게스트 session·소유권·수명·모델 allowlist·호출 제한은 그대로 적용하며 템플릿 선택이 모델 사용 권한을 부여하지 않는다. 템플릿 관리는 관리자 기능이다. 권한 없는 지정 모델의 처리 방식은 CHAT_STATE_SPEC.md R3-TEMPLATE-MODEL의 확정 계약을 따른다.

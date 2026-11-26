@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { providerTemplateById } from '../src/provider-catalog.js';
 
 import type { ChatProviderService } from '../src/chat-provider.service.js';
@@ -7,6 +7,9 @@ import {
   estimateContextSize,
   SummarizationService,
 } from '../src/summarization.service.js';
+
+const releaseProvider = vi.fn(async () => {});
+beforeEach(() => releaseProvider.mockClear());
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,6 +33,9 @@ function generatedFixture() {
     save: vi.fn(async () => {}),
   };
   const providers = {
+    async acquire(this: { resolve: () => Promise<unknown> }) {
+      return { runtime: await this.resolve(), release: releaseProvider };
+    },
     resolve: vi.fn(() =>
       Promise.resolve({
         providerModelId: 'summary-model',
@@ -84,6 +90,9 @@ describe('SummarizationService', () => {
       ),
     };
     const providers = {
+      async acquire(this: { resolve: () => Promise<unknown> }) {
+        return { runtime: await this.resolve(), release: releaseProvider };
+      },
       resolve: vi.fn(() => Promise.resolve({})),
     };
     const service = new SummarizationService(
@@ -169,6 +178,7 @@ describe('SummarizationService', () => {
       }),
     ).rejects.toThrow();
     expect(bodies).toHaveLength(6);
+    expect(releaseProvider).toHaveBeenCalledTimes(6);
     expect(repository.save).toHaveBeenCalledTimes(1);
   });
 

@@ -1,8 +1,10 @@
+import { providerCitations, type Citations } from './chat-citations.js';
 import { randomUUID } from 'node:crypto';
 
 import { Logger } from '@nestjs/common';
 
 import type { ProviderTemplate } from './provider-catalog.js';
+import type { ModelReasoningConfig } from './model-reasoning.js';
 import { providerDiscoveryHeaders } from './provider-discovery.js';
 import { ProviderDestinationError } from './provider-destination.js';
 import {
@@ -29,6 +31,7 @@ export interface ChatContextMessage {
 export type ChatParameters = ProviderGenerationParameters;
 
 export type ChatEvent =
+  | { type: 'citations'; citations: Citations }
   | { branchId: string; messageId: string; modelId: string; type: 'start' }
   | { text: string; type: 'text_delta' }
   | { inputTokens?: number; outputTokens?: number; type: 'usage' }
@@ -41,6 +44,8 @@ export type ChatEvent =
     };
 
 export interface ProviderStreamInput {
+  runtimeTime?: Date;
+  reasoningConfig?: ModelReasoningConfig | null;
   apiKey: string;
   baseUrl: string;
   messages: ChatContextMessage[];
@@ -251,8 +256,12 @@ export function buildProviderStreamRequest(
     input.template,
     input.modelId,
     input.parameters,
+    input.reasoningConfig,
   );
-  const systemPrompt = runtimeSystemPrompt(input.systemPrompt);
+  const systemPrompt = runtimeSystemPrompt(
+    input.systemPrompt,
+    input.runtimeTime,
+  );
   if (
     input.webSearchEnabled &&
     !providerSupportsNativeWebSearch(input.template)
@@ -289,17 +298,20 @@ export function buildProviderStreamRequest(
         ...(parameters.stopSequences?.length
           ? { stop_sequences: parameters.stopSequences }
           : {}),
-        ...((parameters.thinkingBudget ?? 0) > 0
-          ? {
-              thinking: {
-                budget_tokens: parameters.thinkingBudget,
-                ...(parameters.thinkingDisplay
-                  ? { display: parameters.thinkingDisplay }
-                  : {}),
-                type: 'enabled',
-              },
-            }
-          : {}),
+        ...(input.reasoningConfig?.mode === 'anthropic-adaptive' &&
+        parameters.outputEffort
+          ? { thinking: { type: 'adaptive' } }
+          : (parameters.thinkingBudget ?? 0) > 0
+            ? {
+                thinking: {
+                  budget_tokens: parameters.thinkingBudget,
+                  ...(parameters.thinkingDisplay
+                    ? { display: parameters.thinkingDisplay }
+                    : {}),
+                  type: 'enabled',
+                },
+              }
+            : {}),
         ...(parameters.outputEffort
           ? { output_config: { effort: parameters.outputEffort } }
           : {}),
@@ -378,7 +390,12 @@ export function buildProviderStreamRequest(
       stream: true,
       stream_options: { include_usage: true },
       ...(parameters.maxOutputTokens !== undefined
-        ? usesCompletionTokenParameter(input.modelId)
+        ? (
+            input.reasoningConfig?.mode === 'openai-effort' &&
+            input.reasoningConfig.tokenParameter !== 'auto'
+              ? input.reasoningConfig.tokenParameter === 'max_completion_tokens'
+              : usesCompletionTokenParameter(input.modelId)
+          )
           ? { max_completion_tokens: parameters.maxOutputTokens }
           : { max_tokens: parameters.maxOutputTokens }
         : {}),
@@ -404,7 +421,8 @@ export function buildProviderStreamRequest(
         ? { reasoning_effort: parameters.reasoningEffort }
         : {}),
       ...(parameters.verbosity ? { verbosity: parameters.verbosity } : {}),
-      ...(input.template.parameterProfile === 'novelai'
+      ...(input.template.parameterProfile === 'novelai' &&
+      !input.reasoningConfig
         ? { enable_thinking: (parameters.thinkingBudget ?? 0) > 0 }
         : {}),
       ...(input.webSearchEnabled && input.template.id === 'llm-gateway'
@@ -482,7 +500,11 @@ export function normalizeProviderStreamEvent(
       throw new ChatUpstreamError('CHAT_PROVIDER_RESPONSE_INVALID', false);
     }
     const usage = record(root.usage) ?? record(record(root.message)?.usage);
-    const events: ChatEvent[] = [];
+    const citations = providerCitations(protocol, document);
+    const events: ChatEvent[] =
+      citations.sources.length || citations.truncated
+        ? [{ type: 'citations', citations }]
+        : [];
     if (
       root.type === 'content_block_delta' &&
       delta?.type === 'text_delta' &&
@@ -520,7 +542,11 @@ export function normalizeProviderStreamEvent(
       throw new ChatUpstreamError('CHAT_PROVIDER_REFUSED', false);
     }
     const usage = record(root.usageMetadata);
-    const events: ChatEvent[] = [];
+    const citations = providerCitations(protocol, document);
+    const events: ChatEvent[] =
+      citations.sources.length || citations.truncated
+        ? [{ type: 'citations', citations }]
+        : [];
     const text = textParts(content?.parts);
     if (text) events.push({ text, type: 'text_delta' });
     const inputTokens = integer(usage?.promptTokenCount);
@@ -552,7 +578,11 @@ export function normalizeProviderStreamEvent(
     throw new ChatUpstreamError('CHAT_PROVIDER_RESPONSE_INVALID', false);
   }
   const usage = record(root.usage);
-  const events: ChatEvent[] = [];
+  const citations = providerCitations(protocol, document);
+  const events: ChatEvent[] =
+    citations.sources.length || citations.truncated
+      ? [{ type: 'citations', citations }]
+      : [];
   if (typeof delta?.content === 'string' && delta.content) {
     events.push({ text: delta.content, type: 'text_delta' });
   }
@@ -892,7 +922,7 @@ async function* streamProviderResponse(
         document,
       );
       for (const event of normalized) {
-        if (event.type === 'usage') yield event;
+        if (event.type === 'usage' || event.type === 'citations') yield event;
       }
       diagnostic.stage = 'termination';
       if (request.protocol === 'openai') {

@@ -1,5 +1,42 @@
 # ModelNaru Database 상세 명세
 
+## R4-COMPARE — migration0028 (2026-11-27, 구현·검증 완료)
+
+정책 원장은 [CHAT_STATE_SPEC.md R4-COMPARE](./CHAT_STATE_SPEC.md)다. 추가형 `0028_chat_comparisons.sql`은 기존 행/설정/이전 migration을 변경하지 않는다.
+
+- `chat_comparisons`: UUID PK, conversation_id, user_message_id, first_assistant_message_id, second_assistant_message_id, chosen_message_id nullable, cancel_requested=false, input_token_limit>0, created_at. message ID는 같은 conversation의 복합 FK/cascade이며 두 답변 ID는 달라야 하고 chosen은 두 ID 중 하나만 가능하다. conversation/created_at/id 조회 index를 추가한다.
+- `chat_jobs`: comparison_id FK/cascade와 comparison_index0/1을 함께 null 또는 함께 지정한다. (comparison_id,comparison_index) unique. queued는 comparison_index1만 가능하고 finished_at은 null이다. 기존 pending/streaming 주체별 unique index를 유지하며 queued 주체별 unique index를 추가한다.
+- A/B의 quota reservation·usage·질문/답변/분기는 같은 transaction으로 저장한다. parent는 message를 참조하므로 job7일 삭제 후에도 결과가 남는다. 기존 conversation 삭제의 cascade 수명을 따른다. failed/cancelled 경과시간은 job 종료 시각이 보존되는 동안 제공하며 그 이후 기록 없으면 null이다.
+
+검증: 원자성·권한·중복/대기·환급·재시작·선택 revision·job purge 이후 결과 보존은 TEST_PLAN R4-08. 운영 migration은 미적용, 미결정 없음.
+
+## R4-CITATIONS migration0027 (2026-11-27, 구현·검증 완료)
+
+messages와 chat_jobs에 citations JSONB NOT NULL 기본 {sources:[],truncated:false}를 추가한다. object/array/boolean 필드·sources24개·DB 직렬화24KiB 이하 CHECK를 적용한다. 애플리케이션은 더 작은16KiB로 정규화한다. 기존 row내용·ID·수정시각·설정은 변경하지 않는다. 인덱스/기존 migration 변경 없음. 정책은 AI_INTEGRATION_SPEC R4-CITATIONS다.
+
+
+## R4-MESSAGE migration0026 (2026-11-26, 구현·검증 완료)
+
+conversation_branches.is_archived boolean NOT NULL DEFAULTfalse는 변경 전 active 경로의 재선택 방지 표식이며 기존 행은false로 보존한다. message_attachment_links(message_id,attachment_id) 복합PK와 각FK CASCADE, attachment index를 추가한다. message_attachment_references view는 attachments의 기존 message_id 관계와 새 links의 UNION이다. attachment/storage_key/수명/원본을 복제하지 않는다. 기존 메시지/설정/사용량/마이그레이션은 유지한다. 새 링크는 서버가 같은 소유 대화 안에서만 작성한다. 계약 CHAT_STATE_SPEC R4-MESSAGE.
+
+## R4-IMAGE migration0025 (2026-11-26, 구현·검증 완료)
+
+conversations.image_token_estimate integer NOT NULL DEFAULT4096 CHECK>=1024와 chat_jobs.image_token_estimate_snapshot nullable integer CHECK(null 또는>=1024)를 추가한다. integer 상한2147483647. 기존 대화 초기화는 AI_INTEGRATION_SPEC R4-IMAGE를 따른다. 같은 migration transaction/테이블 잠금 안에서 conversations_set_updated_at만 잠시 비활성→새 열 초기화→재활성하여 기존 수정 시각/정렬도 보존한다. 실패는 transaction rollback이며 기존 job snapshot을 추정하여 채우지 않는다. 기존 모델 열/값과 SQL checksum은 유지한다.
+
+## R4-REASONING migration0024 (2026-11-26, 구현·검증 완료)
+
+AI_INTEGRATION_SPEC R4-REASONING을 따른다. provider_models.reasoning_config nullable jsonb는 null 또는object CHECK이며 기존 행은null(자동)이다. chat_jobs.model_reasoning_snapshot nullable jsonb는 접수 당시 모델 설정을 보존한다. 기존 행/파라미터/마이그레이션 checksum은 변경하지 않는다. 열 삭제/down migration은 제공하지 않는다.
+
+## R4-MODEL migration0023 (2026-11-26, 로컬 구현·검증 완료)
+
+기능/보존 정책은 PROVIDER_REGISTRATION_SPEC R4-MODEL. 추가형0023은 provider_models.deleted_at nullable, is_customized boolean NOT NULL defaultfalse를 추가한다. 기존 connection_model unique를 live 행 partial unique로 대체하며 기존 행/UUID/값은 유지한다. provider_model_exclusions는 (provider_connection_id, model_id) PK와 Provider FK cascade를 갖고 삭제/rename된 문자열 재발견을 차단한다. tombstone은 is_enabled/is_available=false CHECK로 호출 차단을 강제한다. 모델 source는 원래 출처를 유지한다. 기존 SQL checksum은 변경하지 않는다.
+
+## R4-PROVIDER (2026-11-26, 로컬 구현·검증 완료)
+
+추가형 migration0022_provider_lifecycle.sql: provider_connections에 nullable deleted_at을 추가하고 기존 값은NULL로 유지한다. 이름 unique index는 `WHERE deleted_at IS NULL`로 바꾼다. auth check는 기존 live 규칙 또는 deleted_at이 있고 비활성·credential3필드/hintNULL인 tombstone만 허용한다. 기존 모델/대화/메시지/사용량 행과 FK는 보존한다.
+
+provider_operations는 UUID id PK, provider_connection_id FK ON DELETE CASCADE, created_at을 보관하는 임시 호출 등록 table이며 Provider별 index를 둔다. Provider 행을 잠근 transaction에서 등록/변경 경합을 직렬화한다. 네트워크 중 transaction/connection을 점유하지 않는다. 정상 finally와 단일 API startup에서 잔재를 정리하며 사용자 데이터가 아니다. 제품 삭제·참조 해제/보존 정책은 PROVIDER_REGISTRATION_SPEC R4-PROVIDER를 따른다. 기존 migration checksum은 변경하지 않는다.
+
 ## R3 템플릿 저장 (2026-11-05, 구현·격리 검증 완료)
 
 Migration0021_chat_templates.sql을 추가한다. 필드/삭제·snapshot 계약은 API_SPEC.md R3 템플릿 구현 계약 참조. 기존 대화에 FK를 추가하지 않으며 적용값은 기존 conversations에 원자적으로 저장한다. template 모델 UUID는 삭제된 권장 모델 판별을 위해 참조 정보로만 보관한다. migration은 기존 데이터·설정을 수정하지 않는다.

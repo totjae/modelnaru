@@ -5091,7 +5091,7 @@ body:has(> .n11-entry, > .admin-shell) > .theme-control select {
 .mark::after {
   display: none;
 }
-/* N11-R1: keep image budget controls separate from capability toggles. */
+/* Model capability controls and expandable editing forms. */
 .n11-admin .provider-model-list {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -5099,24 +5099,25 @@ body:has(> .n11-entry, > .admin-shell) > .theme-control select {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto auto;
 }
-.n11-admin .model-image-settings {
+.n11-admin .provider-model > .row-actions,
+.n11-admin .custom-model-form,
+.n11-admin .model-reasoning-settings {
   grid-column: 1 / -1;
-  order: 1;
-  min-width: 0;
 }
-.n11-admin .model-image-settings summary {
-  font-size: 12px;
-  color: var(--muted);
-}
-.n11-admin .model-image-settings form {
-  min-width: 0;
-  display: grid;
-  gap: 8px;
-  border-top: 1px solid var(--line);
-  padding-top: 12px;
-}
-.n11-admin .model-image-settings small {
+.n11-admin .custom-model-form small,
+.n11-admin .model-reasoning-settings small {
   white-space: normal;
+}
+.n11-admin .model-reasoning-settings .provider-model-capability {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.n11-admin .model-reasoning-settings input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+  flex: 0 0 auto;
 }
 @media (max-width: 600px) {
   .n11-admin .provider-model {
@@ -5707,4 +5708,378 @@ body:has(.user-shell) > .theme-control {
   margin-left: auto;
   flex-shrink: 0;
   justify-content: flex-end;
+}
+
+/* R4: user actions sit outside the message bubble. */
+.chat-message.user {
+  padding: 0;
+  background: transparent;
+}
+.chat-message > .message-bubble {
+  display: block;
+  min-width: 0;
+}
+.chat-message.user > .message-bubble {
+  width: fit-content;
+  max-width: 100%;
+  margin-left: auto;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: var(--surface-strong);
+}
+.message-bubble .message-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.chat-message > .user-message-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 4px;
+  margin-top: 4px;
+}
+.user-message-actions .message-copy {
+  margin-top: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.user-message-actions .message-copy-button {
+  flex: 0 0 44px;
+}
+.user-message-actions .copy-error {
+  order: 1;
+  flex-basis: 100%;
+  max-width: 200px;
+}
+.message-editor {
+  display: grid;
+  gap: 12px;
+  width: min(560px, 100%);
+}
+.message-editor textarea {
+  min-width: 0;
+  width: 100%;
+  resize: vertical;
+}
+.message-editor small {
+  white-space: normal;
+}
+.message-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.message-copy-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 767px) {
+  .chat-message.user > .message-bubble {
+    padding: 12px 14px;
+  }
+}
+
+.message-editor textarea {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.message-editor-actions button {
+  padding: 10px 14px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.message-editor-actions button[type='submit'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent);
+}
+
+.chat-confirm-dialog:has(.chat-search) {
+  width: min(860px, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+}
+.chat-search {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.chat-search header,
+.chat-search footer,
+.chat-search form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.chat-search header {
+  justify-content: space-between;
+}
+.chat-search h2,
+.chat-search p {
+  margin: 0;
+}
+.chat-search input {
+  flex: 1;
+  min-width: 120px;
+  padding: 10px 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.chat-search button,
+.body-search-button {
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.chat-search-results {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.chat-search .chat-search-result {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  justify-items: start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.chat-search small {
+  color: var(--muted);
+  white-space: normal;
+}
+.chat-search-context article {
+  padding: 16px 8px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.chat-search-context small {
+  display: block;
+  margin: 6px 0;
+}
+.chat-search-context .search-target {
+  border: 2px solid var(--accent);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.chat-search [role='alert'] {
+  color: var(--danger);
+}
+.chat-search button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chat-export {
+  display: grid;
+  gap: 16px;
+}
+.chat-export label {
+  display: grid;
+  gap: 8px;
+}
+.chat-export select {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.chat-export .chat-export-prompt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.chat-export-prompt input {
+  width: 20px;
+  height: 20px;
+}
+
+.chat-citations {
+  margin-top: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.chat-citations ol {
+  margin: 8px 0;
+  padding-left: 24px;
+}
+.chat-citations li {
+  margin: 4px 0;
+}
+.chat-citations a {
+  display: inline-flex;
+  flex-direction: column;
+  min-height: 44px;
+  justify-content: center;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.chat-citations small,
+.citation-empty {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.citation-empty {
+  margin-top: 8px;
+}
+
+.chat-confirm-dialog:has(.comparison-dialog) {
+  width: min(900px, calc(100vw - 32px));
+}
+.comparison-dialog {
+  display: grid;
+  gap: 16px;
+}
+.comparison-dialog fieldset {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+.comparison-dialog select {
+  width: 100%;
+  min-height: 44px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+}
+.comparison-dialog details {
+  margin-top: 12px;
+}
+.comparison-results {
+  width: 100%;
+  min-width: 0;
+  margin: 12px 0 24px;
+}
+.comparison-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.comparison-heading span,
+.comparison-state,
+.comparison-settings {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.comparison-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.comparison-answer {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.comparison-answer h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.comparison-settings {
+  margin-bottom: 16px;
+}
+.comparison-answer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+.comparison-answer-actions button,
+.comparison-heading button,
+.composer-compare {
+  min-height: 44px;
+}
+.comparison-tabs {
+  display: none;
+}
+.comparison-error {
+  color: var(--danger);
+}
+@media (max-width: 767px) {
+  .comparison-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .comparison-tabs button {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+  .comparison-tabs button[aria-selected='true'] {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .comparison-columns {
+    display: block;
+  }
+  .comparison-answer:not(.selected-tab) {
+    display: none;
+  }
+  .composer-compare {
+    padding-inline: 8px;
+  }
+}
+
+.composer-actions {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+}
+.comparison-answer-actions > button,
+.comparison-heading button,
+.comparison-tabs button,
+.composer-actions > .composer-compare {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: var(--surface-strong);
+  color: var(--text);
+}
+.comparison-answer-actions > button:hover:not(:disabled),
+.comparison-heading button:hover:not(:disabled),
+.composer-actions > .composer-compare:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.comparison-answer-actions > button:disabled,
+.composer-actions > .composer-compare:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.composer-actions > .composer-compare {
+  min-width: 44px;
+  padding-inline: 8px;
 }

@@ -5,9 +5,11 @@ import type { ProviderConnection } from './provider-manager';
 export function CustomProviderForm({
   connection,
   onSaved,
+  onCancel,
 }: {
   connection?: ProviderConnection;
   onSaved: (value: ProviderConnection) => void;
+  onCancel?: () => void;
 }) {
   const [auth, setAuth] = useState(connection?.authMode ?? 'bearer');
   const [destination, setDestination] = useState(
@@ -60,7 +62,7 @@ export function CustomProviderForm({
     }
   }
   return (
-    <details className="custom-provider">
+    <details className="custom-provider" open={Boolean(connection)}>
       <summary>
         {connection ? '연결 상세 수정' : '커스텀·로컬 Provider 등록'}
       </summary>
@@ -158,6 +160,11 @@ export function CustomProviderForm({
             </label>
           )}
           <button type="submit">{busy ? '저장 중…' : '연결 저장'}</button>
+          {onCancel && (
+            <button type="button" onClick={onCancel}>
+              취소
+            </button>
+          )}
         </fieldset>
       </form>
       <p role="alert">{error}</p>
