@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { ChatDialog } from './chat-dialog';
+import { ReasoningControl } from './chat-reasoning-control';
+import type { ChatReasoning, ReasoningModel } from './chat-reasoning';
 import { ChatCitations, type CitationData } from './chat-citations';
 import { SafeMarkdown } from './safe-markdown';
 import { MessageCopyButton } from './message-copy-button';
@@ -39,7 +41,7 @@ export interface ComparisonView {
 }
 export const comparisonRunning = (value: ComparisonView) =>
   value.legs.some((l) => ['queued', 'pending', 'streaming'].includes(l.status));
-interface Model {
+interface Model extends ReasoningModel {
   id: string;
   modelId: string;
   displayName: string | null;
@@ -47,6 +49,7 @@ interface Model {
   parameterPolicy?: ParameterPolicy;
 }
 export type ComparisonModels = {
+  reasoning?: ChatReasoning;
   providerModelId: string;
   parameters: Record<string, unknown>;
 }[];
@@ -54,6 +57,7 @@ export function ComparisonDialog({
   models,
   selectedModel,
   parameters,
+  reasoningForModel,
   busy,
   error,
   onStart,
@@ -62,6 +66,7 @@ export function ComparisonDialog({
   models: Model[];
   selectedModel: string;
   parameters: Record<string, unknown>;
+  reasoningForModel: (modelId: string) => ChatReasoning | null;
   busy: boolean;
   error: string;
   onStart: (models: ComparisonModels) => void;
@@ -73,6 +78,10 @@ export function ComparisonDialog({
   const [ids, setIds] = useState([
     first,
     models.find((m) => m.id !== first)?.id ?? '',
+  ]);
+  const [reasoning, setReasoning] = useState<Array<ChatReasoning | null>>([
+    reasoningForModel(first),
+    reasoningForModel(models.find((m) => m.id !== first)?.id ?? ''),
   ]);
   const [values, setValues] = useState<ParameterValues[]>([
     parameterValuesFromRequest(parameters),
@@ -87,6 +96,7 @@ export function ComparisonDialog({
           onStart(
             ids.map((id, i) => ({
               providerModelId: id,
+              ...(reasoning[i] ? { reasoning: reasoning[i] } : {}),
               parameters: providerParameterRequest(
                 values[i] ?? {},
                 models.find((m) => m.id === id)?.parameterPolicy,
@@ -117,6 +127,11 @@ export function ComparisonDialog({
                     list.map((v, n) => (n === i ? e.target.value : v)),
                   );
                   setValues((list) => list.map((v, n) => (n === i ? {} : v)));
+                  setReasoning((list) =>
+                    list.map((v, n) =>
+                      n === i ? reasoningForModel(e.target.value) : v,
+                    ),
+                  );
                 }}
               >
                 {models.map((m) => (
@@ -126,6 +141,29 @@ export function ComparisonDialog({
                 ))}
               </select>
             </label>
+            <ReasoningControl
+              key={id}
+              scope="comparison"
+              model={models.find((m) => m.id === id) ?? {}}
+              parameters={providerParameterRequest(
+                values[i] ?? {},
+                models.find((m) => m.id === id)?.parameterPolicy,
+              )}
+              value={reasoning[i] ?? null}
+              disabled={busy}
+              onApply={(choice, defaults) => {
+                setReasoning((list) =>
+                  list.map((v, n) => (n === i ? choice : v)),
+                );
+                if (defaults)
+                  setValues((list) =>
+                    list.map((v, n) =>
+                      n === i ? parameterValuesFromRequest(defaults) : v,
+                    ),
+                  );
+                return Promise.resolve();
+              }}
+            />
             <details>
               <summary>이번 답변 설정</summary>
               <ProviderParameterFields

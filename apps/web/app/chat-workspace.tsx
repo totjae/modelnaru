@@ -35,6 +35,8 @@ import { ThemeToggle } from './theme-toggle';
 import { ChatDialog } from './chat-dialog';
 import { ChatTemplatePicker } from './chat-template-picker';
 import { ChatIcon } from './chat-icons';
+import { ReasoningControl } from './chat-reasoning-control';
+import type { ChatReasoning, ReasoningModel } from './chat-reasoning';
 import { mergeOlderMessagePage } from './chat-message-pagination';
 import { MessageCopyButton } from './message-copy-button';
 import {
@@ -52,7 +54,7 @@ import {
   type ParameterValues,
 } from './provider-parameter-fields';
 
-interface AllowedModel {
+interface AllowedModel extends ReasoningModel {
   isFavorite?: boolean;
   connectionName: string;
   displayName: string | null;
@@ -372,6 +374,11 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   });
   const [loadingOlderMessages, setLoadingOlderMessages] = useState(false);
   const [selectedModel, setSelectedModel] = useState('');
+  const [reasoningChoices, setReasoningChoices] = useState<
+    Record<string, ChatReasoning | null>
+  >({});
+  const reasoningForModel = (modelId: string) =>
+    reasoningChoices[`${selectedId}:${modelId}`] ?? null;
   const [mutating, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -1343,6 +1350,63 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       setBusy(false);
     }
   }
+  async function applyReasoning(
+    modelId: string,
+    reasoning: ChatReasoning | null,
+    defaults?: Record<string, unknown>,
+  ) {
+    if (!detail || !selectedId || busy || settingsDirty)
+      throw new Error('미적용 설정을 저장하거나 닫은 뒤 다시 시도하세요.');
+    const id = selectedId;
+    setBusy(true);
+    try {
+      if (defaults) {
+        const updated = await chatApi<ConversationSummary>(
+          `/api/conversations/${id}`,
+          {
+            method: 'PATCH',
+            body: {
+              generationParameters: defaults,
+              settingsRevision: detail.settingsRevision,
+            },
+          },
+        );
+        setDetail((value) =>
+          value?.id === id ? { ...value, ...updated } : value,
+        );
+        if (selectedRef.current === id)
+          setParameterValues(
+            parameterValuesFromRequest(updated.generationParameters),
+          );
+        await refreshConversations();
+      }
+      setReasoningChoices((current) => ({
+        ...current,
+        [`${id}:${modelId}`]: reasoning,
+      }));
+      setNotice(
+        reasoning
+          ? '커스텀 추론 설정을 적용했습니다.'
+          : '디폴트 추론 설정을 적용했습니다.',
+      );
+    } catch (cause) {
+      if (cause instanceof ChatApiError && cause.conversation) {
+        const latest = cause.conversation as ConversationSummary;
+        setDetail((value) =>
+          value?.id === id ? { ...value, ...latest } : value,
+        );
+        if (selectedRef.current === id) {
+          setSelectedModel(latest.defaultProviderModelId ?? '');
+          setParameterValues(
+            parameterValuesFromRequest(latest.generationParameters),
+          );
+        }
+      }
+      throw cause;
+    } finally {
+      setBusy(false);
+    }
+  }
   async function favoriteModel(model: PickerModel) {
     try {
       await chatApi(`/api/model-favorites/${model.id}`, {
@@ -1652,6 +1716,9 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
           content,
           attachmentIds: currentPendingAttachments.map((item) => item.id),
           parameters: detail.generationParameters,
+          ...(reasoningForModel(selectedModel)
+            ? { reasoning: reasoningForModel(selectedModel) }
+            : {}),
           providerModelId: selectedModel,
           settingsRevision: detail.settingsRevision,
         },
@@ -1681,6 +1748,9 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
           content: messageEdit.content,
           providerModelId: selectedModel,
           parameters: detail.generationParameters,
+          ...(reasoningForModel(selectedModel)
+            ? { reasoning: reasoningForModel(selectedModel) }
+            : {}),
           settingsRevision: detail.settingsRevision,
         },
       },
@@ -1740,6 +1810,9 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
         body: {
           providerModelId: selectedModel,
           parameters: detail.generationParameters,
+          ...(reasoningForModel(selectedModel)
+            ? { reasoning: reasoningForModel(selectedModel) }
+            : {}),
           settingsRevision: detail.settingsRevision,
         },
       },
@@ -2420,13 +2493,27 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                     ? '파일 처리 중…'
                     : `파일 추가 ${currentPendingAttachments.length}/10`}
                 </button>
-                <ModelPicker
-                  models={models}
-                  selected={selectedModel}
-                  disabled={busy}
-                  onSelect={(id) => void selectModel(id)}
-                  onFavorite={(model) => void favoriteModel(model)}
-                />
+                <div className="composer-model-controls">
+                  <ModelPicker
+                    models={models}
+                    selected={selectedModel}
+                    disabled={busy}
+                    onSelect={(id) => void selectModel(id)}
+                    onFavorite={(model) => void favoriteModel(model)}
+                  />
+                  <ReasoningControl
+                    key={`${selectedId}:${selectedModel}`}
+                    model={
+                      models.find((model) => model.id === selectedModel) ?? {}
+                    }
+                    parameters={detail.generationParameters}
+                    value={reasoningForModel(selectedModel)}
+                    disabled={busy || !selectedModel || settingsDirty}
+                    onApply={(reasoning, defaults) =>
+                      applyReasoning(selectedModel, reasoning, defaults)
+                    }
+                  />
+                </div>
                 <button
                   type="button"
                   className="composer-template-button"
@@ -2448,6 +2535,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                   type="button"
                   className="composer-compare"
                   aria-label="두 모델 비교"
+                  title="두 모델 비교"
                   disabled={
                     busy ||
                     comparisonNeedsChoice ||
@@ -2461,7 +2549,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                     setComparisonOpen(true);
                   }}
                 >
-                  비교
+                  <ChatIcon name="compare" />
                 </button>
                 {detail.activeJob ? (
                   <button
@@ -2524,6 +2612,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
           models={models}
           selectedModel={selectedModel}
           parameters={detail.generationParameters}
+          reasoningForModel={reasoningForModel}
           busy={mutating}
           error={error}
           onStart={(models) => void startComparison(models)}

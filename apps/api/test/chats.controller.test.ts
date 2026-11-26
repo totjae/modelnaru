@@ -30,6 +30,28 @@ const response = () => ({ setHeader: vi.fn() });
 const execution = {} as ChatExecutionService;
 
 describe('ChatsController', () => {
+  it('rejects custom reasoning on legacy synchronous endpoints rather than silently ignoring it', async () => {
+    const run = { execute: vi.fn(), regenerate: vi.fn() };
+    const controller = new ChatsController(
+      {} as ChatsService,
+      run as unknown as ChatExecutionService,
+    );
+    const id = principal.id;
+    const input = {
+      content: 'hello',
+      providerModelId: id,
+      parameters: {},
+      reasoning: { mode: 'openai-effort', value: 'high' },
+    };
+    await expect(
+      controller.message(id, input, request(), response() as never),
+    ).rejects.toBeInstanceOf(HttpException);
+    await expect(
+      controller.regenerate(id, id, input, request(), response() as never),
+    ).rejects.toBeInstanceOf(HttpException);
+    expect(run.execute).not.toHaveBeenCalled();
+    expect(run.regenerate).not.toHaveBeenCalled();
+  });
   it('loads the latest 50 active-path messages by default', async () => {
     const chats = { detail: vi.fn(() => Promise.resolve({ id: 'detail' })) };
     const controller = new ChatsController(

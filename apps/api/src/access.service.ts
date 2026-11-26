@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { reasoningProtocol } from './chat-reasoning.js';
 
 import { providerTemplateById } from './provider-catalog.js';
 import { providerParameterPolicy } from './provider-parameter-policy.js';
@@ -128,6 +129,7 @@ export class AccessService {
           ...model,
           ...(template
             ? {
+                reasoningProtocol: reasoningProtocol(template),
                 parameterPolicy: providerParameterPolicy(
                   template,
                   model.modelId,

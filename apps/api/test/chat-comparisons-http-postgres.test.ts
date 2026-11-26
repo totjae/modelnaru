@@ -92,6 +92,7 @@ describe('R4 comparison HTTP with isolated PostgreSQL and mock Provider', () => 
       const pending: ServerResponse[] = [];
       let calls = 0;
       const providerBodies: Array<{
+        reasoning_effort?: string;
         messages: Array<{ role: string; content: string }>;
       }> = [];
       let apiOutput = '';
@@ -307,8 +308,16 @@ describe('R4 comparison HTTP with isolated PostgreSQL and mock Provider', () => 
           content: 'same question 한글',
           settingsRevision: '1',
           models: [
-            { providerModelId: modelId, parameters: { maxOutputTokens: 64 } },
-            { providerModelId: modelB, parameters: { maxOutputTokens: 96 } },
+            {
+              providerModelId: modelId,
+              parameters: { maxOutputTokens: 64 },
+              reasoning: { mode: 'openai-effort', value: 'low' },
+            },
+            {
+              providerModelId: modelB,
+              parameters: { maxOutputTokens: 96 },
+              reasoning: { mode: 'openai-effort', value: 'high' },
+            },
           ],
         };
         const path = `/conversations/${conversation}/comparisons`;
@@ -437,6 +446,9 @@ describe('R4 comparison HTTP with isolated PostgreSQL and mock Provider', () => 
           () => providerBodies.length,
           (n) => n === 2,
         );
+        expect(
+          providerBodies.slice(0, 2).map((b) => b.reasoning_effort),
+        ).toEqual(['low', 'high']);
         expect(providerBodies[0]?.messages).toEqual(
           providerBodies[1]?.messages,
         );

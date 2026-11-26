@@ -1,5 +1,9 @@
 # ModelNaru API 상세 명세
 
+## UI-R 추론 조절 (2026-11-27, 구현·검증 완료)
+
+기본/커스텀 입력·보존·오류/검증 계약은 AI_INTEGRATION_SPEC.md의 UI-R 사용자 추론 조절 계약을 따른다. job·edit-jobs·regeneration-jobs의 optional reasoning 및 비교 models[].reasoning 추가; 잘못된 형식·범위는400 CHAT_INPUT_INVALID, protocol 불일치·출력 한도 충돌은 기존 규칙대로400 CHAT_PARAMETER_INVALID, 기존 인증/권한/idempotency/정원 보존. GET /api/models에는 reasoningProtocol 추가. 구형 동기 SSE endpoint는 reasoning 입력을400으로 거부한다.
+
 ## R4-COMPARE — 비교 API (2026-11-27, 구현·검증 완료)
 
 입출력·오류·보존 조건의 원장은 [CHAT_STATE_SPEC.md R4-COMPARE](./CHAT_STATE_SPEC.md)다. 사용자/게스트 소유 대화에 다음 endpoint를 추가했다. 관리자404, 모든 응답 no-store, mutation CSRF 필수다.

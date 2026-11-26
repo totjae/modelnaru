@@ -1,4 +1,5 @@
 'use client';
+import { useId } from 'react';
 
 export interface ParameterField {
   key: string;
@@ -191,6 +192,7 @@ export function ProviderParameterFields({
   unsetLabel?: string;
   resetKeys?: string[];
 }) {
+  const id = useId();
   if (!policy)
     return (
       <p className="parameter-hint">
@@ -220,12 +222,12 @@ export function ProviderParameterFields({
             className={`parameter-item${disabledReason ? ' parameter-item-disabled' : ''}`}
             key={field.key}
           >
-            <div className="parameter-title">
+            <label className="parameter-title" htmlFor={`${id}-${field.key}`}>
               {policy.profile === 'novelai' && field.key === 'thinkingBudget'
                 ? '추론 사용 (0: 끄기, 1: 켜기)'
                 : (parameterLabels[field.key] ?? field.key)}
-            </div>
-            <p>
+            </label>
+            <p id={`${id}-${field.key}-description`}>
               {policy.profile === 'novelai' && field.key === 'thinkingBudget'
                 ? '이 요청 형식에서는 추론 활성화 여부만 전송하며 토큰 예산은 지정하지 않습니다.'
                 : (descriptions[field.key] ??
@@ -258,6 +260,8 @@ export function ProviderParameterFields({
             )}
             {field.type === 'select' ? (
               <select
+                id={`${id}-${field.key}`}
+                aria-describedby={`${id}-${field.key}-description`}
                 value={value}
                 disabled={!configured || Boolean(disabledReason)}
                 onChange={(event) =>
@@ -275,6 +279,8 @@ export function ProviderParameterFields({
               </select>
             ) : field.type === 'string-list' ? (
               <textarea
+                id={`${id}-${field.key}`}
+                aria-describedby={`${id}-${field.key}-description`}
                 rows={3}
                 value={value}
                 disabled={!configured || Boolean(disabledReason)}
@@ -289,6 +295,8 @@ export function ProviderParameterFields({
               />
             ) : (
               <input
+                id={`${id}-${field.key}`}
+                aria-describedby={`${id}-${field.key}-description`}
                 type="number"
                 min={minimumOverrides[field.key] ?? field.minimum}
                 max={field.maximum}

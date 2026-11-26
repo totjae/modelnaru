@@ -1,4 +1,5 @@
 import { comparisonError } from './chat-comparisons.js';
+import { applyChatReasoning, type ChatReasoning } from './chat-reasoning.js';
 import { emptyCitations, mergeCitations } from './chat-citations.js';
 import { createHash } from 'node:crypto';
 
@@ -58,7 +59,12 @@ import { contextBudget } from './context-budget.js';
 import { TitleGenerationService } from './title-generation.service.js';
 
 interface StartInput {
-  comparison?: { providerModelId: string; parameters: ChatParameters };
+  comparison?: {
+    providerModelId: string;
+    parameters: ChatParameters;
+    reasoning?: ChatReasoning;
+  };
+  reasoning?: ChatReasoning;
   principal: AuthenticatedPrincipal;
   conversationId: string;
   kind: ChatJobKind;
@@ -95,6 +101,9 @@ function fingerprint(input: StartInput): Buffer {
           ? {
               comparison: {
                 providerModelId: input.comparison.providerModelId,
+                ...(input.comparison.reasoning
+                  ? { reasoning: input.comparison.reasoning }
+                  : {}),
                 parameters: Object.fromEntries(
                   Object.entries(input.comparison.parameters).sort(([a], [b]) =>
                     a.localeCompare(b),
@@ -114,6 +123,7 @@ function fingerprint(input: StartInput): Buffer {
         attachmentIds: input.attachmentIds,
         providerModelId: input.providerModelId,
         parameters: sortedParameters,
+        ...(input.reasoning ? { reasoning: input.reasoning } : {}),
         settingsRevision: input.settingsRevision,
       }),
     )
@@ -211,9 +221,16 @@ export class ChatJobsService
     principal: ChatPrincipal,
     providerModelId: string,
     values: ChatParameters,
+    reasoning?: ChatReasoning,
   ) {
     await this.access.assertModelAllowed(principal, providerModelId);
-    const runtime = await this.providers.resolve(providerModelId);
+    const prepared = applyChatReasoning(
+      await this.providers.resolve(providerModelId),
+      values,
+      reasoning,
+    );
+    const { runtime } = prepared;
+    values = prepared.parameters;
     const normalized = normalizeProviderParameters(
       runtime.template,
       runtime.modelId,
@@ -232,6 +249,14 @@ export class ChatJobsService
         normalized.maxOutputTokens,
       ).output,
     };
+    if (
+      runtime.reasoningConfig?.mode === 'anthropic-budget' &&
+      parameters.thinkingBudget !== undefined &&
+      parameters.thinkingBudget >= parameters.maxOutputTokens
+    )
+      throw new ProviderParameterValidationError(
+        'Thinking budget must be smaller than maximum output tokens.',
+      );
     return { runtime, parameters };
   }
 
@@ -257,12 +282,14 @@ export class ChatJobsService
       principal,
       input.providerModelId,
       input.parameters,
+      input.reasoning,
     );
     const second = input.comparison
       ? await this.prepareModel(
           principal,
           input.comparison.providerModelId,
           input.comparison.parameters,
+          input.comparison.reasoning,
         )
       : null;
     let slotAcquired = false;

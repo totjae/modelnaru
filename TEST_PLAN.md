@@ -1,5 +1,53 @@
 # ModelNaru 시험 계획·결과
 
+## UI-A 전체 디자인 시스템 대조·개선 (2026-11-27, 로컬 검증 완료)
+
+범위: DESIGN_SYSTEM의 현행 기준과 로그인·게스트·대화·비교·관리자 및 관련 모달을 대조했다. 시작 시점의 UI-R 미커밋 변경을 `tmp/design-system-audit/before`의 파일/해시로 보존하고 이번 변경만 별도로 검토했다. 기존 데이터·저장값·API·DB·권한·의존성·배포 환경은 이번 작업에서 변경하지 않았다. 운영 접속/배포·유료 Provider 호출 없이 빌드 Web과 loopback fixture로 검증한다.
+
+| 발견한 불일치 | 개선 결과 |
+| --- | --- |
+| 실제 조작/설명10~11px, 작은 버튼 글자, 과도한 제목/굵기 | UI14px·설명12px 이상, 화면 제목24~28px/모달20px, 일반 조작600 이하·보조 라벨500으로 정리; 대화 본문16px 보존 |
+| 로그인 모드·로그아웃·목록·닫기·체크박스 등의 작은 조작영역 | 최소44px 영역, 대화 제목행44px, 첨부 유지 label44px; 모델 선택도44px 미만 축소 금지 |
+| 컨트롤9~12px/모달12px 모서리·희미한 입력 경계 | 컨트롤8px·모달16px·카드12~16px, control-line과2px focus 규칙 적용 |
+| 선택된 행/모델 설명·게스트 안내 등 합성 배경에서 대비 부족 | 실제 배경 대비를 계산해 text-soft 또는 적절한 표면으로 교체; 기본 토큰64조합 점검과 별개로 검증 |
+| 관리자 메뉴 blur·중첩 행 카드·장식별 색상 | 매트 표면, 목록 구분선, 중립 로그 분류 라벨; 성공/경고/오류 의미색 유지 |
+| 모델/로그 필터 및 공통 파라미터의 label 누락 | 보이는 label, useId/aria-describedby 연결; placeholder만으로 이름을 제공하지 않음 |
+| 서로 다른 즐겨찾기/닫기 아이콘 | ChatIcon의20px·stroke1.6 선형 아이콘 재사용 |
+| 모바일 모델 메뉴의 과도한 빈 공간 | 내용 높이와 viewport 최대높이, 내부 스크롤 적용 |
+|1024px 양쪽 패널에서 모델 선택16px·추론 버튼 클릭 가림 |1024~1199px 양쪽 패널 상태의 작성 동작2행 배치, 실제 모델 선택 클릭 회귀 |
+|320px 긴 제목에서 상단 버튼 글자가 제목과 겹침 | 버튼 폭 유지·제목만 말줄임·8px 간격, 실제 label의 버튼 경계 내 포함 검사 |
+| reduced-motion에도0.01ms 전환이 남아 focus 측정 중간값 발생 | reduce에서 animation/transition 자체 제거, 실제 Tab focus2px/offset2px 확인 |
+
+공통 `apps/web/test/design-system-audit.mjs`는 실제 캡처 상태의 글자·조작 크기/굵기·대비·입력 경계·접근 가능한 이름·모서리·모달 높이·blur/gradient를 검사한다. 색은 alpha 및 조상 배경을 합성하며 유한 전환 완료 후 측정한다. 숨긴 파일 입력/보조 label과 DESIGN_SYSTEM이 예외로 정한 정적 showcase 그림은 제외한다. 비활성 컨트롤 대비도 제외한다. 화면별 중복 검출 수는 서로 다른 결함 수로 세지 않는다. 기본 실행은 불일치가 하나라도 있으면 실패하며 `MODELNARU_DESIGN_AUDIT=report`는 기준선 조사 때만 사용했다.
+
+검증 결과:
+
+- Web9파일40단위시험·typecheck·프로덕션 build 통과. 전체 `pnpm lint` 통과. 최초 전체 lint는 기존 `scripts/r4-deployment-smoke.mjs`에 TypeScript 규칙이 잘못 적용되어 중단됐다. 기존 JavaScript harness 설정에 이 파일 및 새 검사 파일을 등록해 해결했고 스크립트/검사 규칙/의존성은 변경하지 않았다. 변경 파일 Prettier 및 `git diff --check` 통과.
+- R3:51캡처158요청, 비교:16캡처57요청, N11:160캡처291요청 통과. 세 흐름의 캡처226상태 자동 디자인 불일치0건(관리자1장은 locator 잘라내기이므로 page 검사 집계 제외). 기존 편집·삭제·템플릿·검색/export·추론 기본/커스텀·비교·Provider/모델 CRUD·인증/권한 흐름의 기대값은 유지했다.
+- N10 확장 검사:56캡처150요청, 생성3/취소1/구독6·pageerror/외부요청/CSP 위반0 통과. light/dark320~2560px, 대화/설정/모델 메뉴, 제목·메시지 수가 긴 목록, 첨부10개·긴 입력·Markdown 표/코드·IME·SSE 재접속/취소·세션 만료/권한 오류,720×500 확대 reflow 및390×450 키보드 viewport를 검증했다. 네 흐름 합계283캡처/282자동 디자인 검사 상태에서 불일치0건이다. 기존1행 작성창/28px 제목행 기반 검사만 현행44px 및 모바일 모델·추론 별도 행 계약에 맞췄다. 클릭영역·위치·가로 넘침 검사는 더 직접적으로 추가했으며 실패를 숨기는 skip은 없다. visualViewport 이벤트로 높이가 갱신되기 전 측정하던 경합은 해당 CSS값 일치와2프레임 대기로 해결한다.
+- R3의 추가320×480/390×420/1440×480에서 모델 메뉴 영역/닫기·추론 적용 접근, 가로 넘침 없음, 네이티브 slider 키보드, Tab2px focus와 Escape 후 focus 복귀, reduced-motion의 전환/애니메이션/자동 스크롤 제거를 확인했다. 두 테마의 모바일·데스크톱 진입/로그/대화/비교·추론·모델 메뉴 캡처를 메인이 직접 확인했다. 추론 선택 배경 전체 너비도 회귀 검사로 고정했다.
+
+재현: 저장소 root에서 `pnpm --filter @modelnaru/web test`, `pnpm --filter @modelnaru/web typecheck`, `pnpm --filter @modelnaru/web build`, `pnpm lint`. 기존 Playwright 설치의 `index.mjs` 절대경로를 MODELNARU_BROWSER_MODULE에 지정한 뒤 `node apps/web/test/n10-browser.mjs`, `node apps/web/test/r3-browser.mjs`, `node apps/web/test/comparison-browser.mjs`, `pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs`. 실제 키나 DB 접속정보는 필요 없다. 결과/캡처는 ignored `tmp/ui-feedback/n10`, `tmp/ui-feedback/n11`, `tmp/r3-browser`, `tmp/comparison-browser`의 result.json/design-audit.json에 있으며 기준선은 `tmp/design-system-audit/baseline-*.json`에 남긴다. 브라우저/로컬 서버는 각 harness의 finally에서 종료한다.
+
+한계: 자동 검사와 대표 캡처 검토는 전체 WCAG 인증이 아니다. 실제 모바일 가상 키보드·OS/브라우저 확대·음성 화면 낭독기 전체 인수는 수행하지 않았으며 viewport 축소에 의한 reflow와 구분한다. 이 단계는 화면 변경만이므로 API 실DB/실 Provider 시험을 재실행하지 않았고 앞선 UI-R 결과를 유지한다. 새 제품 요구나 DB migration은 없으며 운영 반영은 별도 요청 시 기존 백업/배포 절차로 수행한다.
+
+## UI-R 디자인 시스템·사용자 추론 조절 (2026-11-27, 로컬 검증 완료)
+
+범위: DESIGN_SYSTEM.md의13개 분야, 비교 아이콘, 사용자 말풍선 최소140px, 작성창 모델 선택 오른쪽의 디폴트/커스텀 추론 게이지, 관리자 추론 허용 폼 제거. 원장 계약은 AI_INTEGRATION_SPEC/API_SPEC UI-R. 기존 모델 reasoning_config·대화 기본값·migration·dependency·운영 설정 보존이 인수 조건이다.
+
+- Web 단위9파일40시험, API 관련 단위3파일31시험, API/Web typecheck 및 build 통과. 첫 Web build는 Windows sandbox symlink EPERM에서 중단됐고 동일 명령의 권한 조정 후 성공했다. 제품/의존성 변경으로 우회하지 않았다. 변경 코드 lint/Prettier 검사 수행.
+- API 전체: 격리 PostgreSQL17+loopback SSH tunnel/합성 스키마/모의 Provider로65파일279시험 실행. 최초278통과/1실패는 신규 검사의 protocol 오류422 예상과 기존400 CHAT_PARAMETER_INVALID 계약의 불일치였다. 기존 mapError 계약을 확인하고400 및 정확한 오류 코드까지 검사하도록 보완했다. 해당 실제 HTTP/SSE1시험 재실행 통과(94.17초)로 총279시험 모두 통과했다. custom 전송값·동일 키/동일 canonical 입력 재사용·다른 추론값409·실행 snapshot·메시지 request_parameters·모델/대화 기본값 불변·접수 전 오류 시 job0을 확인했다. 추가 타입 정리 후 추론 단위7시험과 API typecheck/lint도 재통과했다.
+- 대화 브라우저: 실제 빌드Web+Edge+loopback 모의 API,40캡처158요청, pageerror0/외부요청0. dark/light320/390/767/768/1023/1024/1440에서 짧은 ‘안녕’ 말풍선이 세44px버튼 폭을 수용하고, 모델·추론 순서/정렬·가로 넘침 없음 확인. 비교 SVG, 기본값 저장 실패 시 선택 보존/재시도, 커스텀 전환/키보드 Home·End·방향키/aria-valuetext·Escape·focus 복귀, 새로고침 시 디폴트 복귀, 재생성 요청 override와 기존 기본값 보존, 기존 편집·삭제·템플릿·검색·export·게스트 회귀 통과.
+- 비교 브라우저:16캡처57요청, pageerror0/외부요청0. 중첩 추론창 닫기 후 비교 창 유지, A=none/B=max 독립 요청값, 대화 기본값 불변, 기존 비교 취소/재확인/모바일 탭/선택/중지 회귀 통과.
+- 관리자 브라우저:144캡처290요청 통과. 추론 허용 폼 없음 및 기존 저장 reasoningConfig 불변, Provider/커스텀 모델 CRUD·모델 필터·이미지 checkbox 등 기존 흐름 유지. dark390 관리자/짧은 메시지, dark320 추론창, light1440 추론창을 육안 확인했다.
+
+재현 위치는 저장소 root. `pnpm --filter @modelnaru/web test`, API/Web `typecheck`/`build`; 격리 시험 DB 환경변수에서 `pnpm --filter @modelnaru/api exec vitest run --silent=true --maxWorkers=2`. 브라우저는 MODELNARU_BROWSER_MODULE을 기존 Playwright 설치 경로로 지정하고 `node apps/web/test/r3-browser.mjs`, `node apps/web/test/comparison-browser.mjs`, `pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs`. 결과는 ignored `tmp/ui-r/`, `tmp/r3-browser/result.json`, `tmp/comparison-browser/result.json`, `tmp/ui-feedback/n11/result.json`에 있으며 실제 키/운영 DB URL을 기록하지 않는다.
+
+정리: 시험 전용 컨테이너의 ID/이름/라벨 및 SSH tunnel 명령을 대조한 뒤 컨테이너·익명 볼륨·터널·임시 접속정보 파일을 제거했다. 운영4서비스healthy 유지, 기존 migration/lockfile/배포 설정 변경 없음. Markdown 링크 검사는 코드 블록 안의 문서 등록 예시를 제외해 통과했다.
+
+한계: 실제 유료 Provider의 모든 모델·추론 enum 지원, 실기기/음성 보조기술 전체 인수는 미실행이다. 잘못된 값은 접수 전에 거부하고 실제 모델이 지원하지 않는 값은 Provider 실패로 표시하며 자동 재호출하지 않는다. 이번 변경의 운영 배포는 수행하지 않았다.
+
+
 ## R4 운영 배포·백업·사후 검증 완료 (2026-11-27)
 
 사용자의 기존 데이터·설정 보존 배포 요청으로 실행했다. 제품 release `da34e33aeaa0a13a774ef47c8e524885c616bb9c`, 대상 `/home/totquf4171/modelnaru-git`/Compose `modelnaru-git`, 공개 주소 `https://chat.mihoservice.xyz`. 기준674dfaf/migration21에서 추가0022~0028을 적용했고 API/Web만 교체했다. PostgreSQL 컨테이너 ID·host Nginx/인증서/도메인·운영 설정은 유지했다. 아래 이전 미배포 기록은 당시 상태다.

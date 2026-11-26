@@ -1,6 +1,7 @@
 // Run from the repository root with MODELNARU_BROWSER_MODULE pointing to an
 // existing playwright/index.mjs. Uses only a loopback fixture API and built Web.
 import assert from 'node:assert/strict';
+import { installDesignAudit } from './design-system-audit.mjs';
 import { createServer, request as httpRequest } from 'node:http';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -16,6 +17,23 @@ const screenshots = [];
 async function capture(options) {
   await page.screenshot(options);
   screenshots.push(options.path);
+}
+async function resize(viewport) {
+  await page.setViewportSize(viewport);
+  // The application follows visualViewport resize events for keyboard height.
+  // Wait for that event-driven CSS variable before measuring layout.
+  await page.waitForFunction(
+    () =>
+      parseFloat(
+        document.documentElement.style.getPropertyValue('--chat-viewport'),
+      ) === (window.visualViewport?.height ?? innerHeight),
+  );
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      ),
+  );
 }
 await mkdir(output, { recursive: true });
 const listen = (server) =>
@@ -406,6 +424,7 @@ try {
     { name: 'modelnaru_csrf', value: 'fixture-csrf', url: origin },
   ]);
   page = await context.newPage();
+  const designAudit = installDesignAudit(page, output);
   page.setDefaultTimeout(12000);
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('request', (req) => {
@@ -881,7 +900,7 @@ try {
     assert.notEqual(actionColors.secondary, actionColors.primary);
     await composer.fill('');
     for (const width of [320, 390, 768, 1023, 1024, 1280, 1440, 1920, 2560]) {
-      await page.setViewportSize({ width, height: 900 });
+      await resize({ width, height: 900 });
       if (width < 768)
         await page.locator('.chat-main').waitFor({ state: 'visible' });
       if (width >= 768 && (await page.locator('.chat-sidebar').isHidden()))
@@ -916,14 +935,24 @@ try {
           main: rect('.chat-main'),
           composer: rect('.composer'),
           picker: rect('.model-picker-trigger'),
+          reasoning: rect('.composer .reasoning-trigger'),
           send: rect('.composer-actions > button:last-child'),
+          actions: [
+            ...document.querySelectorAll('.composer-actions > button'),
+          ].map((el) => el.getBoundingClientRect().toJSON()),
           cards: [...document.querySelectorAll('.conversation-list-item')]
             .filter((el) => el.getClientRects().length)
-            .map((el) => el.getBoundingClientRect().height),
+            .map((el) => ({
+              rect: el.getBoundingClientRect().toJSON(),
+              controls: [...el.querySelectorAll('button')].map((button) =>
+                button.getBoundingClientRect().toJSON(),
+              ),
+            })),
         };
       });
       assert(
-        metrics.composer.height <= 160 && metrics.composer.height >= 120,
+        metrics.composer.height <= (width < 768 ? 204 : 160) &&
+          metrics.composer.height >= 120,
         `compact composer ${width}: ${metrics.composer.height}`,
       );
       assert(
@@ -933,10 +962,38 @@ try {
         ) <= 1,
       );
       assert(
-        metrics.picker.right <= metrics.send.x &&
-          Math.abs(metrics.picker.y - metrics.send.y) <= 1,
+        metrics.reasoning.left >= metrics.picker.right &&
+          Math.abs(metrics.picker.y - metrics.reasoning.y) <= 1 &&
+          (width < 768
+            ? metrics.send.y >= metrics.picker.bottom
+            : metrics.reasoning.right <= metrics.send.x &&
+              Math.abs(metrics.picker.y - metrics.send.y) <= 1),
       );
-      assert(metrics.cards.every((height) => height >= 88 && height <= 96));
+      assert(
+        metrics.actions.every(
+          (r) =>
+            r.width >= 44 &&
+            r.height >= 44 &&
+            r.left >= metrics.composer.left &&
+            r.right <= metrics.composer.right &&
+            r.bottom <= metrics.composer.bottom,
+        ),
+      );
+      assert(
+        metrics.cards.every(
+          ({ rect, controls }) =>
+            rect.height >= 104 &&
+            rect.height <= 112 &&
+            controls.every(
+              (r) =>
+                r.width >= 44 &&
+                r.height >= 44 &&
+                r.left >= rect.left &&
+                r.right <= rect.right &&
+                r.bottom <= rect.bottom,
+            ),
+        ),
+      );
       if (width < 768) {
         const box = await page.locator('.composer').boundingBox();
         assert(
@@ -1009,7 +1066,7 @@ try {
       await page.getByRole('button', { name: '설정 닫기' }).click();
     }
   }
-  await page.setViewportSize({ width: 1024, height: 900 });
+  await resize({ width: 1024, height: 900 });
   await page.getByRole('button', { name: '설정', exact: true }).click();
   await page.getByLabel('대화 제목', { exact: true }).fill('경계 이동 초안');
   const settingsBody = page.locator('.settings-modal-body');
@@ -1017,7 +1074,7 @@ try {
     el.scrollTop = 100;
   });
   for (const width of [1023, 1024, 1023, 1024]) {
-    await page.setViewportSize({ width, height: 900 });
+    await resize({ width, height: 900 });
     await page.waitForTimeout(100);
     const state = await page
       .locator('.chat-settings-drawer')
@@ -1039,7 +1096,7 @@ try {
   }
   await page.getByRole('button', { name: '설정 닫기' }).click();
   await page.getByRole('button', { name: '버리고 이동' }).click();
-  await page.setViewportSize({ width: 390, height: 650 });
+  await resize({ width: 390, height: 650 });
   await page.getByRole('button', { name: '설정', exact: true }).click();
   await page.getByRole('button', { name: '전송 기록', exact: true }).click();
   await page
@@ -1062,9 +1119,9 @@ try {
       .evaluate((element) => element === document.activeElement),
     true,
   );
-  await page.setViewportSize({ width: 1440, height: 1000 });
+  await resize({ width: 1440, height: 1000 });
   // 200% browser zoom reflow equivalent: halve the available CSS viewport.
-  await page.setViewportSize({ width: 720, height: 500 });
+  await resize({ width: 720, height: 500 });
   assert(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -1080,7 +1137,7 @@ try {
       ),
     'composer clipped at 200% reflow',
   );
-  await page.setViewportSize({ width: 390, height: 450 });
+  await resize({ width: 390, height: 450 });
   assert(
     await page
       .locator('.composer')
@@ -1098,13 +1155,13 @@ try {
   conversations[1].title = longTitle;
   conversations[1].messageCount = 123456789;
   conversations[1].defaultProviderModelId = 'm2';
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await resize({ width: 1440, height: 900 });
   await page.reload();
   await composer.waitFor();
   const card = page.locator('.conversation-list-item').filter({
     has: page.getByRole('button', { name: longTitle, exact: true }),
   });
-  assert((await card.boundingBox()).height <= 96);
+  assert((await card.boundingBox()).height <= 112);
   assert.equal(
     await card
       .getByRole('button', { name: longTitle, exact: true })
@@ -1147,7 +1204,7 @@ try {
   );
   await composer.fill(Array(15).fill('긴 메시지의 여러 줄').join('\n'));
   for (const width of [320, 390, 768, 1024, 1440, 2560]) {
-    await page.setViewportSize({ width, height: 600 });
+    await resize({ width, height: 600 });
     if (width < 768 && (await page.locator('.chat-main').isHidden()))
       await page.getByRole('button', { name: '대화로 돌아가기' }).click();
     assert(
@@ -1186,7 +1243,7 @@ try {
     conversations.some((c) => c.id === 'b'),
     'cancelled deletion must preserve conversation',
   );
-  await page.setViewportSize({ width: 390, height: 450 });
+  await resize({ width: 390, height: 450 });
   sessionExpired = true;
   await page.locator('.model-picker-trigger').click();
   await page.getByRole('button', { name: 'fixture-model 즐겨찾기' }).click();
@@ -1205,6 +1262,7 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual(cspViolations, []);
+  designAudit.finish();
   await writeFile(
     resolve(output, 'result.json'),
     JSON.stringify(

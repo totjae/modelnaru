@@ -1,5 +1,68 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-D 운영 배포 실행 계약 (2026-11-27, 사용자 승인)
+
+사용자가 UI-R/UI-A 개선을 기존 데이터·설정 보존, 사전 백업, 사후 정상 동작 검증 조건으로 배포하도록 승인했다. 이전 운영 미반영 조건을 이번 배포에 한해 대체한다. 메인이 배포·보존 판단을 직접 수행한다. 기준은 로컬/서버 HEAD abc97b8, 서버 tracked clean·4서비스 healthy·migration28이며 정확한 상태는 실행 때 재확인한다. 운영 root /home/totquf4171/modelnaru-git, SSH mihoservice_server, HTTPS chat.mihoservice.xyz, 기존 PostgreSQL 컨테이너·설정·키·첨부·Nginx·인증서·포트는 보존한다. 새 migration/의존성 변경은 없다.
+
+생성 허용 scripts/deploy-ui.py, scripts/ui-deployment-smoke.mjs, scripts/ui-deployment-browser.mjs. 검증된 R4 배포/무료 smoke 도구를 재사용하되 별도 UI-D 상태/rollback tag/builder/fixture 이름으로 충돌을 피하고, 기존28 migration 바이트/checksum 일치 및 추론 override/원래 설정 보존·실제 배포 UI를 추가 검증한다. 수정 허용 문서 README, DEPLOYMENT_RUNBOOK, DEPLOYMENT_PROFILE, IMPLEMENTATION_PLAN, IMPLEMENTATION_STATUS, HANDOFF, TEST_PLAN, AGENTS(신규 도구 설명은 기존 문서에 등록), eslint.config.mjs(새 JavaScript 검증 스크립트의 기존 규칙 등록만). 제품 코드 추가 변경은 결함 원인과 범위를 먼저 기록한다. 원래 UI-R/UI-A 미커밋 파일은 전부 보존하고 릴리스로 commit한다. 비밀값 없는 tracked code archive/bundle만 새 /tmp/modelnaru-ui-deploy-* 폴더에 전송한다.
+
+순서: 사전 범위/로컬 검증→release 고정→서비스 실행 상태에서 제한 builder Linux API/Web/admin build→유휴/maintenance lock·앱 중지→backup/checksum/격리restore→원래 모든 행/설정/첨부 snapshot→Git ff-only·동일28 migration 검증→API/Web만 no-deps 교체→health/HTTPS→임시 fixture를 통한 무료 API/실브라우저 smoke→fixture/시험자원 정리→원본보존 확인/문서화. 각 선행 검증이 성공한 뒤 다음 단계로 진행한다. DB 교체·init/reset·키 재발급·기존 계정 변경·유료 Provider 호출은 금지한다. smoke는 무작위 새 사용자/키 없는 로컬 mock Provider만 사용하며 임시 자격증명은 서버0700/0600 파일과 브라우저 메모리에만 두고 출력하지 않는다. 브라우저 검사 후 정확한 fixture UUID를 정리한다. 실패는 서비스를 안전한 상태로 유지하며 백업과 rollback 이미지를 보존해 원인을 해결한다. 완료는 백업 복원 가능·보존 대조·서비스/정상 기능 검증·자원 정리와 최종 인계다.
+
+보조 code_light는 지정한4개 로컬 브라우저 결과/디자인 보고서의 수치와 migration/lockfile/환경 경로 Git 변경 여부만 읽기 전용으로 집계한다. 서버/비밀값/파일 수정은 금지하며 배포·원인 판단은 메인이 맡는다.
+
+## UI-A 전체 디자인 시스템 대조·개선 (2026-11-27, 구현·검증 완료)
+
+완료 결과: 아래 계약의 수정과 검증을 종료했다. Web40시험·타입/빌드·전체 lint·브라우저283캡처/282상태 디자인 검사 불일치0건. 기준선/실패 원인과 보완/검증 범위·한계는 TEST_PLAN UI-A에 기록했다. 이전 미커밋 변경을 보존했고 운영 배포는 수행하지 않았다.
+
+선행: UI-R 구현/검증 완료, 미커밋 소스·문서 전부 보존. 메인은 전체 화면/상태와 computed style을 조사하고 원인·수정·검증·최종 판단을 맡는다. 목표는 DESIGN_SYSTEM.md의13개 분야와 실제 로그인/게스트/대화/비교/관리자 화면 사이의 불일치 제거다. API/DB/권한/저장값/의존성/배포 환경은 변경하지 않는다. 운영 배포·유료 Provider 호출은 범위 밖이다.
+
+점검·문서 허용: IMPLEMENTATION_PLAN.md, IMPLEMENTATION_STATUS.md, HANDOFF.md, TEST_PLAN.md, WEB_UI_SPEC.md, DESIGN_SYSTEM.md(규칙 완화가 아닌 적용 명확화/검증 범위 기록), AGENTS.md(새 문서 등록 필요 시). 시험 허용: apps/web/test/n11-browser.mjs, r3-browser.mjs, comparison-browser.mjs; 신규 공통 검사 apps/web/test/design-system-audit.mjs. 제품 수정은 조사 후 아래 정확한 파일·규칙을 추가하고 시작한다. 시작 snapshot/해시는 ignored tmp/design-system-audit/before에 보존한다.
+
+제한 작업 계약: 보조 code_light는 DESIGN_SYSTEM 색상 표와 styles.css의 root/light/dark 토큰 및 control-line 선언만 읽어 대비 수치를 산출한다. 파일 수정·추가, 서비스/키 접근, 패키지/환경 변경 금지. 일반 본문/강조색 위 글자4.5:1, 컨트롤 경계3:1 비교를 표로 보고하고 실제 적용 여부는 메인이 확인한다. 토큰 파싱 불가 시 추측하지 말고 해당 조합만 미검증 보고한다.
+
+검증 순서: 기존 화면별 harness에 실제 렌더링 검사 추가→기준선 불일치 기록→공통 원인 수정→해당 화면 재검증→전체 Web 단위/typecheck/build/lint 및 로그인·게스트/대화/비교/관리자 브라우저 회귀. light/dark·320~1440 경계·저높이/확대·키보드/reduced-motion 포함. 완료는 불일치 해결과 문서 결과 일치, 중단은 기존 기능/데이터 보존을 해칠 원인 발견 또는 재현 불가능한 검사 환경이며 미검증을 성공으로 기록하지 않는다.
+
+
+### UI-A 수정 계약 (기준선 실제 화면 확인 후)
+
+최종 범위 보완: 기존 n10-browser.mjs도 공통 디자인 검사를 연결해 첨부·스트리밍·Markdown 표/코드·좁은 높이/IME 흐름을 검증한다. 수정 허용은 검사 연결과 현재 DOM의 동일 동작을 가리키는 selector 보완뿐이다. 기존 동작 기대/보안 검사는 완화하지 않는다.
+
+N10 현행 기준 보완: 기존 N10의 작성창 무조건1행/최대160px 검사는 UI-R 이후 모델+추론 묶음을 모바일에서 별도44px행으로 두는 DESIGN_SYSTEM §7/§11과 충돌한다. 모바일은 기존 상한에 추가 행44px만 반영하고, 모델·추론 같은 줄/다른 버튼 둘째 줄/각44px/작성창 안 포함을 좌표로 검사한다. 실제 첨부 유지 checkbox label 높이18px도 발견해 styles.css에서44px로 수정한다.
+
+같은 N10의 대화목록 높이88~96px은 제목 조작행28px에 기반한 과거 기준이다. UI-A의44px 조작행2개와 기존 상하8px 여백을 보존하면104px+테두리가 필요하다. 목록은104~112px 상한과 버튼별44px/영역 내 포함을 함께 검증하며 클릭영역을 축소해 과거 검사에 맞추지 않는다.
+
+N10 실제 결함 보완:1024px에서 양쪽 패널을 모두 열면 모델 선택 폭16px로 압축되어 추론 버튼이 클릭을 가렸다. CSS의 모델 grid 최소44px를 보장하고1024~1199px 양쪽 패널 상태에 모바일과 같은2행 배치를 적용한다. DESIGN_SYSTEM §11의 실제 가용폭 기준으로 명시하며 자동 검사의 기준값을 낮추지 않는다.
+
+N10 측정 안정화: viewport 변경 직후 기존 visualViewport resize handler가 CSS 높이를 갱신하기 전에 측정하는 경합을 확인했다(실패 직후 캡처는 정상450px 안에 위치). harness에서 해당 CSS 변수/viewport 일치와2개 프레임을 기다린 뒤 원래 경계 검사를 수행한다. 타임아웃/경계값 완화나 제품 높이 처리 변경은 없다.
+
+N10 최종 캡처의 긴 제목/320px에서 toolbar 버튼 글자가 축소된 버튼 밖으로 튀어 제목과 겹침을 확인했다. styles.css에서 toolbar 버튼 축소를 막고 제목 영역만 가용폭에서 말줄임하며8px 간격을 사용한다. 공통 검사에 실제 버튼 label의 경계 내 포함을 추가한다.
+
+검사 등록 허용: eslint.config.mjs의 기존 JavaScript harness 목록에 design-system-audit.mjs를 추가한다. 전체 lint 실행에서 기존 scripts/r4-deployment-smoke.mjs도 같은 목록에서 누락되어 TypeScript parser 정보 없이 await-thenable이 실행되는 오류를 확인했다. 이 파일도 기존 JavaScript 검사 설정에 등록하며 스크립트 내용·기존 규칙·의존성은 변경하지 않는다. 모바일 모델 메뉴의 화면 높이를 강제하던 inset은 내용 높이와 최대 가용 높이로 제한해 짧은 목록의 빈 공간을 제거한다. 추가 검증은 낮은 viewport와 reduced-motion·실제 키보드 focus 측정이며 물리 기기/OS 확대 검증과 구분한다.
+
+수정 허용: apps/web/app/styles.css(공통 글자 최소/44px영역/8px컨트롤·16px모달/매트표면·대비/경계·focus·줄바꿈), chat-icons.tsx(공통 별 아이콘), chat-model-picker.tsx(기존 별SVG 재사용·검색/필터 label), admin-log-viewer.tsx(필터 label·닫기 공통 아이콘), provider-parameter-fields.tsx(실제 검사에서 이름 없는 공통 파라미터 input/select/textarea 확인: useId로 보이는 제목 label·설명을 해당 필드와 연결). 기존 동작/API 호출/저장값은 유지한다. 메인은 CSS·레이아웃 수정과 검증을 직접 수행한다. 추가 발견으로 다른 제품 파일이 필요하면 원인/범위를 먼저 기록한다.
+
+code_light의 다음 단순 수정은 styles.css의 지정된 설명글자 선언만12px로 바꾸는 작업이다. 허용 원본 줄 번호152,759,1198,1243,1267,1295,1312,1335,1401,1462,1549,1740,2263,2311,2395,2402,2528,2575,2754,2973,3024,3149,3228이며 값이10/11px임을 확인한 경우만 수정한다. 다른 선언/파일/공통 동작/환경 변경 금지, 기대값이 다르면 해당 위치를 멈추고 보고한다. 메인은 같은 CSS를 워커 완료 전 편집하지 않고 결과 diff와 브라우저를 검증한다.
+
+## UI/UX 디자인 시스템·작성창 개선 (2026-11-27, 구현·검증 완료)
+
+사용자 요청: 현행 콘셉트의13개 분야 DESIGN_SYSTEM 작성→불일치 개선→비교아이콘→사용자 말풍선 최소너비→모델 옆 기본/커스텀 추론 게이지. 담당 메인. 선행 운영 R4배포/검증 완료, 시작 HEADabc97b8 및 clean. 기존 데이터/설정/의존성/인증 보존, 실키 호출·운영 자동재배포 금지.
+
+1단계 문서/시각: 생성 DESIGN_SYSTEM.md; 수정 AGENTS.md, WEB_UI_SPEC.md, IMPLEMENTATION_PLAN.md, IMPLEMENTATION_STATUS.md, HANDOFF.md, TEST_PLAN.md. 구현 허용 apps/web/app/styles.css, chat-icons.tsx, chat-workspace.tsx. 검증 보완 허용 apps/web/test/r3-browser.mjs, comparison-browser.mjs, n11-browser.mjs. 디자인 원장은 DESIGN_SYSTEM, 화면 동작은 WEB_UI_SPEC. 기존 컴포넌트/네이티브 컨트롤 재사용, 불필요한 전역CSS 재작성·패키지 추가 금지. 색/포커스/target·짧은/긴 메시지·dark/light·경계 폭·기존대화/비교/관리자 회귀를 직접 검증한다.
+
+2단계 추론: 사용자의 커스텀 범위 답변 및 현재 API 흐름 조사 후 정확한 추가 파일/API 계약을 아래 확정하고 구현한다. 미정인 요청 형식이나 저장 범위를 추측한 하위 작업 배정 금지. 기본/커스텀 전환이 기존 설정을 지우지 않아야 한다. 추론 capability와 실제 지원은 구분하고 잘못된 값/형식은 요청 경계에서 거부한다. 완료조건은 문서·타입/빌드/관련자동시험·실제브라우저 회귀 종료 및 검증 한계 기록이다.
+
+### 추론 조절 추가 실행 계약 (UI-R)
+
+해석: 관리자 모델별 허용 설정 UI를 제거하되 기존 reasoning_config/API/DB는 보존한다. 기본 경로는 기존 정책/대화 generationParameters를 그대로 사용하고, 커스텀은 명시적 job 요청의 reasoning 필드로만 우회한다. UI 커스텀 선택은 현재 작업공간 메모리에서 대화ID+모델ID별 유지하며 새로고침/로그아웃 시 기본으로 돌아간다. 기본 값 조절은 기존 revision PATCH로 저장한다. 이 보존 차이는 UI에 짧게 안내한다. 커스텀 지원을 실제 모델 지원 보증으로 표시하지 않는다.
+
+수정 허용 추가: apps/web/app/provider-manager.tsx, model-reasoning-form.tsx, chat-comparison.tsx; apps/api/src/access.service.ts, chats.controller.ts, chat-jobs.service.ts. 생성 허용 apps/web/app/chat-reasoning.ts, chat-reasoning-control.tsx 및 apps/web/test/chat-reasoning.test.ts; apps/api/src/chat-reasoning.ts 및 apps/api/test/chat-reasoning.test.ts. 기존 테스트 수정 허용 apps/api/test/chats.controller.test.ts, chat-jobs-http-postgres.test.ts, chat-comparisons-http-postgres.test.ts; 앞서 지정한 web브라우저3개. 명세 수정 허용 API_SPEC.md, AI_INTEGRATION_SPEC.md, CHAT_STATE_SPEC.md, PROVIDER_REGISTRATION_SPEC.md, PROVIDER_CONTRACT_TESTS.md, DATABASE_SCHEMA.md(기존snapshot 재사용 기록만), DESIGN_SYSTEM.md, DECISIONS.md, README.md(사용자 추론 조절 사용법) 및 위 상태/인계문서.
+
+입력 계약: job/수정/재생성의 optional reasoning={mode,value,tokenParameter?}, 비교 각models 원소에도 동일. 모드는 openai-effort/gemini-level/gemini-budget/anthropic-adaptive/anthropic-budget/novelai-toggle; protocol와 enum/정수 범위를 서버가 검증한다. 잘못된 mode/범위는400 CHAT_INPUT_INVALID, protocol/출력한도 충돌은 기존400 CHAT_PARAMETER_INVALID이며 job/과금예약 전 거부. 임의 JSON/body/key/endpoint는 허용하지 않는다. 출력한도/권한/동시성/파일/SSRF는 기존 검증 유지. 커스텀의 상충 reasoning/sampling 항목만 요청 복사본에서 제거하며 기존 저장값은 유지한다. effective reasoning config는 기존 job model_reasoning_snapshot, effective 값은 기존 request_parameters에 기록한다. idempotency fingerprint에 override를 포함한다. DB migration/의존성/운영 config 변경 없음.
+
+단계: 디자인/레이아웃 타입 검사→UI-R 경계/실제adapter payload 단위시험·API타입/build→Web 전체시험/build 및기존브라우저 확장→격리HTTP실DB 회귀→문서 완료. 실패/미검증을 통과로 기록하지 않는다. 운영/유료호출은 수행하지 않는다.
+
+완료: 시각 기준 작성/적용, 추론 요청/UX 구현, 관련 검증·문서 인계와 임시 자원 정리를 종료했다. 구체적 결과는 TEST_PLAN UI-R이다. 다음 작업은 사용자 피드백 또는 명시 운영 배포 요청이다.
+
 ## R4 운영 배포 실행 계약 (2026-11-27, 사용자 승인·검증 완료)
 
 사용자가 기존 데이터/설정 유지·배포 전 백업·배포 후 정상 동작 검증을 명시 승인했다. 이전 운영 미반영/승인 전 조건을 이 작업에 한해 대체한다. 메인 직접 수행, 서버 mihoservice_server, 확인된 root `/home/totquf4171/modelnaru-git`, project `modelnaru-git`, public `https://chat.mihoservice.xyz`, 기존 loopback32432·PostgreSQL 컨테이너/데이터/설정/키·Nginx/인증서 유지. 시작 HEAD 로컬/서버674dfaf, 서버 tracked tree clean, migration21·4서비스healthy·유휴 확인.

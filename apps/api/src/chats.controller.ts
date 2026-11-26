@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 
 import { ChatExecutionService } from './chat-execution.service.js';
+import { parseChatReasoning, type ChatReasoning } from './chat-reasoning.js';
 import {
   ChatMessageStateError,
   ChatMessageEditError,
@@ -429,18 +430,26 @@ function parseParameters(value: unknown): ChatParameters | undefined {
 function parseMessage(
   body: unknown,
   allowEmpty = false,
+  allowReasoning = false,
 ):
   | {
       attachmentIds: string[];
       content: string;
       parameters: ChatParameters;
       providerModelId: string;
+      reasoning?: ChatReasoning;
     }
   | undefined {
   const input = recordBody(body);
   if (!input || typeof input.content !== 'string') return undefined;
   const content = input.content.trim();
   const parameters = parseParameters(input.parameters);
+  const reasoning =
+    input.reasoning === undefined
+      ? undefined
+      : parseChatReasoning(input.reasoning);
+  if (input.reasoning !== undefined && (!allowReasoning || !reasoning))
+    return undefined;
   const attachmentIds =
     input.attachmentIds === undefined ? [] : input.attachmentIds;
   if (
@@ -464,15 +473,29 @@ function parseMessage(
     content,
     parameters,
     providerModelId: input.providerModelId,
+    ...(reasoning ? { reasoning } : {}),
   };
 }
 
 function parseRegeneration(
   body: unknown,
-): { parameters: ChatParameters; providerModelId: string } | undefined {
+  allowReasoning = false,
+):
+  | {
+      parameters: ChatParameters;
+      providerModelId: string;
+      reasoning?: ChatReasoning;
+    }
+  | undefined {
   const input = recordBody(body);
   if (!input) return undefined;
   const parameters = parseParameters(input.parameters);
+  const reasoning =
+    input.reasoning === undefined
+      ? undefined
+      : parseChatReasoning(input.reasoning);
+  if (input.reasoning !== undefined && (!allowReasoning || !reasoning))
+    return undefined;
   if (
     typeof input.providerModelId !== 'string' ||
     !UUID.test(input.providerModelId) ||
@@ -480,7 +503,11 @@ function parseRegeneration(
   ) {
     return undefined;
   }
-  return { parameters, providerModelId: input.providerModelId };
+  return {
+    parameters,
+    providerModelId: input.providerModelId,
+    ...(reasoning ? { reasoning } : {}),
+  };
 }
 
 @Controller('conversations')
@@ -1103,8 +1130,8 @@ export class ChatJobsController {
     const raw = recordBody(body);
     const settingsRevision = raw?.settingsRevision;
     const parsed = regeneration
-      ? parseRegeneration(body)
-      : parseMessage(body, editing);
+      ? parseRegeneration(body, true)
+      : parseMessage(body, editing, true);
     if (
       !key ||
       !IDEMPOTENCY_KEY.test(key) ||
@@ -1147,7 +1174,7 @@ export class ChatJobsController {
         (model) =>
           !model ||
           Object.keys(model).some(
-            (k) => !['providerModelId', 'parameters'].includes(k),
+            (k) => !['providerModelId', 'parameters', 'reasoning'].includes(k),
           ),
       )
     )
@@ -1162,7 +1189,7 @@ export class ChatJobsController {
       key,
       false,
     );
-    const second = parseRegeneration(models[1]);
+    const second = parseRegeneration(models[1], true);
     const message = first.parsed as NonNullable<
       ReturnType<typeof parseMessage>
     >;

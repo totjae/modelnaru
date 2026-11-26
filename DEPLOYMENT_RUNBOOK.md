@@ -1,5 +1,17 @@
 # ModelNaru 배포 실행서
 
+## UI-D 개선 배포 절차 (2026-11-27)
+
+UI-R/UI-A는 API/Web을 함께 교체하되 기존28 migration·설정·키·데이터를 유지한다. 사용자 배포 승인 후 적용하며 DB/init/reset 및 실키 Provider 호출은 없다. 정확한 진행/완료 상태는 IMPLEMENTATION_STATUS와 TEST_PLAN UI-D를 따른다.
+
+실행 위치/조건: SSH mihoservice_server의 기존 /home/totquf4171/modelnaru-git, Docker/Git/Python3 권한, tracked clean·기준abc97b8, 서비스healthy 및 유휴. 검증한 릴리스의 tracked archive와 baseline 이후 bundle만 새 /tmp/modelnaru-ui-deploy-20261127/release 및 상위 release.bundle에 전송한다. 기존 데이터/설정/키를 전송물에 넣지 않는다. release는 검증한40자리 commit hash다.
+
+서버에서 `python3 /tmp/modelnaru-ui-deploy-20261127/release/scripts/deploy-ui.py build <release>` → `deploy <release>` → `smoke <release>` 순서로 실행한다. 각 단계 성공 후 다음 단계에 착수한다. build는 CPU1.5/RAM3GiB 전용 builder로 새 이미지와 기존 migration 바이트를 검증한다. deploy는 기존 backup.py의 생성/checksum/격리restore와 전체 원래 행·첨부·설정 대조 후 Git ff-only·동일 migration 검증·API/Web no-deps 교체/health를 수행한다. PostgreSQL container와 기존 host gateway 설정은 보존한다.
+
+smoke는 임시 사용자와 로컬 mock Provider만 만들며 실제 TLS/API에서 추론 override·기존 기본값 보존·생성/비교/검색/export/수정삭제를 검증한다. /home/totquf4171/modelnaru-git/tmp/ui-deploy-20261127/browser-fixture.json 생성 후, 로컬 저장소 root에서 기존 Playwright index.mjs 경로를 MODELNARU_BROWSER_MODULE에 지정하고 `node scripts/ui-deployment-browser.mjs`를 실행한다. 실제 배포 사이트에 임시 계정으로 로그인해 UI/키보드/반응형을 검증하고 결과 파일로 smoke를 재개한다. 자격증명은 서버0600 파일과 프로세스 메모리에서만 다루며 출력하지 않는다. 브라우저는10분 내 완료해야 하고 실패해도 smoke가 fixture UUID와 임시 자격증명을 정리한다. 로컬 캡처는 tmp/ui-deployment-browser에 보존한다.
+
+별도 보존 상태: 서버 tmp/ui-deploy-20261127/state.json(0700/0600), modelnaru-ui-rollback-{api,web,migrate,admin-tool}:20261127, 검증된 data/backups 세트. baseline/설정/기존 SQL/백업복구/보존 대조 실패 시 배포를 진행하지 않는다. 새 앱 전환 후 실패 시 gateway를 안전하게 중지하고 원인을 확인한다. 이번 릴리스는 schema 변경이 없지만 과거 DB로 자동 복원하지 않는다. 이전 앱으로 복구가 필요하면 기존 DB/첨부를 그대로 두고 보존 image와 source를 기준으로 API/Web만 교체하고 health를 확인한다. 완료 후 임시 code 전송 폴더·builder/시험 컨테이너를 정확한 이름으로 정리하고 백업/rollback 상태는 보존한다.
+
 ## R4 승인 운영 배포 (2026-11-27)
 
 적용 대상은 기존 `/home/totquf4171/modelnaru-git`/Compose `modelnaru-git`, baseline674dfaf/migration21이다. user 승인 범위는 기존 데이터·설정 유지, 배포 전 backup/verify/restore-check, 배포 후 정상 동작 검증이다. 새 설치·reset·실키 유료호출·timer 활성화는 포함하지 않는다.

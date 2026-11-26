@@ -118,6 +118,7 @@ describe('N06 real HTTP/SSE with isolated PostgreSQL and mock Provider', () => {
       const pending: ServerResponse[] = [];
       let calls = 0;
       const providerBodies: Array<{
+        reasoning_effort?: string;
         messages: Array<{ role: string; content: string }>;
       }> = [];
       let apiOutput = '';
@@ -158,6 +159,7 @@ describe('N06 real HTTP/SSE with isolated PostgreSQL and mock Provider', () => {
         conversationId: string,
         modelId: string,
         key = randomUUID(),
+        reasoning?: unknown,
       ) => {
         const response = await request(
           `/conversations/${conversationId}/jobs`,
@@ -167,6 +169,7 @@ describe('N06 real HTTP/SSE with isolated PostgreSQL and mock Provider', () => {
             body: JSON.stringify({
               settingsRevision: '1',
               content: 'question',
+              ...(reasoning === undefined ? {} : { reasoning }),
               providerModelId: modelId,
               parameters: { maxOutputTokens: 64 },
             }),
@@ -683,6 +686,7 @@ describe('N06 real HTTP/SSE with isolated PostgreSQL and mock Provider', () => {
         const editKey = randomUUID(),
           editBody = {
             content: 'updated question',
+            reasoning: { mode: 'openai-effort', value: 'low' },
             providerModelId: modelId,
             parameters: { maxOutputTokens: 64 },
             settingsRevision: original.settingsRevision,
@@ -870,6 +874,95 @@ describe('N06 real HTTP/SSE with isolated PostgreSQL and mock Provider', () => {
           (await sql`SELECT content FROM messages WHERE id=${target}`)[0]
             ?.content,
         ).toBe('question');
+
+        // UI-R: opt-in reasoning cannot rewrite the model or conversation defaults.
+        const reasoningConversation = await createConversation(modelId);
+        await sql`UPDATE provider_models SET reasoning_config=${sql.json({ mode: 'unsupported' })} WHERE id=${modelId}`;
+        const beforeReasoning = calls;
+        const malformedReasoning = await start(
+          reasoningConversation,
+          modelId,
+          randomUUID(),
+          { mode: 'openai-effort', value: 'invalid' },
+        );
+        expect(malformedReasoning.status).toBe(400);
+        expect(malformedReasoning.body.error?.code).toBe('CHAT_INPUT_INVALID');
+        const wrongProtocol = await start(
+          reasoningConversation,
+          modelId,
+          randomUUID(),
+          { mode: 'gemini-budget', value: 1024 },
+        );
+        expect(wrongProtocol.status).toBe(400);
+        expect(wrongProtocol.body.error?.code).toBe('CHAT_PARAMETER_INVALID');
+        expect(calls).toBe(beforeReasoning);
+        expect(
+          (
+            await sql`SELECT count(*)::int n FROM chat_jobs WHERE conversation_id=${reasoningConversation}`
+          )[0]?.n,
+        ).toBe(0);
+        const reasoningKey = randomUUID();
+        const custom = { mode: 'openai-effort', value: 'high' };
+        const started = await start(
+          reasoningConversation,
+          modelId,
+          reasoningKey,
+          custom,
+        );
+        expect(started.status).toBe(202);
+        await until(
+          () => calls,
+          (n) => n === beforeReasoning + 1,
+        );
+        await until(
+          () => providerBodies.at(-1)?.reasoning_effort,
+          (v) => v === 'high',
+        );
+        const reasoningReplay = await start(
+          reasoningConversation,
+          modelId,
+          reasoningKey,
+          { ...custom, tokenParameter: 'auto' },
+        );
+        expect(reasoningReplay.body.job?.id).toBe(started.body.job!.id);
+        expect(
+          (
+            await start(reasoningConversation, modelId, reasoningKey, {
+              ...custom,
+              value: 'low',
+            })
+          ).status,
+        ).toBe(409);
+        pending
+          .at(-1)!
+          .end(
+            'data: {"choices":[{"delta":{"content":"reasoned answer"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          );
+        await until(
+          () => jobGet(reasoningConversation, started.body.job!.id),
+          (j) => j.status === 'completed',
+        );
+        expect(
+          (
+            await sql`SELECT model_reasoning_snapshot FROM chat_jobs WHERE id=${started.body.job!.id}`
+          )[0]?.model_reasoning_snapshot,
+        ).toMatchObject({ mode: 'openai-effort' });
+        expect(
+          (
+            await sql`SELECT request_parameters FROM messages WHERE id=${started.body.job!.assistantMessageId}`
+          )[0]?.request_parameters,
+        ).toMatchObject({ reasoningEffort: 'high' });
+        expect(
+          (
+            await sql`SELECT reasoning_config FROM provider_models WHERE id=${modelId}`
+          )[0]?.reasoning_config,
+        ).toEqual({ mode: 'unsupported' });
+        expect(
+          (
+            await sql`SELECT generation_parameters FROM conversations WHERE id=${reasoningConversation}`
+          )[0]?.generation_parameters,
+        ).toEqual({});
+        await sql`UPDATE provider_models SET reasoning_config=NULL WHERE id=${modelId}`;
 
         // Session revocation is enforced by the real guard and cancels its running job.
         const beforeRevocation = calls;

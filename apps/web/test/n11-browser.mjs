@@ -1,3 +1,4 @@
+import { installDesignAudit } from './design-system-audit.mjs';
 // Run from the repository root with MODELNARU_BROWSER_MODULE pointing to an
 // existing playwright/index.mjs. Uses only a loopback fixture API and built Web.
 import assert from 'node:assert/strict';
@@ -66,6 +67,13 @@ const model = {
   contextWindow: 8192,
   maxOutputTokens: 1024,
 };
+model.reasoningConfig = {
+  mode: 'openai-effort',
+  options: ['low', 'high'],
+  tokenParameter: 'max_completion_tokens',
+  allowSampling: false,
+};
+const storedReasoning = structuredClone(model.reasoningConfig);
 const connections = [
   {
     id: '22222222-2222-4222-8222-222222222222',
@@ -502,6 +510,7 @@ try {
     { name: 'modelnaru_csrf', value: 'fixture-csrf', url: origin },
   ]);
   page = await context.newPage();
+  const designAudit = installDesignAudit(page, output);
   page.setDefaultTimeout(10000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => {
@@ -536,6 +545,17 @@ try {
       fullPage: true,
     });
     shots.push(name);
+  };
+  const inspectDialog = async (name) => {
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((v) => {
+        document.documentElement.dataset.theme = v;
+      }, theme);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        await shot(`${name}-${theme}-${width}`);
+      }
+    }
   };
   await page.goto(origin);
   await page.getByRole('heading', { name: '사용자 로그인' }).waitFor();
@@ -822,69 +842,18 @@ try {
   await page.getByRole('button', { name: '비용 확인 후 실행' }).click();
   await page.getByText('채팅: 채팅 확인', { exact: true }).waitFor();
   await page.getByText('수동 모델 추가', { exact: true }).click();
-  const reasoningPanel = modelRow.locator('.model-reasoning-settings');
-  await reasoningPanel.locator('summary').click();
-  await reasoningPanel
-    .getByLabel('추론 지원 방식', { exact: true })
-    .selectOption('openai-effort');
-  assert.deepEqual(
-    await reasoningPanel
-      .getByLabel('추론 지원 방식', { exact: true })
-      .locator('option')
-      .evaluateAll((items) => items.map((el) => el.value)),
-    ['auto', 'unsupported', 'openai-effort'],
-  );
-  await reasoningPanel.getByLabel('medium', { exact: true }).uncheck();
-  await reasoningPanel.getByLabel('none', { exact: true }).check();
-  await reasoningPanel
-    .getByLabel('출력 한도 전송 방식', { exact: true })
-    .selectOption('max_completion_tokens');
-  modelSaveFail = true;
-  await reasoningPanel
-    .getByRole('button', { name: '추론 설정 저장', exact: true })
-    .click();
-  await page
-    .getByText('Provider 요청을 처리하지 못했습니다.', { exact: true })
-    .waitFor();
-  assert.equal(
-    await reasoningPanel.getByLabel('none', { exact: true }).isChecked(),
-    true,
-  );
-  modelSaveFail = false;
-  await reasoningPanel
-    .getByRole('button', { name: '추론 설정 저장', exact: true })
-    .click();
-  await reasoningPanel
-    .locator('summary')
-    .filter({ hasText: 'OpenAI 호환 추론 수준' })
-    .waitFor();
-  await reasoningPanel.locator('summary').click();
-  assert.equal(
-    await reasoningPanel.getByLabel('medium', { exact: true }).isChecked(),
-    false,
-  );
-  assert.equal(
-    await reasoningPanel.getByLabel('none', { exact: true }).isChecked(),
-    true,
-  );
-  assert.equal(
-    await reasoningPanel
-      .getByLabel('출력 한도 전송 방식', { exact: true })
-      .inputValue(),
-    'max_completion_tokens',
-  );
-  assert.deepEqual(model.reasoningConfig.options, ['none', 'low', 'high']);
+  assert.equal(await modelRow.locator('.model-reasoning-settings').count(), 0);
+  assert.deepEqual(model.reasoningConfig, storedReasoning);
   for (const theme of ['light', 'dark']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
     }, theme);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
-      await reasoningPanel.scrollIntoViewIfNeeded();
-      await shot(`model-reasoning-${theme}-${width}`);
+      await modelRow.scrollIntoViewIfNeeded();
+      await shot(`model-controls-${theme}-${width}`);
     }
   }
-  await reasoningPanel.locator('summary').click();
   await page.getByLabel('모델 ID', { exact: true }).fill('manual-model');
   await page.getByRole('button', { name: '모델 추가', exact: true }).click();
   await page
@@ -1162,6 +1131,8 @@ try {
   assert.equal(guest.fileUploadEnabled, false);
   await page.getByRole('button', { name: '편집', exact: true }).click();
   const userDialog = page.getByRole('dialog', { name: '사용자 정보 변경' });
+  await userDialog.waitFor();
+  await inspectDialog('user-edit-dialog');
   await userDialog.getByLabel('표시 이름').fill('수정한 사용자');
   await userDialog.getByRole('button', { name: '저장', exact: true }).click();
   await userDialog.waitFor({ state: 'detached' });
@@ -1169,6 +1140,7 @@ try {
   await page.getByRole('button', { name: '비밀번호', exact: true }).click();
   const passwordDialog = page.getByRole('dialog', { name: '비밀번호 변경' });
   await passwordDialog.waitFor();
+  await inspectDialog('password-dialog');
   for (let i = 0; i < 10; i++) {
     await page.keyboard.press('Tab');
     assert.ok(
@@ -1185,8 +1157,13 @@ try {
   await nav('로그').click();
   await page.getByText(log.action, { exact: true }).click();
   await page.getByRole('dialog', { name: '로그 상세' }).waitFor();
+  await inspectDialog('log-detail-dialog');
   await page.keyboard.press('Escape');
   assert.equal(await page.getByRole('dialog').count(), 0);
+  await page.getByRole('button', { name: '보관 설정', exact: true }).click();
+  await page.getByRole('dialog', { name: '로그 보관기간' }).waitFor();
+  await inspectDialog('log-retention-dialog');
+  await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 720, height: 500 });
   await shot('200percent-equivalent-reflow');
   for (const theme of ['light', 'dark'])
@@ -1343,6 +1320,7 @@ try {
   await page.waitForURL(origin + '/');
   await page.getByRole('heading', { name: '게스트 체험 공간' }).waitFor();
   assert.equal(await page.locator('.admin-workspace').count(), 0);
+  designAudit.finish();
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual(await page.evaluate(() => window.__violations), []);

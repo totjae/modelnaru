@@ -1,3 +1,4 @@
+import { installDesignAudit } from './design-system-audit.mjs';
 // R4 comparison browser acceptance: built Web with loopback fixture only, no Provider calls.
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
@@ -219,7 +220,7 @@ const server = createServer(async (req, res) => {
   let raw = '';
   for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : {};
-  requests.push({ path: url.pathname, method: req.method });
+  requests.push({ path: url.pathname, method: req.method, body });
   if (url.pathname === '/api/auth/session')
     return json(res, {
       principal: {
@@ -325,6 +326,7 @@ try {
     { name: 'modelnaru_csrf', value: 'fixture', url: origin },
   ]);
   page = await context.newPage();
+  const designAudit = installDesignAudit(page, output);
   page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => {
@@ -367,6 +369,24 @@ try {
   assert.equal(await draft.inputValue(), '공통 질문 한글');
   assert.equal(starts, 0);
   await open.click();
+  for (const [i, key] of ['Home', 'End'].entries()) {
+    await dialog.locator('.reasoning-trigger').nth(i).click();
+    const reasoningDialog = page.getByRole('dialog', {
+      name: '추론 설정',
+      exact: true,
+    });
+    await reasoningDialog
+      .getByRole('radio', { name: '커스텀', exact: true })
+      .check();
+    const range = reasoningDialog.getByRole('slider', { name: '추론량' });
+    await range.focus();
+    await range.press(key);
+    await reasoningDialog
+      .getByRole('button', { name: '적용', exact: true })
+      .click();
+    await reasoningDialog.waitFor({ state: 'detached' });
+    assert.equal(await dialog.isVisible(), true);
+  }
   startFailure = true;
   await dialog.getByRole('button', { name: '비교 시작', exact: true }).click();
   await dialog.getByRole('alert').waitFor();
@@ -381,6 +401,17 @@ try {
   const results = page.getByRole('region', { name: '두 모델 비교 결과' });
   await results.waitFor();
   assert.equal(starts, 1);
+  assert.deepEqual(
+    requests
+      .findLast((r) => r.path.endsWith('/comparisons') && r.method === 'POST')
+      .body.models.map((m) => m.reasoning),
+    [
+      { mode: 'openai-effort', value: 'none' },
+      { mode: 'openai-effort', value: 'max' },
+    ],
+  );
+  assert.deepEqual(conv.generationParameters, {});
+
   assert.equal(keys.at(-1), keys.at(-2));
   await results.getByText('대기 중', { exact: true }).waitFor();
   assert.equal(await draft.inputValue(), '');
@@ -489,6 +520,7 @@ try {
   await results.getByText('중지됨', { exact: true }).first().waitFor();
   assert.equal(starts, 2);
   assert(comparison.legs.every((l) => l.status === 'cancelled'));
+  designAudit.finish();
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   await writeFile(

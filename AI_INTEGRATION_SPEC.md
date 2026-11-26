@@ -1,5 +1,13 @@
 # AI 연동 및 모델 설정 명세
 
+## UI-R 사용자 추론 조절 계약 (2026-11-27, 구현·검증 완료)
+
+기본/디폴트는 기존 모델 reasoning_config·자동판별·대화 generationParameters를 보존한다. 관리자 모델 목록의 추론 허용 폼은 제거한다. 커스텀은 모델 선택 오른쪽 조절창에서 명시 선택하며 기존 권한이 있는 모델에만 요청할 수 있다. 커스텀 값은 현재 작업공간의 대화ID+모델ID별 메모리에 유지하며 새로고침/로그아웃 시 기본으로 복귀한다. 기본 추론 값은 기존 대화설정 PATCH로 저장한다. 전역 모델/다른 대화/기본 저장값을 커스텀 선택이 덮어쓰지 않는다.
+
+job/질문수정/재생성 요청의 optional `reasoning` 및 비교 `models[].reasoning`은 `{mode,value,tokenParameter?}`다. OpenAI effort 옵션은 기존 R4 enum, Gemini level/Claude adaptive도 기존 enum; budget은0~131072(Gemini),1024~131072(Claude), NovelAI는0/1. tokenParameter는 openai-effort에서만auto/max_tokens/max_completion_tokens를 허용한다. 전송 protocol 불일치·추가키·잘못된 값은 요청 경계에서 거부하고 Claude budget은 실제 출력한도 미만이어야 한다. 모델이 실제로 해당 값을 지원하는지는 Provider가 판단하며 실패를 자동 재시도하지 않는다.
+
+커스텀은 해당 요청의 다른 reasoning 설정과 충돌하는 sampling만 제거한 복사본을 만든다. 기본 경로·자동 제목/요약에는 전파하지 않는다. model_reasoning_snapshot/request_parameters의 기존 필드로 실제 적용값을 기록하며 DB schema는 변경하지 않는다. fingerprint에는 reasoning을 포함하여 같은 idempotency-key의 서로 다른 override를 재사용하지 못한다. A/B 비교는 모델별 설정을 따로 적용하며, 비교 창에서 바꾼 기본/커스텀 값은 해당 비교 요청에만 사용하고 대화 기본값으로 저장하지 않는다. allowed models 응답에 요청형식 기반 reasoningProtocol을 제공한다. 세부 입력과 오류는 API_SPEC UI-R을 따른다.
+
 ## R4-COMPARE — 공통 문맥 실행 (2026-11-27, 구현·검증 완료)
 
 두 모델 비교의 상태·보존·입출력 원장은 [CHAT_STATE_SPEC.md R4-COMPARE](./CHAT_STATE_SPEC.md)다. 기존 protocol별 adapter와 R4-REASONING을 각각 적용한다. 두 runtime/파라미터를 접수 전에 검증하고, 유효 입력 예산의 최소값으로 한 번 준비한 문맥·공통 이미지 예약값·A.startedAt의 runtime 시각을 공유한다. 첫 답변은 두 번째 입력에 포함하지 않는다. 공통 한도에 맞춘 요약 결과를 공유하며 두 번째 실행에서 다시 요약할 필요가 없다. 프로토콜별 wire 구조는 달라도 같은 canonical context를 변환한다.

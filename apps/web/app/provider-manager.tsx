@@ -4,10 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 import { CustomProviderForm } from './custom-provider-form';
 import { CustomModelForm } from './custom-model-form';
-import {
-  ModelReasoningForm,
-  type ModelReasoningConfig,
-} from './model-reasoning-form';
+import type { ModelReasoningConfig } from './model-reasoning-form';
 import { ProviderDiagnostics } from './provider-diagnostics';
 import { csrfToken } from './client-auth';
 
@@ -805,23 +802,6 @@ export function ProviderManager() {
                             />
                             이미지 입력
                           </label>
-                          <ModelReasoningForm
-                            key={JSON.stringify(model.reasoningConfig ?? null)}
-                            value={model.reasoningConfig ?? null}
-                            protocol={
-                              connection.templateId === 'anthropic'
-                                ? 'anthropic'
-                                : connection.templateId === 'google'
-                                  ? 'gemini'
-                                  : 'openai'
-                            }
-                            busy={!!busy || !model.isAvailable}
-                            onSave={(reasoningConfig) =>
-                              updateModel(connection.id, model, {
-                                reasoningConfig,
-                              })
-                            }
-                          />
                           <label className="provider-model-capability">
                             <input
                               type="checkbox"

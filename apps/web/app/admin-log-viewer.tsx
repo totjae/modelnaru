@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from 'react';
 import { ChatDialog } from './chat-dialog';
+import { ChatIcon } from './chat-icons';
 
 import { csrfToken } from './client-auth';
 
@@ -275,49 +276,61 @@ export function AdminLogViewer() {
       </div>
 
       <div className="log-filters">
-        <select
-          value={period}
-          onChange={(event) => setPeriod(event.target.value)}
-        >
-          {periods.map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <select
-          value={level}
-          onChange={(event) => setLevel(event.target.value)}
-        >
-          <option value="all">모든 수준</option>
-          <option value="info">정보</option>
-          <option value="warn">경고</option>
-          <option value="error">오류</option>
-        </select>
-        <select
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
-        >
-          <option value="all">모든 상태</option>
-          <option value="success">성공</option>
-          <option value="completed">완료</option>
-          <option value="failed">실패</option>
-          <option value="denied">거부</option>
-          <option value="cancelled">취소</option>
-          <option value="pending">진행 중</option>
-        </select>
-        <input
-          maxLength={100}
-          placeholder="작업·사용자·모델·오류 검색"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              setPage(1);
-              void load();
-            }
-          }}
-        />
+        <label>
+          조회 기간
+          <select
+            value={period}
+            onChange={(event) => setPeriod(event.target.value)}
+          >
+            {periods.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          로그 수준
+          <select
+            value={level}
+            onChange={(event) => setLevel(event.target.value)}
+          >
+            <option value="all">모든 수준</option>
+            <option value="info">정보</option>
+            <option value="warn">경고</option>
+            <option value="error">오류</option>
+          </select>
+        </label>
+        <label>
+          처리 상태
+          <select
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            <option value="all">모든 상태</option>
+            <option value="success">성공</option>
+            <option value="completed">완료</option>
+            <option value="failed">실패</option>
+            <option value="denied">거부</option>
+            <option value="cancelled">취소</option>
+            <option value="pending">진행 중</option>
+          </select>
+        </label>
+        <label>
+          로그 검색
+          <input
+            maxLength={100}
+            placeholder="작업·사용자·모델·오류 검색"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                setPage(1);
+                void load();
+              }
+            }}
+          />
+        </label>
         <button
           className="primary-button"
           onClick={() => void load()}
@@ -414,7 +427,7 @@ export function AdminLogViewer() {
                 onClick={() => setSelected(null)}
                 type="button"
               >
-                ×
+                <ChatIcon name="close" />
               </button>
             </header>
             <dl className="log-detail-grid">
@@ -476,7 +489,7 @@ export function AdminLogViewer() {
                 onClick={() => setSettingsOpen(false)}
                 type="button"
               >
-                ×
+                <ChatIcon name="close" />
               </button>
             </header>
             <div className="log-retention-grid">

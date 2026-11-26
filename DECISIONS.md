@@ -1,5 +1,12 @@
 # ModelNaru 설계 결정 기록
 
+## UI-R: 사용자 추론 조절과 디자인 원장 (2026-11-27, 확정)
+
+시각 기준은 DESIGN_SYSTEM.md의13개 분야를 원장으로 삼고 기존 매트 테마·공통 아이콘·ChatDialog·네이티브 range를 재사용한다. 전역 모델 허용 UI 대신 작성창에서 기본/커스텀을 선택한다. 추론 요청·보존 정책 원장은 AI_INTEGRATION_SPEC.md의 UI-R이다.
+
+대안인 모델 reasoning_config 일괄변경/신규 DB 저장 대신 기존 설정과 요청 snapshot을 활용했다. 이유는 커스텀 시도가 다른 사용자·기존 기본값에 영향을 주지 않게 하기 위해서다. 커스텀은 현재 탭에서 대화·모델별로 유지하며 동기화 저장은 보류한다. 공개 API 오류는 기존 파라미터 오류400 계약을 유지한다. 검증 결과와 미검증 범위는 TEST_PLAN.md UI-R을 따른다.
+
+
 ## R3 결정 (2026-11-05, 구현)
 
 사용자 Q1~Q4에 따라 명시 출력의 공통8192 상한을 제거하고 미설정 기본만 유지한다(AI_INTEGRATION_SPEC R3-OUTPUT). 템플릿은 선택적 권장 모델과 현재 대화 snapshot 적용으로 구현하며 게스트에도 허용한다(CHAT_STATE_SPEC/GUEST_ACCESS_SPEC R3). 기존 설정 UI·parser·권한·transaction·아이콘을 재사용하고 새 dependency를 추가하지 않았다. 템플릿 version과 대화 revision/preview 결과 비교로 부분 적용을 막는다(API_SPEC R3). 재생성은 DB 이력을 바꾸지 않고 동일 부모 응답의 표시를 교체한다(CHAT_STATE_SPEC R3). 운영 배포는 이번 로컬 구현과 별개다.

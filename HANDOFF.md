@@ -1,5 +1,17 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신: UI-A 전체 디자인 시스템 점검 완료 (2026-11-27)
+
+현행 시각 기준은 DESIGN_SYSTEM.md, 화면 동작은 WEB_UI_SPEC UI-A, 수정 범위는 IMPLEMENTATION_PLAN UI-A, 검증 근거/한계는 TEST_PLAN UI-A를 읽는다. 로그인·게스트·대화·비교·관리자의 글자/제목·44px 영역·경계/대비·모서리·label·공통 아이콘·매트 표면을 정리했다. 좁은 모델 메뉴와 양쪽 패널/긴 제목의 조작 겹침, reduced-motion도 수정했다. 요청/저장 로직·API/DB·운영 설정은 이전 UI-R 상태 그대로다.
+
+Web40시험·typecheck/build·전체 lint, 브라우저283캡처/282자동 디자인 검사 상태의 불일치0건을 확인했다. 자세한 재현 명령과 excluded/실기기 한계는 TEST_PLAN UI-A를 따른다. 시작 snapshot은 ignored tmp/design-system-audit/before이며 이전 미커밋 UI-R 변경을 보존했다. 이번 작업도 커밋·운영 배포하지 않았다. 첫 다음 작업은 사용자 피드백 처리 또는 명시 배포 요청이다. 배포 시 기존 데이터/설정 백업·업데이트·사후검증 절차를 적용하며 새 migration/키 초기화/유료 호출을 자동 실행하지 않는다.
+
+## 최신: UI/UX 디자인 시스템·추론 조절 개선 완료 (2026-11-27)
+
+현행 UI 기준은 DESIGN_SYSTEM.md, 구현 계약은 IMPLEMENTATION_PLAN UI-R, 요청·보존 정책은 AI_INTEGRATION_SPEC UI-R, 검증 결과는 TEST_PLAN UI-R이다. 비교 아이콘/짧은 사용자 말풍선/모델 오른쪽 추론 게이지/관리자 허용 폼 제거를 완료했다. 커스텀은 대화·모델별 작업공간 메모리, 디폴트 변경은 기존 revision PATCH, 비교 설정은 해당 요청에만 적용한다. 기존 reasoning_config/API/DB·migration·dependency·운영 설정은 유지했다.
+
+작업 시작 HEADabc97b8 이후 소스/문서 변경은 아직 커밋·운영 배포하지 않았다. API279/Web40시험과 실제 브라우저200캡처, 타입/빌드/lint가 통과했고 전용 DB/볼륨/SSH tunnel/임시 접속정보를 제거했다. 첫 다음 작업은 사용자 UI 피드백 처리 또는 명시 배포 요청이다. 기존 운영 R4는4서비스healthy로 유지되며 현재 변경에 새 migration은 없다. 배포 요청이 오면 기존 백업·업데이트·정상 동작 검증 절차를 따른다. 실키 유료 호출/새 초기화는 자동 실행하지 않는다.
+
 ## 최신: R4 운영 배포 완료 (2026-11-27)
 
 사용자 요청에 따라 기존 modelnaru-git 운영에 제품da34e33/migration28 배포·백업/복원·보존 대조·4서비스health·공개HTTPS/무료핵심기능검증을 완료했다. TEST_PLAN 최신 절이 배포 중 checksum/Compose 의존성 보완·backup/rollback/검증 한계의 원장이다. 원래 데이터/설정/DB 컨테이너를 유지했고 정상 새 사용자 활동도 보존했다. 첫 다음 작업은 사용자 운영 피드백 처리다. 재배포/초기화/실키 유료호출/예약활성화를 자동 실행하지 않는다. 아래 미반영/미승인 문구는 이전 이력이다.

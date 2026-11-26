@@ -1,3 +1,4 @@
+import { installDesignAudit } from './design-system-audit.mjs';
 // R3 browser acceptance: built Web with loopback fixture only, no Provider calls.
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
@@ -71,7 +72,7 @@ const msg = (id, role, content, parentMessageId = null, branchId = 'root') => ({
   errorCode: null,
   jobId: null,
 });
-const question = msg('q', 'user', '사용자 질문입니다.'),
+const question = msg('q', 'user', '안녕'),
   original = msg('a', 'assistant', '기존 답변입니다.', 'q');
 const fixtureCitations = {
   sources: [
@@ -119,6 +120,7 @@ const conv = {
 };
 let editFail = false,
   deleteFail = false;
+let reasoningSaveFail = false;
 let role = 'user',
   starts = 0,
   job,
@@ -203,7 +205,7 @@ const server = createServer(async (req, res) => {
   let raw = '';
   for await (const chunk of req) raw += chunk;
   const body = raw ? JSON.parse(raw) : {};
-  requests.push({ path: url.pathname, method: req.method });
+  requests.push({ path: url.pathname, method: req.method, body });
   if (url.pathname === '/api/admin/usage')
     return json(res, {
       period: '1d',
@@ -377,6 +379,8 @@ const server = createServer(async (req, res) => {
   }
   if (url.pathname === '/api/conversations/chat') {
     if (req.method === 'PATCH') {
+      if (reasoningSaveFail)
+        return json(res, { error: { code: 'CHAT_INPUT_INVALID' } }, 400);
       Object.assign(conv, body);
       conv.settingsRevision = String(Number(conv.settingsRevision) + 1);
     }
@@ -520,6 +524,7 @@ try {
     { name: 'modelnaru_csrf', value: 'fixture', url: origin },
   ]);
   page = await context.newPage();
+  const designAudit = installDesignAudit(page, output);
   page.setDefaultTimeout(15000);
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('request', (r) => {
@@ -533,7 +538,7 @@ try {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
     }, theme);
-    for (const width of [360, 768, 1024, 1440]) {
+    for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.evaluate(
         () =>
@@ -574,6 +579,8 @@ try {
           ].map((b) => b.getBoundingClientRect());
           return (
             row.top >= bubble.bottom &&
+            bubble.width >= 140 &&
+            bubble.left <= buttons[0].left + 1 &&
             Math.abs(row.right - bubble.right) < 1 &&
             buttons.length === 3 &&
             buttons.every((b) => b.width >= 44 && b.height >= 44) &&
@@ -606,7 +613,22 @@ try {
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       );
-      if (theme === 'dark' && [360, 1440].includes(width))
+      assert(
+        await page.locator('.composer-model-controls').evaluate((el) => {
+          const picker = el
+              .querySelector('.model-picker')
+              .getBoundingClientRect(),
+            reasoning = el
+              .querySelector('.reasoning-trigger')
+              .getBoundingClientRect();
+          return (
+            reasoning.left >= picker.right &&
+            reasoning.right <= innerWidth &&
+            Math.abs(reasoning.top - picker.top) < 1
+          );
+        }),
+      );
+      if (theme === 'dark' && [320, 1440].includes(width))
         await page.screenshot({
           path: resolve(output, `actions-${width}.png`),
           fullPage: true,
@@ -616,6 +638,218 @@ try {
   await page.evaluate(() => {
     document.documentElement.dataset.theme = 'light';
   });
+  const compareButton = page.getByRole('button', {
+    name: '두 모델 비교',
+    exact: true,
+  });
+  assert.equal(await compareButton.locator('svg').count(), 1);
+  assert.equal(await compareButton.innerText(), '');
+  const trigger = page.locator('.composer .reasoning-trigger');
+  const reasoningDialog = page.getByRole('dialog', {
+    name: '추론 설정',
+    exact: true,
+  });
+  await trigger.click();
+  const defaultGauge = reasoningDialog.getByRole('slider', { name: '추론량' });
+  assert(
+    await reasoningDialog.locator('.reasoning-mode label').evaluateAll(
+      (labels) =>
+        labels.length === 2 &&
+        labels.every((label) => {
+          const r = label.getBoundingClientRect();
+          const surface = label.querySelector('span').getBoundingClientRect();
+          return Math.abs(surface.width - r.width) < 1 && surface.height >= 44;
+        }),
+    ),
+  );
+  await defaultGauge.focus();
+  await defaultGauge.press('End');
+  reasoningSaveFail = true;
+  await reasoningDialog
+    .getByRole('button', { name: '적용', exact: true })
+    .click();
+  await reasoningDialog.getByRole('alert').waitFor();
+  assert.equal(await defaultGauge.getAttribute('aria-valuetext'), '높음');
+  assert.equal(conv.generationParameters.reasoningEffort, undefined);
+  reasoningSaveFail = false;
+  await reasoningDialog
+    .getByRole('button', { name: '적용', exact: true })
+    .click();
+  await reasoningDialog.waitFor({ state: 'detached' });
+  assert.equal(conv.generationParameters.reasoningEffort, 'high');
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((v) => {
+      document.documentElement.dataset.theme = v;
+    }, theme);
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.locator('.composer .model-picker-trigger').click();
+      const modelMenu = page.getByRole('region', {
+        name: '모델 검색과 즐겨찾기',
+      });
+      await modelMenu
+        .getByLabel('모델 검색', { exact: true })
+        .fill('unmatched-model');
+      await modelMenu
+        .getByText('조건에 맞는 허용 모델이 없습니다.', { exact: true })
+        .waitFor();
+      await modelMenu.getByLabel('모델 검색', { exact: true }).fill('');
+      assert.equal(
+        await modelMenu
+          .locator('.model-favorite-toggle svg')
+          .getAttribute('stroke-width'),
+        '1.6',
+      );
+      await page.screenshot({
+        path: resolve(output, `model-menu-${theme}-${width}.png`),
+        fullPage: true,
+      });
+      await modelMenu
+        .getByRole('button', { name: '닫기', exact: true })
+        .click();
+    }
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const viewport of [
+    { width: 320, height: 480 },
+    { width: 390, height: 420 },
+    { width: 1440, height: 480 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.locator('.composer .model-picker-trigger').click();
+    const menu = page.getByRole('region', { name: '모델 검색과 즐겨찾기' });
+    await menu.getByLabel('모델 검색', { exact: true }).focus();
+    await page.keyboard.press('Tab');
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    );
+    assert.deepEqual(
+      await menu.getByLabel('Provider 필터').evaluate((el) => {
+        const css = getComputedStyle(el);
+        return {
+          active: document.activeElement === el,
+          visible: el.matches(':focus-visible'),
+          width: css.outlineWidth,
+          offset: css.outlineOffset,
+        };
+      }),
+      { active: true, visible: true, width: '2px', offset: '2px' },
+    );
+    assert(
+      await menu.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.top >= 0 &&
+          r.bottom <= innerHeight &&
+          r.left >= 0 &&
+          r.right <= innerWidth
+        );
+      }),
+    );
+    const close = menu.getByRole('button', { name: '닫기', exact: true });
+    await close.scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: resolve(output, `model-menu-short-${viewport.width}.png`),
+      fullPage: true,
+    });
+    await close.click();
+    await trigger.click();
+    const apply = reasoningDialog.getByRole('button', {
+      name: '적용',
+      exact: true,
+    });
+    await apply.scrollIntoViewIfNeeded();
+    assert(
+      await apply.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight;
+      }),
+    );
+    assert(
+      await page.evaluate(() =>
+        [...document.querySelectorAll('body *')]
+          .filter((el) => el.checkVisibility({ checkVisibilityCSS: true }))
+          .every((el) => {
+            const css = getComputedStyle(el);
+            return (
+              css.transitionDuration
+                .split(',')
+                .every((t) => parseFloat(t) <= 0.00001) &&
+              css.animationDuration
+                .split(',')
+                .every((t) => parseFloat(t) <= 0.00001) &&
+              css.scrollBehavior === 'auto'
+            );
+          }),
+      ),
+    );
+    await page.screenshot({
+      path: resolve(output, `reasoning-short-${viewport.width}.png`),
+      fullPage: true,
+    });
+    await reasoningDialog.press('Escape');
+    assert(await trigger.evaluate((el) => document.activeElement === el));
+    assert(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    );
+  }
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const savedDefaults = structuredClone(conv.generationParameters);
+  await trigger.click();
+  await reasoningDialog
+    .getByRole('radio', { name: '커스텀', exact: true })
+    .check();
+  const gauge = reasoningDialog.getByRole('slider', { name: '추론량' });
+  await gauge.focus();
+  await gauge.press('End');
+  assert.equal(await gauge.getAttribute('aria-valuetext'), '최대');
+  await gauge.press('Home');
+  assert.equal(await gauge.getAttribute('aria-valuetext'), '끄기');
+  await gauge.press('ArrowRight');
+  assert.equal(await gauge.getAttribute('aria-valuetext'), '최소');
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((v) => {
+      document.documentElement.dataset.theme = v;
+    }, theme);
+    for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      assert(
+        await reasoningDialog.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth + 1,
+        ),
+      );
+      if ([320, 1440].includes(width))
+        await page.screenshot({
+          path: resolve(output, `reasoning-${theme}-${width}.png`),
+          fullPage: true,
+        });
+    }
+  }
+  await reasoningDialog
+    .getByRole('button', { name: '적용', exact: true })
+    .click();
+  await reasoningDialog.waitFor({ state: 'detached' });
+  assert.equal(
+    await trigger.evaluate((el) => document.activeElement === el),
+    true,
+  );
+  assert.deepEqual(conv.generationParameters, savedDefaults);
+  await trigger.click();
+  assert.equal(
+    await reasoningDialog
+      .getByRole('radio', { name: '커스텀', exact: true })
+      .isChecked(),
+    true,
+  );
+  await reasoningDialog.press('Escape');
+  await reasoningDialog.waitFor({ state: 'detached' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await trigger.waitFor();
+  assert.match(await trigger.getAttribute('aria-label'), /디폴트/);
+  assert.deepEqual(conv.generationParameters, savedDefaults);
   await card.getByRole('button', { name: '메시지 복사' }).hover();
   await card.getByRole('button', { name: '메시지 복사' }).click();
   await card.getByRole('button', { name: '복사 완료' }).waitFor();
@@ -640,6 +874,10 @@ try {
     .getByRole('combobox', { name: '템플릿', exact: true })
     .selectOption('template');
   await page.getByText(/지정 모델을 사용할 수 없습니다/).waitFor();
+  await page.screenshot({
+    path: resolve(output, 'template-chooser.png'),
+    fullPage: true,
+  });
   await page.getByRole('button', { name: '적용', exact: true }).click();
   await page
     .getByText('이 모델에서 지원하지 않는 설정을 제외할지 확인해 주세요.')
@@ -724,9 +962,27 @@ try {
     .click();
   await settings.waitFor({ state: 'detached' });
   assert.equal(conv.generationParameters.reasoningEffort, 'high');
+  await trigger.click();
+  await reasoningDialog
+    .getByRole('radio', { name: '커스텀', exact: true })
+    .check();
+  await gauge.focus();
+  await gauge.press('Home');
+  await reasoningDialog
+    .getByRole('button', { name: '적용', exact: true })
+    .click();
+  await reasoningDialog.waitFor({ state: 'detached' });
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: '답변 재생성', exact: true }).click();
   await page.getByRole('button', { name: '답변 중지' }).waitFor();
+  assert.deepEqual(
+    requests.findLast((r) => r.path.endsWith('/regeneration-jobs')).body
+      .reasoning,
+    { mode: 'openai-effort', value: 'none' },
+  );
+  assert.equal(conv.generationParameters.reasoningEffort, 'high');
+  assert.equal(await trigger.isDisabled(), true);
+
   await page.getByText('생각하는 중…', { exact: true }).waitFor();
   assert.equal(
     await page
@@ -925,10 +1181,10 @@ try {
   const editor = questionCard.getByRole('textbox', {
     name: '사용자 메시지 수정 내용',
   });
-  assert.equal(await editor.inputValue(), '사용자 질문입니다.');
+  assert.equal(await editor.inputValue(), '안녕');
   await editor.fill('취소할 수정');
   await questionCard.getByRole('button', { name: '취소', exact: true }).click();
-  assert.equal(conv.messages[0].content, '사용자 질문입니다.');
+  assert.equal(conv.messages[0].content, '안녕');
   await questionCard
     .getByRole('button', { name: '메시지 수정', exact: true })
     .focus();
@@ -1212,6 +1468,7 @@ try {
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: resolve(output, 'admin.png'), fullPage: true });
+  designAudit.finish();
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   await writeFile(
@@ -1223,7 +1480,7 @@ try {
         applyCalls,
         errors,
         external,
-        screenshots: 36,
+        screenshots: 51,
         requests: requests.length,
       },
       null,

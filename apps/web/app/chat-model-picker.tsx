@@ -1,5 +1,6 @@
 'use client';
 import { useLayoutEffect, useRef, useState } from 'react';
+import { ChatIcon } from './chat-icons';
 
 export interface PickerModel {
   id: string;
@@ -93,25 +94,31 @@ export function ModelPicker({
           className="model-picker-menu"
           aria-label="모델 검색과 즐겨찾기"
         >
-          <input
-            autoFocus
-            aria-label="모델 검색"
-            placeholder="모델 검색"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <select
-            aria-label="Provider 필터"
-            value={provider}
-            onChange={(event) => setProvider(event.target.value)}
-          >
-            <option value="">모든 Provider</option>
-            {[...new Set(models.map((item) => item.connectionName))].map(
-              (name) => (
-                <option key={name}>{name}</option>
-              ),
-            )}
-          </select>
+          <label>
+            모델 검색
+            <input
+              autoFocus
+              aria-label="모델 검색"
+              placeholder="모델 검색"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <label>
+            Provider 필터
+            <select
+              aria-label="Provider 필터"
+              value={provider}
+              onChange={(event) => setProvider(event.target.value)}
+            >
+              <option value="">모든 Provider</option>
+              {[...new Set(models.map((item) => item.connectionName))].map(
+                (name) => (
+                  <option key={name}>{name}</option>
+                ),
+              )}
+            </select>
+          </label>
           <div className="model-filters">
             <label>
               <input
@@ -166,16 +173,7 @@ export function ModelPicker({
                   aria-pressed={!!item.isFavorite}
                   onClick={() => onFavorite(item)}
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    aria-hidden="true"
-                    fill={item.isFavorite ? 'currentColor' : 'none'}
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                    strokeLinejoin="round"
-                  >
-                    <path d="m12 3 2.8 5.7 6.3.9-4.6 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9Z" />
-                  </svg>
+                  <ChatIcon name="star" />
                 </button>
               </li>
             ))}
