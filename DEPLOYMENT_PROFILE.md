@@ -1,5 +1,9 @@
 # 1차 운영 환경 프로필
 
+## R4 운영 현황 갱신 (2026-11-27)
+
+`chat.mihoservice.xyz`의 기존 modelnaru-git 설치에 R4 제품da34e33과 migration28을 반영했다. PostgreSQL 컨테이너·운영 설정·secret·기존 데이터를 유지했으며4서비스healthy 및공개HTTPS/무료기능검증 완료. 배포 전 백업·복원/보존 결과·복구이미지·정확한 제한은 TEST_PLAN의 R4 운영 배포 절, 실행 절차는 DEPLOYMENT_RUNBOOK을 따른다. 예약 백업 활성화와 외부 백업 구성은 하지 않았다.
+
 ## R4 로컬 백업 프로필 (2026-11-26, 로컬 구현·검증 완료)
 
 백업 정책 원장은 DEPLOYMENT_RUNBOOK R4-BACKUP이다. 로컬 정상7세트, 선택적 매일 host03:00 systemd timer를 제공하되 운영 예약/외부 저장은 미설정이다. 복구 시험 PostgreSQL은CPU0.5/512MiB, credential verifier는CPU0.5/256MiB로 제한한다. 아래 초기 외부 backup 미구성 정책은 유지하며, 과거 config/master key를 DB dump에 포함하지 않는 정책은 현재도 dump 단독에 적용한다. 새 복구 **세트**에는 별도 private 파일로 함께 보존한다.

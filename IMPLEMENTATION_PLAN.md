@@ -1,10 +1,10 @@
 # ModelNaru 새 버전 실행 계획
 
-## R4 운영 배포 실행 계약 (2026-11-27, 사용자 승인)
+## R4 운영 배포 실행 계약 (2026-11-27, 사용자 승인·검증 완료)
 
 사용자가 기존 데이터/설정 유지·배포 전 백업·배포 후 정상 동작 검증을 명시 승인했다. 이전 운영 미반영/승인 전 조건을 이 작업에 한해 대체한다. 메인 직접 수행, 서버 mihoservice_server, 확인된 root `/home/totquf4171/modelnaru-git`, project `modelnaru-git`, public `https://chat.mihoservice.xyz`, 기존 loopback32432·PostgreSQL 컨테이너/데이터/설정/키·Nginx/인증서 유지. 시작 HEAD 로컬/서버674dfaf, 서버 tracked tree clean, migration21·4서비스healthy·유휴 확인.
 
-생성 허용 `scripts/deploy-r4.py`, `scripts/r4-deployment-smoke.mjs`. 기존 검증된 backup.py를 재사용하고 비공개 backup/rollback metadata는 서버의 지정 data/backups 및 tmp/r4-deploy-*에0600/0700으로만 저장한다. 로컬 R4 변경을 검토·commit하고 baseline 이후 한 release Git bundle/code archive를 전송해 Git fast-forward 경로를 유지한다. 새 제한 builder에서 빌드→기존 image/tag·source 보존→유휴 확인/maintenance lock·앱만 중지→backup/verify/격리restore→기존 행/첨부/설정 snapshot→ff-only→추가0022~0028 migration→동일old-column 행/파일/설정 비교→API/Web만 no-deps 갱신·gateway 재개→health/외부HTTPS/무료시험→정리 순서다. DB 컨테이너 재생성·init/reset·키/비밀번호 변경·유료 Provider 호출·자동backup timer 활성화·기존데이터 삭제 금지.
+생성 허용 `scripts/deploy-r4.py`, `scripts/r4-deployment-smoke.mjs`. 배포 중 확인된 Compose start 의존성 재실행을 방지하는 정확한 보완 범위로 `scripts/backup.py`, `scripts/test-backup.py`, `scripts/test-backup-integration.py`를 추가 허용한다. resume은 원래 app 컨테이너 ID만 Docker start하며, 실제 실패 migrate 의존성이 재실행되지 않는 격리 회귀를 검증한다. build는 원래 migration21개와 릴리스 SQL의 줄바꿈 제외 내용 일치를 먼저 확인하고 기존 DB checksum에 맞는 원본 바이트를 이미지에 보존한다. DB checksum/기존 SQL 의미 변경은 금지한다. 기존 검증된 backup.py를 재사용하고 비공개 backup/rollback metadata는 서버의 지정 data/backups 및 tmp/r4-deploy-*에0600/0700으로만 저장한다. 로컬 R4 변경을 검토·commit하고 baseline 이후 한 release Git bundle/code archive를 전송해 Git fast-forward 경로를 유지한다. 새 제한 builder에서 빌드→기존 image/tag·source 보존→유휴 확인/maintenance lock·앱만 중지→backup/verify/격리restore→기존 행/첨부/설정 snapshot→ff-only→추가0022~0028 migration→동일old-column 행/파일/설정 비교→API/Web만 no-deps 갱신·gateway 재개→health/외부HTTPS/무료시험→정리 순서다. DB 컨테이너 재생성·init/reset·키/비밀번호 변경·유료 Provider 호출·자동backup timer 활성화·기존데이터 삭제 금지.
 
 정상 검증은 임시 명시 fixture 계정/키없는 mock Provider만 사용하며 수동제목/짧은문맥으로 운영 제목/요약 모델의 호출을 방지한다. 실제 로그인/생성·비교/선택·수정/삭제·검색/export와 출처·운영 자격증명 복호화/원본보존을 확인한다. fixture는 정확한 UUID만 정리하고 기존계정/대화/권한을 건드리지 않는다. 실패 시 신규접수를 차단한 상태에서 원인 분석하며, migration 적용 후 현재DB를 구버전 image로 임의 실행하지 않는다. 보존backup/image/source로 복구가 필요하면 최신변경사본과 실제복구범위를 먼저 확인한다.
 

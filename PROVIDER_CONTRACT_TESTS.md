@@ -1,5 +1,9 @@
 # ModelNaru Provider 계약 시험
 
+## R4 운영 배포 무료 smoke (2026-11-27)
+
+임시 사용자에게만 허용한 키없는 로컬 custom-openai Provider2모델로 운영 TLS/Nginx/API/DB 경로의 일반1회·순차비교2회·수정재생성1회(mock총4회)를 확인했다. 출처저장/동일문맥/선택도 통과했으며 생성 fixture는 정리했다. 실제 운영 Provider 자격증명은 사전 백업의 격리 복원에서 복호화만 검증했다. 실키 유료호출이나 모든 실Provider 지원조합 인수를 새로 수행한 것은 아니다. 상세근거는 TEST_PLAN R4 운영 배포 절을 따른다.
+
 ## R4-COMPARE — 격리 비교 계약 (2026-11-27, 구현·검증 완료)
 
 기준 CHAT_STATE_SPEC R4-COMPARE·AI_INTEGRATION_SPEC. 실제 API 프로세스와 PostgreSQL, loopback SSE mock으로 동일 입력/시각, A→B 순차, 두 예약 원자성, 실패/중지/세션/재시작, 결과 선택/출처/내보내기를 검증한다. 외부 Provider 요청은 시험 shim이 명시한 목적지만 loopback으로 치환하고 나머지는 거부한다. 실키/유료 호출 성공을 주장하지 않는다. 각 protocol의 framing/citation/parameter 변환 기존 시험을 함께 유지한다. 정확한 완료 결과·실패 보완은 TEST_PLAN R4-08 원장이다.

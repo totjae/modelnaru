@@ -1,8 +1,8 @@
 # 구현 진행 현황
 
-## R4 운영 배포 진행 (2026-11-27)
+## R4 운영 배포 완료 (2026-11-27)
 
-기존 데이터·설정 보존 조건으로 운영 배포와 사전 백업·사후 검증을 사용자가 승인했다. root `/home/totquf4171/modelnaru-git`, baseline `674dfaf`/migration21,4서비스 healthy를 확인했다. 아래 운영 미반영/미승인 표시는 이전 구현 시점의 기록이다. 배포 실행 계약은 IMPLEMENTATION_PLAN 상단, 완료 결과는 TEST_PLAN에 별도로 기록한다.
+기존 데이터·설정 보존 조건으로 승인된 운영 배포를 완료했다. 제품da34e33/migration28, 사전 backup-20261126T163101Z-73a461fc 및 격리복원, 원본 행/첨부/설정 대조,4서비스healthy,외부HTTPS·로그인/생성/비교/수정삭제/검색export 무료검증이 통과했다. backup.resume 의존성 보완도 Linux 단위7·실제Docker회귀를 통과했다. TEST_PLAN 최신 절이 상세근거/제한, DEPLOYMENT_RUNBOOK이 운영/복구 절차 원장이다. 아래 미배포 기록은 당시 상태다.
 
 ## R4 현재 작업 원장 (2026-11-27)
 

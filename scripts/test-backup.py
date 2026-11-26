@@ -81,6 +81,17 @@ class BackupTests(unittest.TestCase):
                 backup.create()
             compose.assert_not_called()
 
+    def test_resume_never_starts_compose_dependencies(self):
+        backup = b.Backup(self.root)
+        healthy = [{'State': {'Running': True, 'Health': {'Status': 'healthy'}}}] * 2
+        with patch.object(backup, 'compose', side_effect=[b'api-id', b'gateway-id', b'api-id gateway-id']) as compose, \
+                patch.object(b, 'run', side_effect=[b'', b'', json.dumps(healthy).encode()]) as run:
+            backup.resume(['api', 'gateway'])
+            self.assertEqual([c.args[0] for c in run.call_args_list], [
+                ['docker', 'start', 'api-id'], ['docker', 'start', 'gateway-id'],
+                ['docker', 'inspect', 'api-id', 'gateway-id']])
+            self.assertTrue(all(c.args[0] == 'ps' for c in compose.call_args_list))
+
     def test_stop_or_dump_failure_resumes_original_services(self):
         backup = b.Backup(self.root)
         backup.backups.mkdir(parents=True)

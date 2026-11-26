@@ -6,7 +6,6 @@ Private state and rollback images stay on the server. Run build, then deploy,
 then smoke. A failure after migration leaves the gateway stopped for diagnosis.
 """
 import argparse
-import hashlib
 import importlib.util
 import json
 import os
@@ -94,6 +93,13 @@ def healthy():
     return all(c['State']['Running'] and c['State'].get('Health',{}).get('Status') == 'healthy' for c in info)
 
 
+def start_gateway():
+    # Compose start may restart its migration dependency using an old container.
+    ids = backup.compose('ps','-a','-q','gateway').decode().split()
+    assert len(ids) == 1
+    run(['docker','start',ids[0]])
+
+
 def build(release):
     assert run(['git','rev-parse','HEAD']) == BASE
     assert not run(['git','status','--porcelain','--untracked-files=no'])
@@ -105,6 +111,17 @@ def build(release):
         image = run(['docker','image','inspect','--format','{{.Id}}', 'modelnaru-git-' + service])
         state['images'][service] = image
         run(['docker','tag',image,'modelnaru-r4-rollback-' + service + ':20261127'])
+    migrations = backup.inventory()['migrations']
+    different = 0
+    for migration in migrations:
+        original = (ROOT / 'packages/database/migrations' / migration['version']).read_bytes()
+        target = SOURCE / 'packages/database/migrations' / migration['version']
+        incoming = target.read_bytes()
+        assert original.replace(b'\r\n',b'\n') == incoming.replace(b'\r\n',b'\n'), 'Existing migration content differs'
+        if original != incoming:
+            target.write_bytes(original)
+            different += 1
+    state['migrationLineEndingCompatibility'] = {'originalCount':len(migrations),'crlfDifferences':different,'semanticMatch':True}
     save(state)
     run(['docker','buildx','create','--name',BUILDER,'--driver','docker-container','--driver-opt','memory=3g,cpu-period=100000,cpu-quota=150000'])
     try:
@@ -134,7 +151,7 @@ def deploy(release):
             assert int(backup.sql(b.ACTIVE_SQL)) == 0, 'Active work; wait for idle'
             for service in b.APPS:
                 backup.compose('stop',service)
-            stopped = True
+                stopped = True
             assert int(backup.sql(b.ACTIVE_SQL)) == 0, 'Work remained after graceful stop'
             state['original'] = snapshot()
             save(state)
@@ -157,13 +174,13 @@ def deploy(release):
             state['migrationStarted'] = True
             save(state)
             announce('Backup restore passed; applying additive migrations to existing database')
-            backup.compose('run','--rm','--no-deps','-T','migrate')
+            backup.compose('up','--no-deps','--no-build','--exit-code-from','migrate','migrate')
             assert backup.sql('SELECT count(*) FROM schema_migrations') == '28'
             assert_original(state)
             state['preservedAfterMigration'] = True
             save(state)
             backup.compose('up','-d','--no-deps','--no-build','--wait','api','web')
-            backup.compose('start','gateway')
+            start_gateway()
             for attempt in range(60):
                 if healthy(): break
                 time.sleep(1)
@@ -181,7 +198,7 @@ def deploy(release):
                     for service, image in state['images'].items():
                         run(['docker','tag',image,'modelnaru-git-' + service])
                     backup.compose('up','-d','--no-deps','--no-build','--wait','api','web')
-                    backup.compose('start','gateway')
+                    start_gateway()
                 else:
                     backup.compose('stop','gateway')
             state['requiresDiagnosis'] = True

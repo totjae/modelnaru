@@ -242,10 +242,14 @@ class Backup:
         return {n: digest(safe_path(self.root, n)) for n in names if not n.startswith('data/')}
 
     def resume(self, running):
-        # No `up`: do not recreate services, run migrations, or start dependencies.
+        # Compose start can start depends_on services (including migrations).
+        # Start only the existing app container IDs, never their dependencies.
         for service in ('api', 'web', 'gateway'):
             if service in running:
-                self.compose('start', service)
+                ids = self.compose('ps', '-a', '-q', service).decode().split()
+                if len(ids) != 1:
+                    raise BackupError('Original application container is missing or ambiguous')
+                run(['docker', 'start', ids[0]])
         deadline = time.monotonic() + 150
         while time.monotonic() < deadline:
             ids = self.compose('ps', '-q', *running).decode().split() if running else []

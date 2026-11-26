@@ -43,7 +43,7 @@ cd /home/totquf4171/modelnaru-git
 ./bin/modelnaru restore-check SET_NAME
 ```
 
-backup은 원래 실행 중이던 앱을 잠시 중지하고 DB·첨부·설정·키를 `data/backups`에 보관한 뒤 재개한다. 기본 정상7세트 유지이며 `backup --keep 14`처럼 변경할 수 있다. 실패 시 기존 정상 세트는 유지한다. restore-check는 별도 DB에서 검사하고 제거하며 운영 DB를 덮어쓰지 않는다. `.partial-*`는 완료 세트가 아니다. 실패 뒤 `status`와 `health`를 확인한다.
+backup은 원래 실행 중이던 앱을 잠시 중지하고 DB·첨부·설정·키를 `data/backups`에 보관한 뒤 해당 컨테이너만 직접 재개한다(migrate 등 의존성은 시작하지 않음). 기본 정상7세트 유지이며 `backup --keep 14`처럼 변경할 수 있다. 실패 시 기존 정상 세트는 유지한다. restore-check는 별도 DB에서 검사하고 제거하며 운영 DB를 덮어쓰지 않는다. `.partial-*`는 완료 세트가 아니다. 실패 뒤 `status`와 `health`를 확인한다.
 
 자동 실행은 `deploy/modelnaru-backup.service`의 사용자/설치 경로를 수정한 사본과 timer를 `/etc/systemd/system`에 설치한 뒤 활성화한다. 기본 시간은 host03:00이며 운영 시간이 맞는지 먼저 확인한다. 서비스 사용자는 설치 소유자/Docker 실행 권한을 가져야 한다. 설치는 운영자가 선택할 때만 수행한다.
 

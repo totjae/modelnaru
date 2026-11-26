@@ -53,6 +53,9 @@ services = {
 }
 for service in b.APPS:
     services[service] = {'image': 'nginx:1.28-alpine', 'entrypoint': ['sleep', '3600'], 'cpus': 0.1, 'mem_limit': '32m', 'healthcheck': {'test': ['CMD', 'true'], 'interval': '1s'}}
+services['migrate'] = {'image': 'nginx:1.28-alpine', 'entrypoint': ['sh', '-c', 'exit 1'], 'restart': 'no'}
+services['api']['depends_on'] = {'migrate': {'condition': 'service_completed_successfully'}}
+services['gateway']['depends_on'] = {'api': {'condition': 'service_healthy'}}
 services['api']['volumes'] = ['./config.yaml:/app/config.yaml:ro', './secrets:/app/secrets:ro', './data:/app/data']
 (ROOT / 'compose.yaml').write_text(json.dumps({'name': ROOT.name, 'services': services, 'networks': {'default': {'internal': True}}}))
 SETUP_JS = """
@@ -112,7 +115,12 @@ INSERT INTO chat_jobs(id,conversation_id,user_id,started_session_id,kind,idempot
 
 COMMIT;""")
     (ROOT / 'data/uploads/ab/00000000-0000-4000-8000-000000000007').write_bytes(b'keep file data')
-    backup.compose('up', '-d', 'api', 'gateway')  # web intentionally stopped throughout
+    backup.compose('up', '-d', 'migrate')
+    backup.compose('up', '-d', '--no-deps', 'api', 'gateway')  # web intentionally stopped throughout
+    time.sleep(2)
+    migration_container = backup.compose('ps', '-a', '-q', 'migrate').decode().strip()
+    migration_before = json.loads(run(['docker', 'inspect', migration_container]))[0]
+    assert migration_before['State']['ExitCode'] == 1
     source_inventory = backup.inventory()
     source_hashes = backup.settings_hashes(backup.source_files()[0])
     source_db_id = backup.compose('ps', '-q', 'postgres')
@@ -122,6 +130,10 @@ COMMIT;""")
     source_rows = {table: backup.sql(table_sql(table)) for table in preserved_tables}
     created = json.loads(cli('backup').stdout)['created']
     passed('create / source services resumed / previously stopped web unchanged')
+    migration_after = json.loads(run(['docker', 'inspect', migration_container]))[0]
+    assert migration_after['State']['StartedAt'] == migration_before['State']['StartedAt']
+    assert migration_after['State']['ExitCode'] == 1
+    passed('failed migration dependency was not restarted by backup resume')
     assert set(backup.compose('ps', '--services', '--status', 'running').decode().split()) == {'postgres', 'api', 'gateway'}
     cli('backup-verify', created)
     original_inventory = backup.inventory

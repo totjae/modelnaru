@@ -8,6 +8,10 @@
 
 build는 제한된 별도 builder로 Linux API/Web/admin을 만들며 운영을 유지한다. deploy는 유휴 확인 후 gateway/API/Web만 잠시 중지하고 기존 backup.py로 비공개 백업 및 격리 복원을 검증한다. 기존 테이블의 원래 열별 전체 행 hash, 첨부파일 hash, config/secrets/.env/.runtime.env 바이트를 저장하고 Git ff-only 및 추가 migration 이후 대조한다. PostgreSQL 컨테이너는 유지하고 API/Web만 no-deps로 교체한다. smoke는 실제 TLS/Nginx를 거쳐 임시 사용자/모의 Provider로 무료 동작 검증 후 생성 UUID만 정리한다. 원래 DB 데이터·설정은 수정하지 않는다.
 
+기존 DB의 SQL checksum은 바이트 기준이다. 이번 운영의0001~0021은 CRLF이고 Git archive는 LF였으므로 최초 checksum 보호가 적용을 거부했다(DB 변경0). 원본21개 SQL과 신규코드의 줄바꿈 제외 내용 일치를 확인하고 기존 SQL 바이트를 API 이미지에 보존했다. DB checksum 값을 수정하지 않는다. 전용 build 도구에도 동일 사전검사를 반영했다. 일반 기존checkout 업데이트에서는 원본 migration 파일을 보존하고, 새 checkout으로 교체할 때는 현재 DB checksum과 이미지 내 SQL 바이트를 반드시 먼저 대조한다.
+
+앱 재개는 기존 컨테이너 ID에 `docker start`를 사용한다. Compose start는 depends_on의 migrate를 재실행할 수 있다. 이번 배포에서는 새 이미지로 migrate 컨테이너도 교체하여 정상 exit0를 확인했으며 backup.py는 원래 앱 ID만 재개한다. 실패한 migrate 의존성이 있는 별도 fixture로 회귀 검증한다.
+
 중단: baseline/설정 변경, 진행중 작업, 백업·복구·보존 불일치 또는 health 실패. migration 전 실패는 보존한 이미지로 서비스 재개하며 source가 변경됐다면 state와 Git을 확인한다. migration 후 실패는 gateway를 중지해 진단한다. 자동 구버전 실행/DB 초기화는 하지 않는다. private `tmp/r4-deploy-20261127/state.json`과 `modelnaru-r4-rollback-<service>:20261127` 이미지·검증된 backup을 보존하고, 필요한 복구는 이 문서의 기존 복구 절차를 따른다. 소스 전송 폴더와 builder/시험 컨테이너는 완료 후 정리한다. 완료 여부와 정확한 release/backup/검증 한계는 TEST_PLAN이 원장이다.
 
 ## R4 최종 업데이트·복구 인계 (2026-11-27, 로컬 구현·검증 완료)

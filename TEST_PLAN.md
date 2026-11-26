@@ -1,5 +1,20 @@
 # ModelNaru 시험 계획·결과
 
+## R4 운영 배포·백업·사후 검증 완료 (2026-11-27)
+
+사용자의 기존 데이터·설정 보존 배포 요청으로 실행했다. 제품 release `da34e33aeaa0a13a774ef47c8e524885c616bb9c`, 대상 `/home/totquf4171/modelnaru-git`/Compose `modelnaru-git`, 공개 주소 `https://chat.mihoservice.xyz`. 기준674dfaf/migration21에서 추가0022~0028을 적용했고 API/Web만 교체했다. PostgreSQL 컨테이너 ID·host Nginx/인증서/도메인·운영 설정은 유지했다. 아래 이전 미배포 기록은 당시 상태다.
+
+- 사전: 제한 builder CPU1.5/RAM3GiB에서 frozen-lockfile Linux API/Web/admin build 성공. Git commit 이후 코드 전용 bundle/archive 전송 SHA256 및 baseline 검증. 최초 migration21개 Git blob 무변경 확인. 운영 secret/config는 외부로 복사하지 않았다.
+- 백업: 앱 유휴 확인·maintenance lock·gateway/API/Web 중지 후 `data/backups/backup-20261126T163101Z-73a461fc` 생성 및 checksum 검증. 세트명은 UTC이며 한국시간11-27 생성이다. 전체1,668,538bytes, 폴더0700/파일0600. 별도 network-none PostgreSQL에서 **29개 기존 테이블·migration21개 복원, Provider 자격증명 복호화, ready첨부6개 존재/크기 검증** 통과. 운영 덮어쓰기 복원은 하지 않았다.
+- 보존: 기준 사용자2/Provider5/모델1360/대화41/메시지199/첨부18. 기존 모든 테이블의 원래 열 전체 행 hash를 migration 직전/직후 대조해 일치했다. 원래 설정·key·`.env`/`.runtime.env`·모든 첨부파일 hash도 일치했다. 새 열만 추가됐고 과거 message/branch/모델/설정은 초기화하지 않았다. 무료 smoke 직후 핵심8테이블 재대조도 통과했다. 최종 재점검에서는 정상 새 사용 대화1개가 추가되어42대화/202메시지였다. 이 정상 사용 변경과 maintenance/session/log 변동을 되돌리지 않았다.
+- 실패/수정: 최초 새 이미지의 LF SQL과 운영의 CRLF SQL21개가 checksum 불일치해 migration 적용 전 거부됐다(기존21개 유지). 줄바꿈 제외 내용 동일을 확인하고 원본 SQL 바이트를 보존하는 API 호환 layer로 해결했으며 DB checksum은 수정하지 않았다. 후속 배포 도구 build에도 이 사전 보존 검사를 추가했다. 다음 gateway Compose start가 과거 migrate 컨테이너를 재실행해 중단됐다. API/Web/DB는 정상이고 gateway만 직접 재개한 뒤 migrate 컨테이너를 새 호환 이미지로 교체해 exit0 확인했다.
+- 백업 보완: 같은 의존성 문제를 막기 위해 backup.resume은 기존 앱 container ID에만 Docker start를 실행한다. Windows 단위7 중Linux전용1skip, Linux 단위7/7 및 실제 격리 Docker backup/restore 전체 회귀 통과. 실패(exit1) migrate 의존성의 StartedAt/exitcode 불변, 원래 stopped Web 유지, 원본행/관리자 verifier/키·첨부 복원, 동시잠금·dump실패복구·active/queued거부·손상검출을 검증했다. 테스트 기대값을 완화하지 않았다.
+- 운영 기능: 실제 인증서/SNI를 검증하는 host Nginx TLS→gateway→API→기존DB 경로에서 임시 사용자/키없는 로컬 mock Provider로 로그인/Secure cookie·답변생성·출처저장·2모델순차비교/동일문맥/선택·검색·JSON/Markdown내보내기·질문수정/삭제를 통과했다. mock4회, 실키 유료호출0회. 수동 제목/짧은 문맥으로 실제 제목·요약 Provider 호출을 피했다. fixture 사용자/Provider/모델/대화·사용량은 생성 UUID만 제거, fixture잔재0. 보안/운영 로그는 감사 이력으로 유지했다.
+- 외부 PC Edge 실제 DNS/공인 CA HTTPS: 로그인 화면1280×900 및390×844·모바일 가로 넘침 없음·pageerror0, live200/ready200/비인증 conversations401. `tmp/r4-production-login.png`, `tmp/r4-production-login-mobile.png` 캡처. 첫 harness의 Windows ESM URL 및 networkidle timeout은 file URL/실제 DOM 준비 기준으로 수정했고 최종 exit0. curl HTTPS200도 확인했다.
+- 실행 API image `sha256:645773bd87901d20367e97d1649f37475c546cbb757f6e0d8e2c1608aafb573a`, Web image `sha256:c8cf51da6d89af4eb09ef532e7e590803d8c104ac84bc6bae94e672d5c639eab`. 4서비스healthy·gateway nginx -t·migration28/재실행no-op·공개HTTPS 모두 정상. 원래 이미지는 `modelnaru-r4-rollback-<api|web|migrate|admin-tool>:20261127`, private 실행기록은 `tmp/r4-deploy-20261127/state.json`에 보존한다. schema21 복구는 검증된 백업과 구버전 소스를 함께 사용해야 하며 현재DB에 구버전 API를 임의 연결하지 않는다.
+
+완료 범위는 R4 운영 반영과 위 실제 검증이다. 자동 backup timer는 활성화하지 않았고 실Provider별 유료 인수·실기기 전체 조합·외부 백업은 수행하지 않았다. 운영 시험 자원·builder·전송/격리시험 폴더 정리 후 backup·rollback image·비공개 실행기록만 보존한다. 이 운영도구 보완은 앱 소스/의존성/설정 변경이 없어 앱 이미지를 다시 교체하지 않는다.
+
 ## R4-09 종합 회귀·운영 인계 — 검증 종료 (2026-11-27)
 
 R4-08 필수검증/문서화/전용자원 정리 후 착수했다. 최근 전체 API271/Web36·비교/기존대화 브라우저 검증은 R4-08 결과를 재사용하고 변경·미확인 범위를 아래처럼 추가 확인했다. 모든 단계 종료 후 다음 단계로 진행했고 운영 배포/실데이터 초기화/실키 유료 호출은 수행하지 않았다.
