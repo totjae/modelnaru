@@ -1,5 +1,9 @@
 # 1차 운영 환경 프로필
 
+## UI-D 운영 반영 상태 (2026-11-27)
+
+현재 설치 root는 mihoservice_server의 /home/totquf4171/modelnaru-git, Compose modelnaru-git, 공개 HTTPS chat.mihoservice.xyz다. UI-R/UI-A 제품d1d7dd1을 기존 PostgreSQL container와28migration·설정/키·데이터/첨부를 유지하며 API/Web 교체 방식으로 배포했다. 서비스4개healthy와 실제HTTPS/무료API/브라우저 검증을 완료했다. 자원 제한·포트·인증서/host Nginx·백업 예약 설정은 이번 배포에서 변경하지 않았다. 사전 백업/복구/검증 근거는 TEST_PLAN UI-D, 운영/복구 명령은 DEPLOYMENT_RUNBOOK UI-D가 원장이다. 아래 다른 root/미반영 문구는 이전 버전 기록이다.
+
 ## R4 운영 현황 갱신 (2026-11-27)
 
 `chat.mihoservice.xyz`의 기존 modelnaru-git 설치에 R4 제품da34e33과 migration28을 반영했다. PostgreSQL 컨테이너·운영 설정·secret·기존 데이터를 유지했으며4서비스healthy 및공개HTTPS/무료기능검증 완료. 배포 전 백업·복원/보존 결과·복구이미지·정확한 제한은 TEST_PLAN의 R4 운영 배포 절, 실행 절차는 DEPLOYMENT_RUNBOOK을 따른다. 예약 백업 활성화와 외부 백업 구성은 하지 않았다.

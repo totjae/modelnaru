@@ -1,5 +1,11 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신: UI-D 개선 운영 배포 완료 (2026-11-27)
+
+사용자 승인으로 UI-R/UI-A 제품d1d7dd1을 mihoservice_server의 /home/totquf4171/modelnaru-git·project modelnaru-git·https://chat.mihoservice.xyz에 배포했다. 기존28migration·DB container·원래 데이터/설정/키/첨부를 유지했고, 사전 backup-20261126T230444Z-da1a3bc2/격리복원과 사후4서비스healthy·HTTPS200·무료API·실제UI16캡처 검증을 통과했다. 임시 fixture·자격증명·builder/복원 컨테이너/코드 전송 폴더는 정리했다.
+
+첫 다음 작업은 사용자 운영 피드백 처리다. 현재 원장은 TEST_PLAN UI-D(근거/한계), DEPLOYMENT_RUNBOOK UI-D(명령/복구/중단), IMPLEMENTATION_STATUS다. 서버 tmp/ui-deploy-20261127/state.json과 modelnaru-ui-rollback-{api,web,migrate,admin-tool}:20261127 및 백업 세트는 보존한다. 새 DB migration·설정 초기화·유료 실키 시험은 자동 수행하지 않는다. 아래 미커밋/미배포 문구는 과거 상태이며 제품 코드는d1d7dd1로 고정했고 배포 완료 문서는 별도 기록 커밋으로 동기화한다.
+
 ## 최신: UI-A 전체 디자인 시스템 점검 완료 (2026-11-27)
 
 현행 시각 기준은 DESIGN_SYSTEM.md, 화면 동작은 WEB_UI_SPEC UI-A, 수정 범위는 IMPLEMENTATION_PLAN UI-A, 검증 근거/한계는 TEST_PLAN UI-A를 읽는다. 로그인·게스트·대화·비교·관리자의 글자/제목·44px 영역·경계/대비·모서리·label·공통 아이콘·매트 표면을 정리했다. 좁은 모델 메뉴와 양쪽 패널/긴 제목의 조작 겹침, reduced-motion도 수정했다. 요청/저장 로직·API/DB·운영 설정은 이전 UI-R 상태 그대로다.

@@ -2,6 +2,8 @@
 
 ## UI 개선 운영 업데이트
 
+운영 반영 완료: 제품d1d7dd1, 기존 데이터·설정/28migration 보존, 사전 백업·격리복구 및 HTTPS/주요 기능·브라우저 검증을 통과했다. 상세 결과는 TEST_PLAN UI-D를 따른다.
+
 2026-11-27 UI-R/UI-A 개선은 API/Web을 함께 갱신하며 기존28 migration과 데이터·설정을 유지한다. 일반 운영 명령은 아래 설치/업데이트 순서를 따른다. 이번 승인 배포에 사용하는 전용 build→백업/격리복구→deploy→무료 API/실브라우저 smoke의 실행 위치·사전 조건·명령은 [배포 실행서의 UI-D 절](./DEPLOYMENT_RUNBOOK.md#ui-d-개선-배포-절차-2026-11-27)에 정리했다. 전용 스크립트는 지정 baseline을 검증하며 일반 새 설치에 사용하지 않는다. 완료 상태와 실제 배포 근거는 IMPLEMENTATION_STATUS/TEST_PLAN UI-D를 따른다.
 
 ## R4 기존 운영 설치 배포 검증

@@ -2,6 +2,8 @@
 
 ## UI-D 개선 배포 절차 (2026-11-27)
 
+완료 기록: 제품d1d7dd1, backup-20261126T230444Z-da1a3bc2, 격리33테이블 복구/원본 보존/4서비스healthy/실제HTTPS·무료기능·UI16캡처 검증을 완료했다. 임시 전송 폴더는 제거했고 아래 도구는 해당 baseline의 일회용 실행 이력이다. 재배포는 새 기준 상태와 release를 검토한 뒤 수행한다.
+
 UI-R/UI-A는 API/Web을 함께 교체하되 기존28 migration·설정·키·데이터를 유지한다. 사용자 배포 승인 후 적용하며 DB/init/reset 및 실키 Provider 호출은 없다. 정확한 진행/완료 상태는 IMPLEMENTATION_STATUS와 TEST_PLAN UI-D를 따른다.
 
 실행 위치/조건: SSH mihoservice_server의 기존 /home/totquf4171/modelnaru-git, Docker/Git/Python3 권한, tracked clean·기준abc97b8, 서비스healthy 및 유휴. 검증한 릴리스의 tracked archive와 baseline 이후 bundle만 새 /tmp/modelnaru-ui-deploy-20261127/release 및 상위 release.bundle에 전송한다. 기존 데이터/설정/키를 전송물에 넣지 않는다. release는 검증한40자리 commit hash다.

@@ -1,6 +1,8 @@
 # ModelNaru 새 버전 실행 계획
 
-## UI-D 운영 배포 실행 계약 (2026-11-27, 사용자 승인)
+## UI-D 운영 배포 실행 계약 (2026-11-27, 배포·검증 완료)
+
+완료: 제품d1d7dd1 배포, 사전 백업/33테이블 격리복구,28migration·원본 데이터/설정/DB container 보존,4서비스healthy·HTTPS200·무료API 및 실브라우저16캡처 검증, fixture/임시자원 정리를 완료했다. TEST_PLAN UI-D가 결과 원장이다.
 
 사용자가 UI-R/UI-A 개선을 기존 데이터·설정 보존, 사전 백업, 사후 정상 동작 검증 조건으로 배포하도록 승인했다. 이전 운영 미반영 조건을 이번 배포에 한해 대체한다. 메인이 배포·보존 판단을 직접 수행한다. 기준은 로컬/서버 HEAD abc97b8, 서버 tracked clean·4서비스 healthy·migration28이며 정확한 상태는 실행 때 재확인한다. 운영 root /home/totquf4171/modelnaru-git, SSH mihoservice_server, HTTPS chat.mihoservice.xyz, 기존 PostgreSQL 컨테이너·설정·키·첨부·Nginx·인증서·포트는 보존한다. 새 migration/의존성 변경은 없다.
 

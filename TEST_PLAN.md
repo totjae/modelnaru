@@ -1,5 +1,19 @@
 # ModelNaru 시험 계획·결과
 
+## UI-D 운영 배포·백업·사후 검증 완료 (2026-11-27)
+
+사용자의 데이터·설정 보존 배포 요청으로 UI-R/UI-A를 운영에 반영했다. 제품 release `d1d7dd1baf8dd6c9892fd3cf88390f1787992f55`, 기준 `abc97b82235fb1533c7565cfcc27fb86bba2786f`, root `/home/totquf4171/modelnaru-git`, Compose `modelnaru-git`, 공개 주소 `https://chat.mihoservice.xyz`. 기존28 migration의 추가/삭제/내용 변경과 dependency/config 변경은 없다. 아래 로컬 미반영 문구는 이번 배포 전 기록이다.
+
+- 사전: 이전 브라우저283캡처/282검사·Web40 및 API279 검증 근거를 재확인하고 추론/Controller19시험·API typecheck·새 도구 구문/lint를 재검증했다. tracked 코드 archive/bundle만 전송했고 SHA256을 양쪽에서 대조했다. 전용 builder CPU1.5/RAM3GiB에서 frozen-lockfile Linux API/Web/admin build를 완료했으며 빌드 중 기존4서비스healthy 및 설정 hash 불변을 확인했다. 새 API 런타임 사용자로28개 SQL의 읽기 권한/DB checksum 일치를 확인했다. Git archive와 운영 SQL28개의 줄바꿈 차이는 의미 동일을 확인한 후 기존 원본 바이트를 빌드에 보존했으며 DB checksum은 수정하지 않았다.
+- 백업: 유휴/maintenance lock·앱만 중지 후 `data/backups/backup-20261126T230444Z-da1a3bc2`를 생성했다(UTC 세트명, 한국시간2026-11-27 08:04:44). checksum 확인과 격리 PostgreSQL 복원에서33테이블·28migration·Provider credential 복호화·ready 첨부6개 검증을 통과했다. 실제 운영 DB에 덮어쓰기 복원하지 않았다. 백업은 서버0700/0600 접근 제한으로 보존한다.
+- 보존: 원래32개 데이터 테이블의 모든 열/행 hash, 첨부 원본6파일 hash, config.yaml·.env·.runtime.env·secrets 바이트를 전환 전후 대조했다. 기존 사용자2·Provider5·모델1360·대화42·메시지202·첨부18행과 기존 PostgreSQL container ID를 유지했다. 설정 재작성·키 발급·DB 초기화 없이 Git ff-only와 동일28 migration 검증 후 API/Web만 no-deps로 교체하고 gateway를 재개했다. 핵심8테이블은 임시 fixture 정리 후에도 원래 값과 일치했다.
+- 운영: 새 API/Web/Gateway/PostgreSQL4서비스healthy, nginx 구문·내부 live/ready 및 외부 HTTPS 홈페이지/ready200을 확인했다. 앱 중지 구간의 임시502는 재개 후200으로 정상화됐다. 기존 인증서/host Nginx/포트/DB 컨테이너는 변경하지 않았다.
+- 실제 API: 임시 새 사용자와 키 없는 로컬 mock Provider를 통해 실제 TLS 로그인·미인증401·Secure cookie, 생성·출처·비교/선택·검색·Markdown/JSON export·메시지 수정/삭제를 검증했다. OpenAI 호환 custom reasoning high 및 비교 A=low/B=high가 실제 upstream payload에 전달됐고 기존 모델 reasoning_config=null/대화 기본 파라미터가 유지됐다. mock4회, 유료 실 Provider 호출0회다.
+- 실제 브라우저: 배포 주소에 임시 계정으로 로그인해 메시지 복사/수정 취소·모델 문자열 필터·추론 게이지/커스텀 적용·새로고침 시 디폴트 복귀·비교 아이콘/창·양쪽 패널 모델 선택을 검증했다. light/dark320/1024/1440,16캡처/16자동 디자인 상태 불일치0·pageerror0·외부 origin 요청0. 임시 계정 자격증명은 서버 비공개 파일과 프로세스 메모리에서만 다뤘고 출력하지 않았다. 상세 산출물은 ignored tmp/ui-deployment-browser/result.json 및 design-audit.json이다.
+- 정리: 임시 사용자/Provider와 연관 fixture·임시 자격증명·smoke/restore-check 컨테이너·builder를 제거했다. 검증 완료 후 정확한 /tmp/modelnaru-ui-deploy-20261127 코드 전송 폴더도 정리했다. 운영 로그의 감사 흔적은 유지한다. backup 및 `tmp/ui-deploy-20261127/state.json`과 build 로그, `modelnaru-ui-rollback-{api,web,migrate,admin-tool}:20261127` 이미지4개는 복구용으로 보존한다.
+
+판정: 배포·백업/격리복구·기존 데이터/설정 보존·무료 기능/실제 UI 검증 완료. 실제 유료 Provider별 모델 지원과 물리 모바일/음성 보조기술 전체 검증은 포함하지 않는다. 운영 관리자 실계정/TOTP 설정은 변경하거나 사용하지 않았으며 관리자 UI는 앞선 N11 로컬160캡처와 동일 Linux release build 근거를 따른다. 재현/복구/중단 조건은 DEPLOYMENT_RUNBOOK UI-D가 원장이다.
+
 ## UI-A 전체 디자인 시스템 대조·개선 (2026-11-27, 로컬 검증 완료)
 
 범위: DESIGN_SYSTEM의 현행 기준과 로그인·게스트·대화·비교·관리자 및 관련 모달을 대조했다. 시작 시점의 UI-R 미커밋 변경을 `tmp/design-system-audit/before`의 파일/해시로 보존하고 이번 변경만 별도로 검토했다. 기존 데이터·저장값·API·DB·권한·의존성·배포 환경은 이번 작업에서 변경하지 않았다. 운영 접속/배포·유료 Provider 호출 없이 빌드 Web과 loopback fixture로 검증한다.
