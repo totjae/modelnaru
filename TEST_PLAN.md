@@ -1,5 +1,17 @@
 # ModelNaru 시험 계획·결과
 
+## UI-FD Provider 버튼 운영 배포 검증 (2026-11-27, 완료)
+
+사용자 서버 배포·검증 요청으로 UI-F Web 제품 `40036a0a00ad50b95ffc64d1926b2dceff4f070d`을 기존 mihoservice_server의 /home/totquf4171/modelnaru-git·Compose modelnaru-git·https://chat.mihoservice.xyz에 반영했다. 시작 로컬/서버7cd76e9, 서버 tracked clean·4서비스healthy. 사전 로컬 Web 타입/build·범위 lint/형식·176캡처 결과를 확인했고, 배포 UI 경로 추가 후 Python 구문/ESLint/Prettier·로컬 N11 176캡처/299요청 회귀도 다시 통과했다. tracked archive/bundle의 SHA256 일치 확인 후 전용 CPU1.5/RAM3GiB builder에서 Linux Web target 빌드 성공, 서비스 실행 중 보호파일 보존을 확인했다.
+
+- 사전 백업 `backup-20261127T000646Z-c65eef13`(2026-11-27 09:06:46 KST): checksum,33테이블/28migration 격리복원 inventory, Provider credential 복호화,6개 ready첨부 확인. 백업 폴더0700/파일0600, 기존 백업 삭제 없음.
+- 유휴·maintenance lock과 graceful 앱 중지 후 snapshot을 취하고, Web 교체 전후32개 데이터 테이블 전체 행 해시·6개 설정/키/env 보호파일·6개 업로드 해시 일치를 확인했다. 사후8핵심테이블·첨부/설정 및 migration inventory 대조도 통과. PostgreSQL과 API container ID 유지, Web만 no-deps 교체했으며 migration 실행/DB 초기화/설정 변경 없음.
+- 사후 API/Web/Gateway/Postgres 모두 healthy, Nginx 설정검사 성공. 외부 클라이언트 실제 HTTPS의 /·live·ready200, 비인증 /api/admin/provider-connections401. 서버 공인 주소 재진입 curl은20초 timeout이었으나 외부 브라우저/클라이언트는 정상. 검증 helper만 --resolve 동일 hostname:443:127.0.0.1로 보완해 인증서 검증을 유지한 내부TLS4경로를 통과했고 네트워크/서비스 설정은 변경하지 않았다.
+- 실제 배포 HTTPS HTML/JS/CSS105개 GET 읽기를 사용한 N11:176캡처,175디자인 감사 상태 위반0, pageerror0·외부 origin0. API299요청은 전부 loopback fixture, 운영 API 변경 요청0. light/dark×320/1440px의 상태 전환4조건에서 버튼 폭 동일(1440px=96px,320px=226px)·행 요소 위치/크기 불변, 내장/커스텀 취소8조건의 공통 스타일·44px target·저장 없이 닫기 확인. 관리자 CRUD 등 나머지 UI 회귀 통과. 모델 dark1440/커스텀 취소 light320 캡처도 직접 확인했다.
+- 이 UI 시험은 실제 배포 자산과 시험 API 상태를 결합한 검증이다. 실제 관리자 계정/TOTP/저장 API·유료 Provider 추론은 이번 CSS/클래스 배포에서 재시험하지 않았으며 운영 시험 사용자/Provider/모델을 생성하지 않았다. 모바일은 viewport 검사로 실기기 인수와 구분한다.
+
+근거: 로컬 ignored tmp/ui-feedback/n11-deployed의 result.json·design-audit.json·public-http.json·캡처, 서버 private tmp/ui-f-deploy-20261127의 state.json·build-web.log·browser-result.json·design-audit.json·public-http.json. verified/finalHealthy/temporaryCodeRemoved=true. 정확한 /tmp/modelnaru-ui-deploy-f-20261127 전송 폴더 및 builder/복원 컨테이너 정리 완료, API/DB container 최종 보존 확인. rollback image `modelnaru-ui-f-rollback-web:20261127`과 백업 세트는 보존했다. Web 제품release는40036a0, 최종 결과 문서와 verify의 내부TLS 경로 보완은 별도 기록 커밋에 포함한다. 미결정 사항 없음.
+
 ## UI-F Provider 버튼 후속 검증 (2026-11-27, 완료·운영 미반영)
 
 기준 HEAD7cd76e9·시작 clean, IMPLEMENTATION_PLAN UI-F의3개 제품 파일만 수정했다. 내장/커스텀 Provider 수정의 취소에 기존 quiet-button을 적용하고, 모델 상태 버튼의 공통 최소 폭96px를 설정했다. 저장/취소 handler·API/DB·설정·의존성·운영 환경은 변경하지 않았다.

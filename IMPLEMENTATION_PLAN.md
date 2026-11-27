@@ -1,6 +1,10 @@
 # ModelNaru 새 버전 실행 계획
 
-## UI-FD Provider 버튼 운영 배포 (2026-11-27, 사용자 승인·진행 중)
+## UI-FD Provider 버튼 운영 배포 (2026-11-27, 배포·검증 완료)
+
+완료: Web 제품40036a0, backup-20261127T000646Z-c65eef13·33테이블 격리복구, 기존32테이블/6보호파일/6첨부/28migration/API·DB container 보존,4서비스healthy·외부HTTPS/내부TLS·실제배포UI176캡처 검증을 통과했다. 임시 전송 폴더·builder/복원 자원을 정리했다. 정확한 근거/검증 한계는 TEST_PLAN UI-FD이며 아래 UI-F 미배포 문구는 이전 단계 기록이다.
+
+검증 경로 보완: 실제 외부 N11/HTTPS는 통과했지만 서버에서 공인 주소로 재진입하는 curl은 연결 timeout이었다. 서버 검증 curl은 --resolve로 동일 호스트명/인증서의127.0.0.1:443을 사용하고, 외부 클라이언트에서 별도로 /·live·ready200/비인증 관리자401을 기록한 public-http.json을 함께 검증한다. 서비스/네트워크 설정 변경은 없고 deploy-ui-f.py의 verify만 수정한다. 수정 helper는 임시 전송 폴더에 반영하고 최종 기록 커밋에도 포함하며 Web 제품release40036a0은 유지한다.
 
 선행 UI-F 검증 완료. 사용자 서버 배포/검증 요청으로 해당 미배포 조건을 이번 배포에 한해 대체한다. 기준 로컬/서버 HEAD7cd76e942f21dade5982922e3653881d47a31840, 서버 tracked clean·4서비스healthy. 메인이 배포/보존/실패 복구/최종 판단을 직접 수행한다. 운영 root /home/totquf4171/modelnaru-git·SSH mihoservice_server·HTTPS chat.mihoservice.xyz 유지. 기존9개 미커밋 파일을 보존해 release로 고정한다.
 

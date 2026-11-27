@@ -2,6 +2,8 @@
 
 ## Provider 버튼 후속 Web 배포
 
+운영 반영 완료: Web 제품40036a0. 기존 데이터·설정/API·DB/28migration 보존, 사전 백업·격리복구,4서비스health·HTTPS 및 배포된 UI의 버튼 스타일/폭 검증을 통과했다. 상세 근거와 시험 API 사용 범위는 TEST_PLAN UI-FD를 따른다. 아래 UI-D 제품d1d7dd1 기록은 이전 배포 이력이며 API는 해당 제품을 유지한다.
+
 2026-11-27 UI-F는 Provider 취소 버튼 스타일과 모델 상태 버튼 폭을 보완한다. 사용자 승인 UI-FD 배포는 Web만 교체하며 기존 API/DB·데이터·설정·28migration을 유지한다. 전용 도구의 build→백업/격리복구·deploy→실제 배포 UI·verify 명령과 실행 위치/사전 조건은 [배포 실행서 UI-FD 절](./DEPLOYMENT_RUNBOOK.md#ui-fd-web-버튼-배포-절차-2026-11-27)을 따른다. 이 도구는 지정 baseline용이며 일반 설치/업데이트 명령이 아니다. 진행·완료 및 검증 한계는 IMPLEMENTATION_STATUS/TEST_PLAN UI-FD를 따른다.
 
 ## UI 개선 운영 업데이트

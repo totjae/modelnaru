@@ -1,5 +1,11 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신: UI-FD Provider 버튼 운영 배포 완료 (2026-11-27)
+
+사용자 요청으로 Web 제품40036a0a00ad50b95ffc64d1926b2dceff4f070d을 기존 운영에 배포했다. 취소 공통 스타일·모델 상태 동일 폭 적용, API/DB container·28migration·기존 데이터/설정/키/첨부 유지. 사전 backup-20261127T000646Z-c65eef13/33테이블 격리복구 및4서비스healthy·실제HTTPS/내부TLS·배포UI176캡처 검증 완료. 기록/한계는 TEST_PLAN UI-FD, 명령은 DEPLOYMENT_RUNBOOK UI-FD를 읽는다.
+
+서버 tmp/ui-f-deploy-20261127의 private state·검증 결과와 data/backups 세트·modelnaru-ui-f-rollback-web:20261127은 보존한다. /tmp/modelnaru-ui-deploy-f-20261127·builder/격리복원 컨테이너는 정리했다. Web 이미지 제품release는40036a0이며 서버/로컬 문서와 verify의 내부TLS 보완은 별도 기록 커밋으로 동기화한다. 다음 작업은 사용자 후속 피드백 처리다. 일회용 배포 helper는 baseline/폴더를 검토 없이 재실행하지 않는다. 아래 UI-F 미반영 표현은 이전 단계 기록이다.
+
 ## 최신: UI-F Provider 버튼 후속 보완 완료 (2026-11-27)
 
 사용자 피드백2건을 로컬 수정·검증했다. 내장/커스텀 Provider 취소 quiet-button 적용, 모델 상태 버튼 최소 폭96px 통일이다. 저장/API/DB/설정/의존성 변경 없음. Web typecheck/build·범위 lint/형식·N11 브라우저176캡처/175디자인 검사 위반0 및 상태 전환/취소 검증 완료. 정확한 계약은 IMPLEMENTATION_PLAN UI-F, 결과는 TEST_PLAN UI-F, 동작은 WEB_UI_SPEC UI-F를 따른다.

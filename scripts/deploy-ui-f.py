@@ -125,16 +125,23 @@ def verify(release):
     assert not evidence['errors'] and not evidence['external']
     assert len(evidence['providerButtonChecks']) == 12
     assert all(not entry['issues'] for entry in audit)
-    for path, expected in [('/', '200'), ('/api/health/live', '200'), ('/api/health/ready', '200'),
-                           ('/api/admin/provider-connections', '401')]:
-        status = d.run(['curl', '-sS', '--max-time', '20', '-o', '/dev/null', '-w', '%{http_code}',
+    expected_http = [('/', 200), ('/api/health/live', 200), ('/api/health/ready', 200),
+                     ('/api/admin/provider-connections', 401)]
+    external = json.loads((d.WORK / 'public-http.json').read_text())
+    assert external['passed'] and external['origin'] == 'https://' + d.DOMAIN
+    assert external['results'] == [{'path': path, 'status': status} for path, status in expected_http]
+    for path, expected in expected_http:
+        # The host cannot hairpin through its public address; retain TLS hostname validation.
+        status = d.run(['curl', '-sS', '--max-time', '20', '--resolve', d.DOMAIN + ':443:127.0.0.1',
+                        '-o', '/dev/null', '-w', '%{http_code}',
                         'https://' + d.DOMAIN + path])
-        assert status == expected, 'Unexpected public HTTP status: ' + path + '=' + status
+        assert int(status) == expected, 'Unexpected local TLS HTTP status: ' + path + '=' + status
     assert_unchanged(state, all_tables=False)
     assert d.run(['docker', 'inspect', '--format', '{{.Image}}', 'modelnaru-git-web-1']) == d.run(
         ['docker', 'image', 'inspect', '--format', '{{.Id}}', 'modelnaru-ui-f-web:' + release[:12]])
     state.update(verified=True, browser={'screenshots': evidence['screenshots'], 'auditStates': len(audit),
-                                       'issues': 0, 'productionApiRequests': 0}, publicHttpPassed=True)
+                                       'issues': 0, 'productionApiRequests': 0}, publicHttpPassed=True,
+                 localTlsPassed=True)
     d.save(state)
     d.announce(json.dumps({'verified': True, 'backup': state['backup'], 'restore': state['restore'],
                           'browser': state['browser'], 'originalDataPreserved': True}))
