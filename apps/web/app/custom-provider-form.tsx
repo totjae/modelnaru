@@ -161,7 +161,7 @@ export function CustomProviderForm({
           )}
           <button type="submit">{busy ? '저장 중…' : '연결 저장'}</button>
           {onCancel && (
-            <button type="button" onClick={onCancel}>
+            <button className="quiet-button" type="button" onClick={onCancel}>
               취소
             </button>
           )}

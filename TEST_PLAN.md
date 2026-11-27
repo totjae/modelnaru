@@ -1,5 +1,18 @@
 # ModelNaru 시험 계획·결과
 
+## UI-F Provider 버튼 후속 검증 (2026-11-27, 완료·운영 미반영)
+
+기준 HEAD7cd76e9·시작 clean, IMPLEMENTATION_PLAN UI-F의3개 제품 파일만 수정했다. 내장/커스텀 Provider 수정의 취소에 기존 quiet-button을 적용하고, 모델 상태 버튼의 공통 최소 폭96px를 설정했다. 저장/취소 handler·API/DB·설정·의존성·운영 환경은 변경하지 않았다.
+
+검증 통과: `pnpm --filter @modelnaru/web typecheck`, `pnpm --filter @modelnaru/web build`, 변경 TSX2개/N11 harness의 ESLint, 제품3파일/harness의 Prettier, `git diff --check`. N11은 기존 Playwright 경로를 MODELNARU_BROWSER_MODULE로 지정하고 루트에서 `pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs`로 실행했다. 로컬 loopback fixture API와 실제 Next build·headless Edge만 사용했다.
+
+- `tmp/ui-feedback/n11/result.json`: passed true,176캡처·299 fixture HTTP 요청·pageerror0·외부 요청0. `design-audit.json`:175개 page 검사 상태·위반0(별도 locator 캡처1개는 page 감사 대상 아님).
+- light/dark×320/1440px에서 상태 버튼 양방향 전환 후 행의 모든 직계 요소 x/y/width/height 동일. 버튼은1440px 화면에서 두 상태 모두96px,320px 화면에서 두 상태 모두226px로 가용 폭 유지·높이44px 이상. 검사4조건을 providerButtonChecks에 기록했다.
+- 내장/커스텀 각각 light/dark×320/1440px에서 취소의 배경·문자·경계·radius가 같은 카드의 공통 보조 버튼과 일치·44px target 확인(8조건). 이름 초안 입력 후 취소 시 Provider PATCH 증가 없음·원래 제목 유지. 기존 API 키 변경/빈 키 유지·모델 CRUD 회귀도 통과했다.
+- 내장 dark1440/커스텀 light320 취소 및 모델 dark1440 캡처를 직접 확인했다. 모바일은 브라우저 viewport 검증이며 실제 휴대폰 검증은 수행하지 않았다. 앱 로직 변경이 없어 기존 Web 단위/API/DB 시험은 재실행하지 않았다.
+
+시험 서버/브라우저는 harness finally에서 종료했다. 캡처·결과는 ignored tmp/ui-feedback/n11에 있으며 비밀값/실서버 데이터는 사용하지 않았다. 운영은 이전 UI-D 제품d1d7dd1 상태로 유지했고 이번 변경은 배포하지 않았다. 추가 미결정 요구는 없다.
+
 ## UI-D 운영 배포·백업·사후 검증 완료 (2026-11-27)
 
 사용자의 데이터·설정 보존 배포 요청으로 UI-R/UI-A를 운영에 반영했다. 제품 release `d1d7dd1baf8dd6c9892fd3cf88390f1787992f55`, 기준 `abc97b82235fb1533c7565cfcc27fb86bba2786f`, root `/home/totquf4171/modelnaru-git`, Compose `modelnaru-git`, 공개 주소 `https://chat.mihoservice.xyz`. 기존28 migration의 추가/삭제/내용 변경과 dependency/config 변경은 없다. 아래 로컬 미반영 문구는 이번 배포 전 기록이다.

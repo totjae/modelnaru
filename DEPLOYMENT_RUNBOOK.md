@@ -1,5 +1,17 @@
 # ModelNaru 배포 실행서
 
+## UI-FD Web 버튼 배포 절차 (2026-11-27)
+
+이번 사용자 승인 배포는 UI-F의3개 Web UI 파일만 운영에 적용한다. 기준 HEAD7cd76e9, root /home/totquf4171/modelnaru-git, SSH mihoservice_server, Compose modelnaru-git·기존 .env/.runtime.env 유지. 진행/완료 상태는 IMPLEMENTATION_STATUS, 검증 결과는 TEST_PLAN UI-FD가 원장이다. API/DB 컨테이너와28migration·기존 데이터/설정/키/첨부를 보존하고 새 migration은 실행하지 않는다.
+
+전용 scripts/deploy-ui-f.py는 기존 deploy-ui.py의 보존 검사 및 backup.py를 재사용하는 해당 baseline 일회용 도구다. 검증된 tracked release archive와 base 이후 Git bundle만 /tmp/modelnaru-ui-deploy-f-20261127/release 및 상위 release.bundle에 준비한다. 설정/데이터/키는 전송하지 않는다. 서버 기존 root에서 `python3 /tmp/modelnaru-ui-deploy-f-20261127/release/scripts/deploy-ui-f.py build <40자리 release>` 실행 후 성공을 확인한다. 전용 CPU1.5/RAM3GiB builder로 Web 이미지만 생성하고 builder를 제거한다.
+
+그다음 같은 위치/도구로 `deploy <release>`를 실행한다. 유휴 확인·maintenance lock→기존 앱 중지→백업/checksum·격리복구→원래 행/설정/첨부 대조→Git ff-only→Web만 no-deps 교체→기존 API/gateway 재개·health 순서다. 기존 API/DB container ID가 유지되며 기존 백업을 삭제하지 않는다. 실패 시 원래 Web image로 회복하며 DB를 이전 시점으로 자동 복원하지 않는다.
+
+배포 후 로컬 root에서 기존 Playwright 경로를 MODELNARU_BROWSER_MODULE로, MODELNARU_WEB_ORIGIN을 https://chat.mihoservice.xyz로 지정한 뒤 `pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs`를 실행한다. HTML/JS/CSS는 실제 운영 HTTPS에서 읽고 모든 /api는 로컬 fixture로 가로채며 운영에는 GET/HEAD만 보낸다. 따라서 실제 배포 UI의 상태/반응형 검증이며 운영 관리자 인증/저장 API 시험은 아니다. 실운영 자격증명·Provider 호출·시험 데이터 생성은 없다.
+
+통과한 로컬 tmp/ui-feedback/n11-deployed/result.json을 서버 tmp/ui-f-deploy-20261127/browser-result.json으로, design-audit.json을 같은 폴더에0600으로 복사한다. 서버에서 전용 도구 `verify <release>`로 결과·공개 /·live/ready200·비인증 관리자API401·원본8핵심테이블/설정/첨부/migration/API/DB container 보존을 검증한다. 완료 후 정확한 /tmp/modelnaru-ui-deploy-f-20261127 전송 폴더만 정리한다. 서버 private state/log/검증 결과·data/backups 세트·modelnaru-ui-f-rollback-web:20261127은 보존한다. 다른 운영 명령은 아래 일반 절차를 따른다.
+
 ## UI-D 개선 배포 절차 (2026-11-27)
 
 완료 기록: 제품d1d7dd1, backup-20261126T230444Z-da1a3bc2, 격리33테이블 복구/원본 보존/4서비스healthy/실제HTTPS·무료기능·UI16캡처 검증을 완료했다. 임시 전송 폴더는 제거했고 아래 도구는 해당 baseline의 일회용 실행 이력이다. 재배포는 새 기준 상태와 release를 검토한 뒤 수행한다.

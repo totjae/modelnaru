@@ -1,5 +1,9 @@
 # ModelNaru Web UI 명세
 
+## UI-F Provider 버튼 보완 (2026-11-27)
+
+내장·커스텀 Provider 수정 폼의 취소는 공통 quiet-button 보조 버튼을 사용한다. 저장은 기존 주요 버튼을 유지하며 취소는 입력 초안을 닫고 저장 요청을 보내지 않는다. 모델의 사용 중/사용 안 함 버튼은 공통 최소 폭96px로 유지하여 상태 변경이 같은 행의 모델명·기능 설정을 밀지 않는다. 모바일의 가용 폭 채움·최소44px 높이·활성색과 비활성 조건은 보존한다. 디자인 기준은 DESIGN_SYSTEM 7·9절, 검증·운영 반영 상태는 TEST_PLAN/IMPLEMENTATION_STATUS UI-F를 따른다.
+
 ## 디자인 시스템 원장 도입 (2026-11-27)
 
 현행 시각 기준은 [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)로 통합한다. 이 문서는 화면별 상태·입출력·상호작용 계약과 과거 기록을 유지한다. 비교아이콘·140px 최소 사용자 말풍선·모델 옆 기본/커스텀 추론 조절의 구현·검증은 IMPLEMENTATION_STATUS/TEST_PLAN을 따른다.

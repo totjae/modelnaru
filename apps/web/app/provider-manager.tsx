@@ -689,7 +689,11 @@ export function ProviderManager() {
                           </label>
                         )}
                         <button type="submit">연결 저장</button>
-                        <button type="button" onClick={() => setEditing(null)}>
+                        <button
+                          className="quiet-button"
+                          type="button"
+                          onClick={() => setEditing(null)}
+                        >
                           취소
                         </button>
                       </fieldset>
@@ -822,8 +826,8 @@ export function ProviderManager() {
                           <button
                             className={
                               model.isEnabled
-                                ? 'provider-model-enabled'
-                                : undefined
+                                ? 'provider-model-status provider-model-enabled'
+                                : 'provider-model-status'
                             }
                             type="button"
                             onClick={() =>

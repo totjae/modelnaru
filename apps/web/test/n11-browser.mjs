@@ -1,6 +1,7 @@
 import { installDesignAudit } from './design-system-audit.mjs';
 // Run from the repository root with MODELNARU_BROWSER_MODULE pointing to an
-// existing playwright/index.mjs. Uses only a loopback fixture API and built Web.
+// existing playwright/index.mjs. API calls always use loopback fixtures.
+// MODELNARU_WEB_ORIGIN optionally reads the deployed Web through HTTPS.
 import assert from 'node:assert/strict';
 import { contextBudget } from '../../api/src/context-budget.ts';
 import { createServer, request as httpRequest } from 'node:http';
@@ -13,7 +14,12 @@ const { chromium } = await import(
   pathToFileURL(process.env.MODELNARU_BROWSER_MODULE).href
 );
 const root = resolve(import.meta.dirname, '../../..');
-const output = resolve(root, 'tmp/ui-feedback/n11');
+const deployedOrigin = process.env.MODELNARU_WEB_ORIGIN;
+assert(!deployedOrigin || deployedOrigin === 'https://chat.mihoservice.xyz');
+const output = resolve(
+  root,
+  deployedOrigin ? 'tmp/ui-feedback/n11-deployed' : 'tmp/ui-feedback/n11',
+);
 await mkdir(output, { recursive: true });
 const listen = (server) =>
   new Promise((done) =>
@@ -22,27 +28,29 @@ const listen = (server) =>
 const spare = createServer();
 const nextPort = await listen(spare);
 await new Promise((done) => spare.close(done));
-const next = spawn(
-  process.execPath,
-  [
-    resolve(root, 'apps/web/node_modules/next/dist/bin/next'),
-    'start',
-    '--hostname',
-    '127.0.0.1',
-    '--port',
-    String(nextPort),
-  ],
-  {
-    cwd: resolve(root, 'apps/web'),
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  },
-);
+const next = deployedOrigin
+  ? null
+  : spawn(
+      process.execPath,
+      [
+        resolve(root, 'apps/web/node_modules/next/dist/bin/next'),
+        'start',
+        '--hostname',
+        '127.0.0.1',
+        '--port',
+        String(nextPort),
+      ],
+      {
+        cwd: resolve(root, 'apps/web'),
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
 let serverLog = '';
-next.stdout.on('data', (part) => {
+next?.stdout.on('data', (part) => {
   serverLog += part;
 });
-next.stderr.on('data', (part) => {
+next?.stderr.on('data', (part) => {
   serverLog += part;
 });
 const now = new Date().toISOString();
@@ -200,6 +208,7 @@ const gateway = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture');
   const path = url.pathname;
   if (!path.startsWith('/api/')) {
+    if (deployedOrigin) return fail(res, 404);
     const upstream = httpRequest(
       {
         hostname: '127.0.0.1',
@@ -490,7 +499,7 @@ const gateway = createServer(async (req, res) => {
 });
 let browser, page;
 try {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; !deployedOrigin && i < 100; i++) {
     if (
       await fetch(`http://127.0.0.1:${nextPort}`).then(
         (r) => r.ok,
@@ -501,11 +510,37 @@ try {
     await new Promise((r) => setTimeout(r, 100));
   }
   const port = await listen(gateway);
-  const origin = `http://127.0.0.1:${port}`;
+  const fixtureOrigin = `http://127.0.0.1:${port}`;
+  const origin = deployedOrigin || fixtureOrigin;
+  const productionRequests = [];
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
+    serviceWorkers: 'block',
   });
+  if (deployedOrigin) {
+    await context.route('**/*', async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== deployedOrigin) {
+        external.push(url.origin);
+        return route.abort();
+      }
+      if (url.pathname.startsWith('/api/')) {
+        const response = await route.fetch({
+          url: fixtureOrigin + url.pathname + url.search,
+          maxRedirects: 0,
+        });
+        return route.fulfill({ response });
+      }
+      assert(
+        ['GET', 'HEAD'].includes(request.method()),
+        'Production writes are forbidden',
+      );
+      productionRequests.push({ path: url.pathname, method: request.method() });
+      return route.continue();
+    });
+  }
   await context.addCookies([
     { name: 'modelnaru_csrf', value: 'fixture-csrf', url: origin },
   ]);
@@ -556,6 +591,51 @@ try {
         await shot(`${name}-${theme}-${width}`);
       }
     }
+  };
+  const providerButtonChecks = [];
+  const inspectProviderCancel = async (card, name) => {
+    const cancel = card.getByRole('button', { name: '취소', exact: true });
+    const secondary = card.getByRole('button', {
+      name: '수정 닫기',
+      exact: true,
+    });
+    const appearance = (el) => {
+      const style = getComputedStyle(el);
+      return [
+        'backgroundColor',
+        'color',
+        'borderColor',
+        'borderStyle',
+        'borderRadius',
+      ].map((key) => style[key]);
+    };
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await cancel.scrollIntoViewIfNeeded();
+        await page.mouse.move(0, 0);
+        await shot(`${name}-cancel-${theme}-${width}`);
+        assert.deepEqual(
+          await cancel.evaluate(appearance),
+          await secondary.evaluate(appearance),
+        );
+        const box = await cancel.boundingBox();
+        assert.ok(box.width >= 44 && box.height >= 44);
+        providerButtonChecks.push({
+          kind: name,
+          theme,
+          viewport: width,
+          secondaryStyle: true,
+        });
+      }
+    }
+    const editsBeforeCancel = providerEdits.length;
+    await cancel.click();
+    await card.getByRole('button', { name: '수정', exact: true }).waitFor();
+    assert.equal(providerEdits.length, editsBeforeCancel);
   };
   await page.goto(origin);
   await page.getByRole('heading', { name: '사용자 로그인' }).waitFor();
@@ -792,6 +872,58 @@ try {
     .locator('.provider-model')
     .filter({ has: page.locator('small').filter({ hasText: /^a-model$/ }) })
     .first();
+  const modelGeometry = () =>
+    otherRow.evaluate((row) => {
+      const origin = row.getBoundingClientRect();
+      return [...row.children].map((el) => {
+        const box = el.getBoundingClientRect();
+        return {
+          x: box.x - origin.x,
+          y: box.y - origin.y,
+          width: box.width,
+          height: box.height,
+        };
+      });
+    });
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 1000 });
+      await otherRow.scrollIntoViewIfNeeded();
+      const disabledGeometry = await modelGeometry();
+      const disabledButton = otherRow.getByRole('button', {
+        name: '사용 안 함',
+        exact: true,
+      });
+      const disabledBox = await disabledButton.boundingBox();
+      await shot(`model-status-off-${theme}-${width}`);
+      await disabledButton.click();
+      const enabledButton = otherRow.getByRole('button', {
+        name: '사용 중',
+        exact: true,
+      });
+      await enabledButton.waitFor();
+      await shot(`model-status-on-${theme}-${width}`);
+      const enabledBox = await enabledButton.boundingBox();
+      assert.ok(enabledBox.width >= 96 && enabledBox.height >= 44);
+      assert.equal(enabledBox.width, disabledBox.width);
+      assert.deepEqual(await modelGeometry(), disabledGeometry);
+      providerButtonChecks.push({
+        kind: 'model-status',
+        theme,
+        viewport: width,
+        buttonWidth: enabledBox.width,
+        stable: true,
+      });
+      await enabledButton.click();
+      await otherRow
+        .getByRole('button', { name: '사용 안 함', exact: true })
+        .waitFor();
+      assert.deepEqual(await modelGeometry(), disabledGeometry);
+    }
+  }
   await otherRow
     .getByRole('button', { name: '사용 안 함', exact: true })
     .click();
@@ -1022,7 +1154,14 @@ try {
       'fixture-key-not-a-real-secret',
     ),
   );
-  await editForm.getByRole('button', { name: '취소', exact: true }).click();
+  await editForm.getByLabel('연결 이름').fill('저장하지 않을 커스텀 초안');
+  await inspectProviderCancel(
+    page.locator('.provider-card').first(),
+    'custom-provider',
+  );
+  await page
+    .getByRole('heading', { name: '수정한 연결', exact: true })
+    .waitFor();
   const builtinCard = page.locator('.provider-card').filter({
     has: page.getByRole('heading', { name: '일반 등록 시험', exact: true }),
   });
@@ -1066,6 +1205,12 @@ try {
     .getByRole('button', { name: '수정', exact: true })
     .waitFor();
   assert.equal(Object.hasOwn(providerEdits.at(-1), 'apiKey'), false);
+  await builtinCard.getByRole('button', { name: '수정', exact: true }).click();
+  await builtinCard.getByLabel('연결 이름').fill('저장하지 않을 내장 초안');
+  await inspectProviderCancel(builtinCard, 'builtin-provider');
+  await builtinCard
+    .getByRole('heading', { name: '일반 등록 시험', exact: true })
+    .waitFor();
   const addedCard = page.locator('.provider-card').filter({
     has: page.getByRole('heading', { name: '추가 연결', exact: true }),
   });
@@ -1324,12 +1469,31 @@ try {
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
   assert.deepEqual(await page.evaluate(() => window.__violations), []);
+  if (deployedOrigin) {
+    assert(
+      productionRequests.some(
+        (r) => r.path.startsWith('/_next/static/') && r.path.endsWith('.css'),
+      ),
+    );
+    assert(
+      productionRequests.some(
+        (r) => r.path.startsWith('/_next/static/') && r.path.endsWith('.js'),
+      ),
+    );
+  }
   await writeFile(
     resolve(output, 'result.json'),
     JSON.stringify(
       {
         passed: true,
+        webOrigin: origin,
+        apiMode: 'loopback-fixture',
+        productionApiRequests: productionRequests.filter((r) =>
+          r.path.startsWith('/api/'),
+        ).length,
+        productionRequests,
         authLayouts,
+        providerButtonChecks,
         requests: requests.length,
         screenshots: shots.length,
         errors,
@@ -1372,6 +1536,6 @@ try {
   await browser?.close();
   gateway.closeAllConnections();
   await new Promise((done) => gateway.close(() => done()));
-  next.kill();
+  next?.kill();
   await writeFile(resolve(output, 'next.log'), serverLog);
 }

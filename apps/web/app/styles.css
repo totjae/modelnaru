@@ -1558,6 +1558,10 @@ h1 {
   font-weight: 600;
 }
 
+.provider-model button.provider-model-status {
+  min-inline-size: 96px;
+}
+
 .provider-model button.provider-model-enabled {
   border-color: color-mix(in srgb, var(--green) 58%, transparent);
   background: color-mix(in srgb, var(--green) 14%, transparent);

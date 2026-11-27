@@ -1,5 +1,11 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신: UI-F Provider 버튼 후속 보완 완료 (2026-11-27)
+
+사용자 피드백2건을 로컬 수정·검증했다. 내장/커스텀 Provider 취소 quiet-button 적용, 모델 상태 버튼 최소 폭96px 통일이다. 저장/API/DB/설정/의존성 변경 없음. Web typecheck/build·범위 lint/형식·N11 브라우저176캡처/175디자인 검사 위반0 및 상태 전환/취소 검증 완료. 정확한 계약은 IMPLEMENTATION_PLAN UI-F, 결과는 TEST_PLAN UI-F, 동작은 WEB_UI_SPEC UI-F를 따른다.
+
+시작 HEAD7cd76e9 이후 이번 제품3파일·N11 harness·문서5개의 미커밋 변경을 보존한다. 운영은 이전 UI-D 제품d1d7dd1이며 이번 UI-F는 미배포다. 다음 작업은 사용자 피드백 또는 명시 배포 요청 처리다. 이전 배포용 one-off scripts/deploy-ui.py의 baseline/임시 경로를 그대로 재사용하지 않는다. 새 배포 요청에는 기존 데이터/설정 보존·사전 백업·사후 검증을 적용한다.
+
 ## 최신: UI-D 개선 운영 배포 완료 (2026-11-27)
 
 사용자 승인으로 UI-R/UI-A 제품d1d7dd1을 mihoservice_server의 /home/totquf4171/modelnaru-git·project modelnaru-git·https://chat.mihoservice.xyz에 배포했다. 기존28migration·DB container·원래 데이터/설정/키/첨부를 유지했고, 사전 backup-20261126T230444Z-da1a3bc2/격리복원과 사후4서비스healthy·HTTPS200·무료API·실제UI16캡처 검증을 통과했다. 임시 fixture·자격증명·builder/복원 컨테이너/코드 전송 폴더는 정리했다.

@@ -1,5 +1,25 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-FD Provider 버튼 운영 배포 (2026-11-27, 사용자 승인·진행 중)
+
+선행 UI-F 검증 완료. 사용자 서버 배포/검증 요청으로 해당 미배포 조건을 이번 배포에 한해 대체한다. 기준 로컬/서버 HEAD7cd76e942f21dade5982922e3653881d47a31840, 서버 tracked clean·4서비스healthy. 메인이 배포/보존/실패 복구/최종 판단을 직접 수행한다. 운영 root /home/totquf4171/modelnaru-git·SSH mihoservice_server·HTTPS chat.mihoservice.xyz 유지. 기존9개 미커밋 파일을 보존해 release로 고정한다.
+
+추가 생성 허용 scripts/deploy-ui-f.py: 기존 deploy-ui.py의 읽기/보존 helper와 backup.py 재사용, 새 tmp/ui-f-deploy-20261127·builder·rollback 태그로 분리, 기존 Dockerfile의 Web target만 빌드하고 Web만 no-deps 교체한다. API/DB container·이미지·28migration·설정/키/첨부·운영 포트/배포 설정은 보존한다. backup 일관성 확보 시 기존 앱만 잠시 중지하며 백업 생성/checksum/격리복구·원래32테이블 해시/파일 대조 통과 후 전환한다. 기존 백업은 삭제하지 않는다. 새 migration 실행·init/reset·자격증명 재발급·유료 호출 금지.
+
+수정 허용 apps/web/test/n11-browser.mjs: 선택적 MODELNARU_WEB_ORIGIN=https://chat.mihoservice.xyz 경로에서 실제 HTTPS HTML/JS/CSS를 읽고 모든 /api 요청은 loopback fixture로 가로채어 관리자 상태/변경을 검증한다. 운영에 GET/HEAD 이외 요청을 보내지 않는 차단을 두며 실제 관리자 자격증명/데이터는 사용하지 않는다. 이 결과는 배포된 UI 검증이며 운영 관리자 인증/저장 API 검증으로 표현하지 않는다. 원래 로컬 실행 경로 보존. 새 검증 도구/명령 문서는 README/DEPLOYMENT_RUNBOOK, 진행/결과/인계는 IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF만 수정한다.
+
+순서: 계약/기존 diff·검증 근거 확인→helper/시험 경로 lint·구문/로컬 회귀→commit/code-only archive+bundle 전송→서비스 유지한 Linux build→유휴/maintenance lock→백업·격리복구/보존 대조→Git ff-only·Web만 교체→4서비스health·실제 HTTPS/비인증401·배포 UI N11 검증→원본/자원정리·결과 기록. 각 단계 성공 후 다음 단계로 진행한다. 서버 임시 전송 root는 /tmp/modelnaru-ui-deploy-f-20261127만 사용한다. 실패 시 원본 DB 복원 없이 보존한 Web image로 회복하고 원인을 해결하며, 검증 미완료를 배포 완료로 기록하지 않는다. 보조 code_light는 지정 로컬 결과12조건/변경3파일만 읽기 집계하며 서버/수정/비밀값 접근 금지.
+
+## UI-F Provider 버튼 후속 보완 (2026-11-27, 구현·검증 완료)
+
+완료: 지정3파일 스타일/클래스 수정, Web typecheck/build·범위 ESLint/Prettier·N11 브라우저176캡처 검증 종료. 모델 전환4조건의 행 배치 동일·두 취소 폼8조건의 공통 스타일/저장 없음 확인. 결과/한계는 TEST_PLAN UI-F. 이번 후속 변경은 로컬 미커밋·운영 미반영이다.
+
+선행 UI-D 배포·검증 완료, 시작 HEAD7cd76e9·작업 트리 clean. 사용자 요청은 내장/커스텀 Provider 수정의 취소 버튼을 공통 보조 버튼으로 맞추고, 모델의 사용 중/사용 안 함 전환 시 폭 변화와 주변 이동을 없애는 것이다. 기준 DESIGN_SYSTEM 7·9절, 동작 원장 WEB_UI_SPEC. 메인이 원인·계약·검증·최종 판단을 맡고 code_light에는 아래 확정된3파일의 기계적 변경만 배정한다.
+
+제품 수정 허용: apps/web/app/custom-provider-form.tsx 및 provider-manager.tsx의 Provider 수정 취소 버튼에 기존 quiet-button 적용, provider-manager.tsx의 모델 상태 버튼에 상태와 무관한 provider-model-status 클래스 추가(활성 클래스 유지), apps/web/app/styles.css의 해당 버튼에 min-inline-size:96px 추가. 모바일의 가용 폭 채움과 기존44px 높이·활성색은 유지한다. 생성 파일 없음. 저장/취소 처리·API/DB·모델 정렬/권한·설정·의존성·배포 환경 변경 금지. 운영 배포는 이번 추가 수정에 포함하지 않는다.
+
+메인 수정 허용: apps/web/test/n11-browser.mjs에 두 취소 폼의 light/dark·320/1440px computed style 및 취소 시 저장 없음, 모델 상태 전환의 폭/주변 위치 동일 검사 추가. 문서는 IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/HANDOFF/WEB_UI_SPEC/TEST_PLAN만 수정한다. 검증 순서: diff/형식·Web typecheck/build→N11 실제 브라우저 회귀→문서 결과 기록. 완료는 요구 동작/스타일·보존 조건과 필수 검사 통과, 중단은 범위 밖 변경 필요 또는 필수 검증 실패이며 미검증을 성공으로 기록하지 않는다.
+
 ## UI-D 운영 배포 실행 계약 (2026-11-27, 배포·검증 완료)
 
 완료: 제품d1d7dd1 배포, 사전 백업/33테이블 격리복구,28migration·원본 데이터/설정/DB container 보존,4서비스healthy·HTTPS200·무료API 및 실브라우저16캡처 검증, fixture/임시자원 정리를 완료했다. TEST_PLAN UI-D가 결과 원장이다.
