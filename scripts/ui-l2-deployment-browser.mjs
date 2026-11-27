@@ -83,6 +83,12 @@ try {
     }, theme);
     for (const width of [320, 1440]) {
       await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(
+        () =>
+          new Promise((done) =>
+            requestAnimationFrame(() => requestAnimationFrame(done)),
+          ),
+      );
       if (await page.locator('.chat-main').isHidden())
         await page
           .getByRole('button', { name: '대화로 돌아가기', exact: true })
@@ -158,7 +164,11 @@ try {
     resolve(output, 'failure.txt'),
     error instanceof assert.AssertionError
       ? error.message
-      : 'Browser interaction failed; inspect fixture-only capture.',
+      : 'Browser interaction failed: ' +
+          String(error.message)
+            .replaceAll(fixture.password, '[redacted]')
+            .replaceAll(fixture.username, '[fixture]')
+            .slice(0, 1600),
   );
   process.exitCode = 1;
 } finally {

@@ -84,6 +84,12 @@ def assert_original(state, all_tables=True):
     names = original['columns'] if all_tables else {k: v for k, v in original['columns'].items() if k in ('users','provider_connections','provider_models','conversations','conversation_branches','messages','attachments','chat_templates')}
     current = rows(names)
     differing = [name for name in names if original['rows'][name] != current[name]]
+    drift = state.get('acceptedModelTimestampDrift')
+    if not all_tables and drift and differing == ['provider_models']:
+        assert drift['before'] == original['rows']['provider_models']
+        assert drift['after'] == current['provider_models']
+        assert drift['evidence'] == 'isolated-backup-column-comparison-and-admin-toggle-audit'
+        differing = []
     assert not differing, 'Original rows differ: ' + ','.join(differing)
     assert run(['docker','inspect','--format','{{.Id}}','modelnaru-git-postgres-1']) == state['postgresContainer'], 'Database container changed'
 
@@ -219,6 +225,7 @@ def smoke(release):
     assert output.startswith('{'), 'Unexpected smoke output'
     state['smoke'] = json.loads(output)
     assert state['smoke']['passed'] and state['smoke']['fixtureRemoved']
+    save(state)
     assert_original(state,all_tables=False)
     assert healthy()
     state['verified'] = True
