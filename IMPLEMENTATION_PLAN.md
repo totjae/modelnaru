@@ -1,5 +1,12 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-L3D 운영 반영·검증 완료 (2026-11-27)
+
+Web 제품b78c7bfa91d1966da4910f3b1157d735d240dd26 배포 완료. 사전 backup-20261127T005949Z-38f93d37 및33테이블 격리 복구/credential·첨부6 검증 통과. 기존32테이블·보호파일/첨부 hash·API/DB container·28migration 보존,4서비스healthy. 실제 운영Web을 대상으로 light/dark·8폭·게스트 링크 유무·오류 상태64조건에서 양쪽 top/bottom/height 차이1px 이내와 모바일 세로배치·가로 넘침 없음/pageerror0 확인. 이 브라우저 검사는 모의 인증API이며 운영API 요청0; 별도 공개HTTPS4조건과 내부TLS 검증 통과. API 기능 변경이 없어 실제계정 로그인/유료 호출은 재실행하지 않았다.
+
+서버 tmp/ui-l3-deploy-20261127/state.json 및 결과JSON·백업·modelnaru-ui-l3-rollback-web:20261127 보존. 배포 도구는 scripts/deploy-ui-l3.py, baseline ce96a8d 전용이므로 재사용 전 새 계약 필요. build→deploy→verify 각 성공 후 진행했다. 검증 후 /tmp/modelnaru-ui-deploy-l3-20261127 전송폴더 정리, builder/복원 컨테이너 자동 제거. 이전 미배포 문구는 과거 기록. 다음 작업은 사용자 운영 피드백이다.
+
+
 ## UI-L3D 승인 배포 (2026-11-27)
 
 사용자 승인으로 기존 ce96a8d baseline에서 Web만 배포한다. scripts/deploy-ui-l3.py는 검증된 UI-F 절차를 새 baseline/고유경로/제품CSS1파일 allowlist/64조건 브라우저 결과에 맞춘 도구다. 메인이 백업·격리복구→보존대조→Web전환→health/TLS/운영Web64조건 검증→임시정리 순서로 진행한다. API/DB container·28migration·설정/키/첨부를 유지하고 유료 호출/초기화 금지. tmp/ui-l3-deploy-20261127 state와 backup/rollback 보존. 실패 시 다음 단계 중단 및 기존 Web복구. 허용 변경은 CSS/관련문서·본 도구 및 ignored tmp 검사파일이다.

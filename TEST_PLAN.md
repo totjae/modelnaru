@@ -1,5 +1,12 @@
 # ModelNaru 시험 계획·결과
 
+## UI-L3D 운영 반영·검증 완료 (2026-11-27)
+
+Web 제품b78c7bfa91d1966da4910f3b1157d735d240dd26 배포 완료. 사전 backup-20261127T005949Z-38f93d37 및33테이블 격리 복구/credential·첨부6 검증 통과. 기존32테이블·보호파일/첨부 hash·API/DB container·28migration 보존,4서비스healthy. 실제 운영Web을 대상으로 light/dark·8폭·게스트 링크 유무·오류 상태64조건에서 양쪽 top/bottom/height 차이1px 이내와 모바일 세로배치·가로 넘침 없음/pageerror0 확인. 이 브라우저 검사는 모의 인증API이며 운영API 요청0; 별도 공개HTTPS4조건과 내부TLS 검증 통과. API 기능 변경이 없어 실제계정 로그인/유료 호출은 재실행하지 않았다.
+
+서버 tmp/ui-l3-deploy-20261127/state.json 및 결과JSON·백업·modelnaru-ui-l3-rollback-web:20261127 보존. 배포 도구는 scripts/deploy-ui-l3.py, baseline ce96a8d 전용이므로 재사용 전 새 계약 필요. build→deploy→verify 각 성공 후 진행했다. 검증 후 /tmp/modelnaru-ui-deploy-l3-20261127 전송폴더 정리, builder/복원 컨테이너 자동 제거. 이전 미배포 문구는 과거 기록. 다음 작업은 사용자 운영 피드백이다.
+
+
 ## UI-L3 메인 높이 정렬 검증 (2026-11-27, 로컬 완료)
 
 Web build(타입 검사 포함)·CSS Prettier·git diff check 통과. 기존 설치 Edge/Playwright로 local Next 빌드와 모의 인증 API를 사용해 light/dark×게스트 링크 있음/없음×320/390/768/1023/1024/1280/1440/1920×정상/로그인 오류64조건 통과. 1024px 이상 안내/로그인 bounds의 top/bottom/height 및 로고 시작/보안문구 끝 차이1px 이내, 이하 세로 순서/전체 가로 넘침 없음, page error0 확인. 관리자 로그인 안내 영역 없음도 확인. ignored tmp/ui-l3/check.mjs·result.json·6캡처가 재현/결과이며 dark1440 캡처 직접 확인. 도구의 Windows import URL과 Next route announcer 중복 선택자를 수정한 뒤 통과했으며 제품 오류가 아니었다. API/DB/운영 변경 없는 CSS 수정이므로 전체 API/DB 시험·운영 배포는 실행하지 않았다.

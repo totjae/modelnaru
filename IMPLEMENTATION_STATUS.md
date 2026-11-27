@@ -1,5 +1,12 @@
 # 구현 진행 현황
 
+## UI-L3D 운영 반영·검증 완료 (2026-11-27)
+
+Web 제품b78c7bfa91d1966da4910f3b1157d735d240dd26 배포 완료. 사전 backup-20261127T005949Z-38f93d37 및33테이블 격리 복구/credential·첨부6 검증 통과. 기존32테이블·보호파일/첨부 hash·API/DB container·28migration 보존,4서비스healthy. 실제 운영Web을 대상으로 light/dark·8폭·게스트 링크 유무·오류 상태64조건에서 양쪽 top/bottom/height 차이1px 이내와 모바일 세로배치·가로 넘침 없음/pageerror0 확인. 이 브라우저 검사는 모의 인증API이며 운영API 요청0; 별도 공개HTTPS4조건과 내부TLS 검증 통과. API 기능 변경이 없어 실제계정 로그인/유료 호출은 재실행하지 않았다.
+
+서버 tmp/ui-l3-deploy-20261127/state.json 및 결과JSON·백업·modelnaru-ui-l3-rollback-web:20261127 보존. 배포 도구는 scripts/deploy-ui-l3.py, baseline ce96a8d 전용이므로 재사용 전 새 계약 필요. build→deploy→verify 각 성공 후 진행했다. 검증 후 /tmp/modelnaru-ui-deploy-l3-20261127 전송폴더 정리, builder/복원 컨테이너 자동 제거. 이전 미배포 문구는 과거 기록. 다음 작업은 사용자 운영 피드백이다.
+
+
 ## UI-L3 메인 높이 정렬 완료 (2026-11-27, 운영 미반영)
 
 메인 데스크톱의 안내/로그인 시작·끝·높이를 stretch로 통일하고 왼쪽 상단48px 여백을 제거했다. 작은 화면/관리자·게스트/인증·데이터·설정 보존. 기준 WEB_UI_SPEC UI-L3, Web build/64개 브라우저 조건·형식 검증은 TEST_PLAN UI-L3. 로컬 미커밋이며 운영 제품850263c는 그대로다.
