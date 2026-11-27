@@ -1,5 +1,10 @@
 # ModelNaru 시험 계획·결과
 
+## UI-L3 메인 높이 정렬 검증 (2026-11-27, 로컬 완료)
+
+Web build(타입 검사 포함)·CSS Prettier·git diff check 통과. 기존 설치 Edge/Playwright로 local Next 빌드와 모의 인증 API를 사용해 light/dark×게스트 링크 있음/없음×320/390/768/1023/1024/1280/1440/1920×정상/로그인 오류64조건 통과. 1024px 이상 안내/로그인 bounds의 top/bottom/height 및 로고 시작/보안문구 끝 차이1px 이내, 이하 세로 순서/전체 가로 넘침 없음, page error0 확인. 관리자 로그인 안내 영역 없음도 확인. ignored tmp/ui-l3/check.mjs·result.json·6캡처가 재현/결과이며 dark1440 캡처 직접 확인. 도구의 Windows import URL과 Next route announcer 중복 선택자를 수정한 뒤 통과했으며 제품 오류가 아니었다. API/DB/운영 변경 없는 CSS 수정이므로 전체 API/DB 시험·운영 배포는 실행하지 않았다.
+
+
 ## UI-L2D 운영 배포 완료 (2026-11-27)
 
 제품850263c9da1ef1366cbb78b42cb7821ad413b473을 기존 mihoservice_server /home/totquf4171/modelnaru-git에 API/Web 함께 배포했다. 메인은 사용자 로그인만, 관리자 주소는 https://chat.mihoservice.xyz/admin/login 이며 ID·비밀번호→TOTP 순서다. 기존 계정/DB28migration/발급 세션/config/키/첨부를 유지했다. 사전 backup-20261127T004424Z-7f9258c1 checksum·33테이블 격리복구/credential 복호화/첨부6 검증 통과. 전환 전 기존32테이블 전체 hash와 보호파일6·첨부6 byte/hash 동일, PostgreSQL container 동일. 최종4서비스healthy·공개HTTPS10조건·내부TLS·무료 실제API/사용자UI16캡처·배포Web188캡처/187디자인 상태 위반0을 확인했다.

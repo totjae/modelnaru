@@ -5496,8 +5496,25 @@ body:has(.user-shell) > .theme-control {
 }
 
 @media (min-width: 1024px) {
+  .n11-entry:not(.admin-login-entry) .landing-hero {
+    align-items: stretch;
+  }
   .n11-entry .brand-panel {
-    padding-top: 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .n11-entry .brand-panel .landing-actions {
+    margin-bottom: 34px;
+  }
+  .n11-entry .brand-panel .security-note {
+    margin-top: auto;
+  }
+  .n11-entry:not(.admin-login-entry) .auth-panel {
+    display: grid;
+  }
+  .n11-entry:not(.admin-login-entry) .auth-card {
+    align-self: stretch;
   }
 }
 

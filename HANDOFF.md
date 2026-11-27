@@ -1,5 +1,10 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-L3 메인 높이 정렬 (2026-11-27, 로컬 완료·운영 미반영)
+
+사용자 요청대로 데스크톱 안내와 로그인 영역 높이/시작/끝을 통일했다. apps/web/app/styles.css와 관련 원장 문서만 변경. WEB_UI_SPEC UI-L3가 기준, IMPLEMENTATION_PLAN UI-L3가 범위, TEST_PLAN UI-L3가 build/64상태 브라우저 결과다. 운영850263c/기록ce96a8d 이후의 미커밋 변경이며 실제 서버 미반영. 다음 작업은 사용자 피드백 또는 배포 요청 처리. DB/API/설정·모바일 단일열·관리자 로그인 흐름 보존.
+
+
 ## UI-L2D 운영 배포 완료 (2026-11-27)
 
 제품850263c9da1ef1366cbb78b42cb7821ad413b473을 기존 mihoservice_server /home/totquf4171/modelnaru-git에 API/Web 함께 배포했다. 메인은 사용자 로그인만, 관리자 주소는 https://chat.mihoservice.xyz/admin/login 이며 ID·비밀번호→TOTP 순서다. 기존 계정/DB28migration/발급 세션/config/키/첨부를 유지했다. 사전 backup-20261127T004424Z-7f9258c1 checksum·33테이블 격리복구/credential 복호화/첨부6 검증 통과. 전환 전 기존32테이블 전체 hash와 보호파일6·첨부6 byte/hash 동일, PostgreSQL container 동일. 최종4서비스healthy·공개HTTPS10조건·내부TLS·무료 실제API/사용자UI16캡처·배포Web188캡처/187디자인 상태 위반0을 확인했다.

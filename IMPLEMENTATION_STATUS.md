@@ -1,5 +1,10 @@
 # 구현 진행 현황
 
+## UI-L3 메인 높이 정렬 완료 (2026-11-27, 운영 미반영)
+
+메인 데스크톱의 안내/로그인 시작·끝·높이를 stretch로 통일하고 왼쪽 상단48px 여백을 제거했다. 작은 화면/관리자·게스트/인증·데이터·설정 보존. 기준 WEB_UI_SPEC UI-L3, Web build/64개 브라우저 조건·형식 검증은 TEST_PLAN UI-L3. 로컬 미커밋이며 운영 제품850263c는 그대로다.
+
+
 ## UI-L2D 운영 배포 완료 (2026-11-27)
 
 제품850263c9da1ef1366cbb78b42cb7821ad413b473을 기존 mihoservice_server /home/totquf4171/modelnaru-git에 API/Web 함께 배포했다. 메인은 사용자 로그인만, 관리자 주소는 https://chat.mihoservice.xyz/admin/login 이며 ID·비밀번호→TOTP 순서다. 기존 계정/DB28migration/발급 세션/config/키/첨부를 유지했다. 사전 backup-20261127T004424Z-7f9258c1 checksum·33테이블 격리복구/credential 복호화/첨부6 검증 통과. 전환 전 기존32테이블 전체 hash와 보호파일6·첨부6 byte/hash 동일, PostgreSQL container 동일. 최종4서비스healthy·공개HTTPS10조건·내부TLS·무료 실제API/사용자UI16캡처·배포Web188캡처/187디자인 상태 위반0을 확인했다.

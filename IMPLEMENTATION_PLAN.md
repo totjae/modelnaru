@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-L3D 승인 배포 (2026-11-27)
+
+사용자 승인으로 기존 ce96a8d baseline에서 Web만 배포한다. scripts/deploy-ui-l3.py는 검증된 UI-F 절차를 새 baseline/고유경로/제품CSS1파일 allowlist/64조건 브라우저 결과에 맞춘 도구다. 메인이 백업·격리복구→보존대조→Web전환→health/TLS/운영Web64조건 검증→임시정리 순서로 진행한다. API/DB container·28migration·설정/키/첨부를 유지하고 유료 호출/초기화 금지. tmp/ui-l3-deploy-20261127 state와 backup/rollback 보존. 실패 시 다음 단계 중단 및 기존 Web복구. 허용 변경은 CSS/관련문서·본 도구 및 ignored tmp 검사파일이다.
+
+## UI-L3 메인 양쪽 영역 정렬 (2026-11-27, 로컬 구현·검증 완료)
+
+메인 담당. 선행 UI-L2D 완료/HEAD ce96a8d clean. WEB_UI_SPEC UI-L3 및 DESIGN_SYSTEM 6/11 기준으로 apps/web/app/styles.css와 WEB_UI_SPEC/TEST_PLAN/IMPLEMENTATION_STATUS/HANDOFF/본 계획만 수정한다. 1024px 이상에서 안내·로그인 영역의 위/아래/높이를 일치시키고 1024px 미만 세로배치와 관리자·게스트 화면을 보존한다. 고정 높이/본문 잘림 없이 긴 오류도 수용. API/DB/설정/인증/의존성/운영 배포는 범위 밖. 임시 브라우저 도구/캡처는 ignored tmp/ui-l3에 생성 가능. 완료 조건은 두 테마·경계 폭·게스트 링크 유무·오류 상태의 실제 bounds 차이1px 이내/가로 넘침 없음 및 Web build/형식 검사. 실패 시 후속 배포하지 않고 원인 수정한다.
+
 ## UI-L2D 운영 배포 완료 (2026-11-27)
 
 제품850263c9da1ef1366cbb78b42cb7821ad413b473을 기존 mihoservice_server /home/totquf4171/modelnaru-git에 API/Web 함께 배포했다. 메인은 사용자 로그인만, 관리자 주소는 https://chat.mihoservice.xyz/admin/login 이며 ID·비밀번호→TOTP 순서다. 기존 계정/DB28migration/발급 세션/config/키/첨부를 유지했다. 사전 backup-20261127T004424Z-7f9258c1 checksum·33테이블 격리복구/credential 복호화/첨부6 검증 통과. 전환 전 기존32테이블 전체 hash와 보호파일6·첨부6 byte/hash 동일, PostgreSQL container 동일. 최종4서비스healthy·공개HTTPS10조건·내부TLS·무료 실제API/사용자UI16캡처·배포Web188캡처/187디자인 상태 위반0을 확인했다.
