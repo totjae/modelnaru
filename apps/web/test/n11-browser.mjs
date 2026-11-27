@@ -59,6 +59,9 @@ let principal = null,
   loginFail = false,
   titleFail = false,
   providerFail = false;
+let sessionGate = null;
+let loginLimited = false;
+let adminChallenge = false;
 let modelSaveFail = false;
 let providerMutationBusy = false;
 const providerEdits = [];
@@ -239,15 +242,63 @@ const gateway = createServer(async (req, res) => {
   const body = raw ? JSON.parse(raw) : {};
   // Only retain metadata, never login/key payloads in artifacts.
   requests.push({ path, method: req.method });
-  if (path === '/api/auth/session')
+  if (path === '/api/auth/session') {
+    if (sessionGate) await sessionGate;
     return principal ? json(res, { principal }) : fail(res, 401);
+  }
   if (path === '/api/auth/guest/status')
     return json(res, { enabled: guestEnabled });
+  if (path === '/api/auth/admin-login') {
+    adminChallenge = false;
+    assert.equal(Object.hasOwn(body, 'totp'), false);
+    if (loginLimited) return fail(res, 429);
+    if (
+      loginFail ||
+      body.username !== 'administrator' ||
+      body.password !== 'fixture-password'
+    )
+      return fail(res, 401);
+    adminChallenge = true;
+    res.setHeader(
+      'Set-Cookie',
+      'modelnaru_admin_challenge=fixture-pending; HttpOnly; SameSite=Strict; Path=/api/auth/admin-login',
+    );
+    return json(res, {
+      nextStep: 'totp',
+      expiresAt: new Date(Date.now() + 300_000).toISOString(),
+    });
+  }
+  if (path === '/api/auth/admin-login/cancel') {
+    adminChallenge = false;
+    res.setHeader(
+      'Set-Cookie',
+      'modelnaru_admin_challenge=; HttpOnly; SameSite=Strict; Path=/api/auth/admin-login; Max-Age=0',
+    );
+    res.writeHead(204);
+    return res.end();
+  }
+  if (path === '/api/auth/admin-login/totp') {
+    assert.deepEqual(Object.keys(body), ['totp']);
+    if (loginLimited) {
+      adminChallenge = false;
+      return fail(res, 429);
+    }
+    if (!adminChallenge)
+      return json(res, { error: { code: 'AUTH_CHALLENGE_REQUIRED' } }, 401);
+    if (body.totp !== '123456') return fail(res, 401);
+    adminChallenge = false;
+    principal = { type: 'admin', username: 'administrator' };
+    return json(res, { principal });
+  }
   if (path === '/api/auth/login') {
+    if (loginLimited) return fail(res, 429);
     if (loginFail) return fail(res, 401);
-    principal = body.totp
-      ? { type: 'admin', username: 'administrator' }
-      : { type: 'user', id: 'u1', username: 'member' };
+    if (body.username === 'administrator' && body.totp !== '123456')
+      return fail(res, 401);
+    principal =
+      body.username === 'administrator'
+        ? { type: 'admin', username: 'administrator' }
+        : { type: 'user', id: 'u1', username: 'member' };
     return json(res, { principal });
   }
   if (path === '/api/auth/guest/session') {
@@ -640,6 +691,39 @@ try {
   await page.goto(origin);
   await page.getByRole('heading', { name: '사용자 로그인' }).waitFor();
   assert.equal(await page.locator('.admin-workspace').count(), 0);
+  assert.equal(
+    await page
+      .locator('.login-mode, a[href^="/admin"], input[name="totp"]')
+      .count(),
+    0,
+  );
+  const routeChecks = [];
+  let releaseSession;
+  sessionGate = new Promise((done) => {
+    releaseSession = done;
+  });
+  await page.goto(origin + '/admin');
+  await page.getByRole('status').filter({ hasText: '세션 확인 중' }).waitFor();
+  assert.equal(await page.locator('.admin-workspace').count(), 0);
+  assert.equal(
+    requests.filter((r) => r.path.startsWith('/api/admin/')).length,
+    0,
+  );
+  sessionGate = null;
+  releaseSession();
+  await page.waitForURL(origin + '/admin/login');
+  await page.getByRole('heading', { name: '관리자 로그인' }).waitFor();
+  assert(
+    (
+      await page.locator('meta[name="robots"]').getAttribute('content')
+    ).includes('noindex'),
+  );
+  await page.getByRole('link', { name: '사용자 로그인으로 돌아가기' }).click();
+  await page.waitForURL(origin + '/');
+  await page.getByRole('heading', { name: '사용자 로그인' }).waitFor();
+  routeChecks.push(
+    'anonymous admin redirect; pending session hides admin; return to user',
+  );
   loginFail = true;
   await page.getByLabel('사용자 ID', { exact: true }).fill('member');
   await page.getByLabel('비밀번호', { exact: true }).fill('fixture-password');
@@ -654,15 +738,12 @@ try {
       );
       await page.setViewportSize({ width, height: 900 });
       assert.equal(await page.locator('#guest-experience').count(), 0);
-      const entryColors = await page.evaluate(() => ({
-        selected: getComputedStyle(
-          document.querySelector('.login-mode .active'),
-        ).backgroundColor,
-        primary: getComputedStyle(
-          document.querySelector('.auth-card button[type="submit"]'),
-        ).backgroundColor,
-      }));
-      assert.notEqual(entryColors.selected, entryColors.primary);
+      assert.equal(
+        await page
+          .locator('.login-mode, a[href^="/admin"], input[name="totp"]')
+          .count(),
+        0,
+      );
       await shot(`${theme}-${width}-entry`);
     }
   const faviconUrl = await page
@@ -673,15 +754,47 @@ try {
   assert(faviconResponse.ok());
   assert((await faviconResponse.text()).includes('M3 17V7l6 10V7l6 10V7l6 10'));
   const authLayouts = [];
-  for (const theme of ['light', 'dark']) {
-    await page.evaluate(
-      (t) => (document.documentElement.dataset.theme = t),
-      theme,
+  loginFail = false;
+  const beginAdminTotp = async () => {
+    await page.getByLabel('관리자 ID', { exact: true }).fill('administrator');
+    await page.getByLabel('비밀번호', { exact: true }).fill('fixture-password');
+    await page.getByRole('button', { name: '로그인', exact: true }).click();
+    await page
+      .getByRole('heading', { name: '2단계 인증', exact: true })
+      .waitFor();
+    assert.equal(principal, null, 'password alone must not authenticate');
+    assert.equal(
+      await page
+        .locator('input[name="username"], input[name="password"]')
+        .count(),
+      0,
     );
+    assert.equal(await page.evaluate(() => document.activeElement?.id), 'totp');
+    assert.equal(
+      await page.evaluate(() =>
+        document.cookie.includes('modelnaru_admin_challenge'),
+      ),
+      false,
+    );
+    assert.equal(
+      await page.evaluate(() =>
+        JSON.stringify([
+          Object.entries(localStorage),
+          Object.entries(sessionStorage),
+        ]).includes('fixture-password'),
+      ),
+      false,
+    );
+  };
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((t) => {
+      localStorage.setItem('modelnaru-theme', t);
+      document.documentElement.dataset.theme = t;
+    }, theme);
     for (const width of [320, 390, 768, 1023, 1024, 1280, 1440, 1920, 2560]) {
       await page.setViewportSize({ width, height: 600 });
-      await page.getByRole('button', { name: '관리자', exact: true }).click();
-      await page.getByRole('button', { name: '사용자', exact: true }).click();
+      await page.goto(origin);
+      await page.getByRole('heading', { name: '사용자 로그인' }).waitFor();
       await page.evaluate(() => scrollTo(0, 0));
       const bounds = () =>
         page
@@ -689,18 +802,6 @@ try {
           .evaluateAll((els) =>
             els.map((el) => el.getBoundingClientRect().toJSON()),
           );
-      const stableBounds = () =>
-        page
-          .locator(
-            '.brand-panel .mark, .landing-title, .landing-actions, .auth-card',
-          )
-          .evaluateAll((els) =>
-            els.map((el) => ({
-              top: el.getBoundingClientRect().top,
-              left: el.getBoundingClientRect().left,
-            })),
-          );
-      const beforeToggle = await stableBounds();
       const user = await bounds();
       assert.equal(await page.locator('input[name="totp"]').count(), 0);
       assert.equal(await page.locator('.auth-totp-slot').count(), 0);
@@ -712,49 +813,159 @@ try {
       );
       if ([390, 1440, 2560].includes(width))
         await shot(`${theme}-${width}-user-stable`);
-      await page.getByRole('button', { name: '관리자', exact: true }).click();
+      await page.goto(origin + '/admin/login');
+      await page.getByRole('heading', { name: '관리자 로그인' }).waitFor();
       await page.evaluate(() => scrollTo(0, 0));
       const admin = await bounds();
-      const afterToggle = await stableBounds();
-      for (let index = 0; index < beforeToggle.length; index++)
-        for (const axis of ['top', 'left'])
-          assert(
-            Math.abs(beforeToggle[index][axis] - afterToggle[index][axis]) <= 1,
-            `login anchor moves: ${theme}/${width}/${index}/${axis}`,
-          );
+      assert.equal(await page.locator('.login-mode, .brand-panel').count(), 0);
+      assert(
+        Math.abs((admin[0].left + admin[0].right) / 2 - width / 2) <= 1,
+        'admin card centered',
+      );
+      await page.reload();
+      await page.getByRole('heading', { name: '관리자 로그인' }).waitFor();
+      await page.evaluate(() => scrollTo(0, 0));
+      assert.deepEqual(
+        await bounds(),
+        admin,
+        'direct admin login reload preserves layout',
+      );
+      assert.equal(await page.locator('.auth-totp-slot').count(), 0);
+      if ([390, 1440, 2560].includes(width))
+        await shot(`${theme}-${width}-admin-stable`);
+      await beginAdminTotp();
+      await page.evaluate(() => scrollTo(0, 0));
+      const totp = await bounds();
+      assert(
+        Math.abs((totp[0].left + totp[0].right) / 2 - width / 2) <= 1,
+        'TOTP card centered',
+      );
       assert.equal(
         await page.getByLabel('인증 앱 코드').getAttribute('required'),
         '',
       );
-      assert(
-        admin[0].height > user[0].height + 50,
-        'user card must release the TOTP space',
-      );
-      assert(
-        Math.abs(user[0].width - admin[0].width) <= 1,
-        'auth card width stays stable',
-      );
-      assert.equal(await page.locator('.auth-totp-slot').count(), 1);
-      authLayouts.push({ theme, width, user, admin });
-      if ([390, 1440, 2560].includes(width))
-        await shot(`${theme}-${width}-admin-stable`);
+      authLayouts.push({ theme, width, user, admin, totp });
+      if ([320, 390, 1440, 2560].includes(width))
+        await shot(`${theme}-${width}-admin-totp`);
       await page.getByLabel('인증 앱 코드').scrollIntoViewIfNeeded();
       await page.getByLabel('인증 앱 코드').fill('123456');
+      await page.reload();
+      await page.getByRole('heading', { name: '관리자 로그인' }).waitFor();
+      assert.equal(
+        await page.getByLabel('비밀번호', { exact: true }).inputValue(),
+        '',
+      );
+      assert.equal(await page.locator('.auth-totp-slot').count(), 0);
     }
   }
-  await page.getByRole('button', { name: '사용자', exact: true }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(origin + '/admin/login');
+  await page.getByRole('heading', { name: '관리자 로그인' }).waitFor();
   loginFail = false;
-  await page.getByRole('button', { name: '관리자', exact: true }).click();
   assert.equal(
     await page.getByLabel('비밀번호', { exact: true }).inputValue(),
     '',
   );
   await page.getByLabel('관리자 ID', { exact: true }).fill('administrator');
-  await page.getByLabel('비밀번호', { exact: true }).fill('fixture-password');
-  await page.getByLabel('인증 앱 코드').fill('123456');
+  await page.getByLabel('비밀번호', { exact: true }).fill('wrong-password');
   await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await page
+    .getByText('관리자 ID 또는 비밀번호를 확인하세요.', { exact: true })
+    .waitFor();
+  assert.equal(await page.locator('.auth-totp-slot').count(), 0);
+  await shot('admin-login-invalid-password');
+  await beginAdminTotp();
+  const loginRequestsBeforeTotp = requests.filter(
+    (r) => r.path === '/api/auth/admin-login/totp',
+  ).length;
+  await page
+    .getByRole('button', { name: '인증하고 로그인', exact: true })
+    .click();
+  assert.equal(
+    requests.filter((r) => r.path === '/api/auth/admin-login/totp').length,
+    loginRequestsBeforeTotp,
+  );
+  await page.getByLabel('인증 앱 코드').fill('12345');
+  await page
+    .getByRole('button', { name: '인증하고 로그인', exact: true })
+    .click();
+  assert.equal(
+    requests.filter((r) => r.path === '/api/auth/admin-login/totp').length,
+    loginRequestsBeforeTotp,
+  );
+  await page.getByLabel('인증 앱 코드').fill('000000');
+  await page
+    .getByRole('button', { name: '인증하고 로그인', exact: true })
+    .click();
+  await page
+    .getByText('인증 앱 코드를 확인하세요.', {
+      exact: true,
+    })
+    .waitFor();
+  await shot('admin-login-invalid-totp');
+  assert.equal(await page.getByLabel('인증 앱 코드').inputValue(), '');
+  await page
+    .getByRole('button', { name: '계정 다시 입력', exact: true })
+    .click();
+  await page.getByRole('heading', { name: '관리자 로그인' }).waitFor();
+  assert.equal(adminChallenge, false);
+  assert.equal(
+    await page.getByLabel('비밀번호', { exact: true }).inputValue(),
+    '',
+  );
+  await beginAdminTotp();
+  adminChallenge = false;
+  await page.getByLabel('인증 앱 코드').fill('123456');
+  await page
+    .getByRole('button', { name: '인증하고 로그인', exact: true })
+    .click();
+  await page
+    .getByText(
+      '인증 시간이 만료되었거나 인증 정보가 없습니다. 다시 로그인하세요.',
+      { exact: true },
+    )
+    .waitFor();
+  await page.getByRole('heading', { name: '관리자 로그인' }).waitFor();
+  await shot('admin-login-expired-challenge');
+  await beginAdminTotp();
+  loginLimited = true;
+  await page.getByLabel('인증 앱 코드').fill('123456');
+  await page
+    .getByRole('button', { name: '인증하고 로그인', exact: true })
+    .click();
+  await page
+    .getByText('로그인 시도가 많습니다. 잠시 후 다시 시도하세요.', {
+      exact: true,
+    })
+    .waitFor();
+  await shot('admin-login-rate-limited');
+  loginLimited = false;
+  await beginAdminTotp();
+  assert.equal(
+    requests.filter((r) => r.path.startsWith('/api/admin/')).length,
+    0,
+  );
+  await page.getByLabel('인증 앱 코드').fill('123456');
+  await page
+    .getByRole('button', { name: '인증하고 로그인', exact: true })
+    .click();
+  await page.waitForURL(origin + '/admin');
   await page.getByRole('heading', { name: '사용량', exact: true }).waitFor();
+  assert(
+    (
+      await page.locator('meta[name="robots"]').getAttribute('content')
+    ).includes('noindex'),
+  );
+  for (const path of ['/', '/admin/login', '/guest']) {
+    await page.goto(origin + path);
+    await page.waitForURL(origin + '/admin');
+    await page.getByRole('heading', { name: '사용량', exact: true }).waitFor();
+  }
+  await page.reload();
+  await page.getByRole('heading', { name: '사용량', exact: true }).waitFor();
+  routeChecks.push(
+    'admin password then TOTP; no password storage/session before TOTP; required/invalid/expired/cancelled/rate-limited challenge; login and reload; existing admin redirects',
+  );
   await page.getByRole('cell', { name: /미보고 포함/ }).waitFor();
   await page.getByRole('cell', { name: '제목', exact: true }).waitFor();
   const nav = (name) =>
@@ -1370,6 +1581,21 @@ try {
     .getByRole('heading', { name: '수정한 연결', exact: true })
     .waitFor();
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
+  await page.waitForURL(origin + '/admin/login');
+  await page.getByRole('heading', { name: '관리자 로그인' }).waitFor();
+  const afterAdminLogout = requests.filter((r) =>
+    r.path.startsWith('/api/admin/'),
+  ).length;
+  await page.goBack();
+  await page.waitForURL(origin + '/admin/login');
+  await page.getByRole('heading', { name: '관리자 로그인' }).waitFor();
+  assert.equal(await page.locator('.admin-workspace').count(), 0);
+  assert.equal(
+    requests.filter((r) => r.path.startsWith('/api/admin/')).length,
+    afterAdminLogout,
+  );
+  routeChecks.push('admin logout and back do not reopen admin');
+  await page.goto(origin);
   await page.getByRole('heading', { name: '사용자 로그인' }).waitFor();
   guestEnabled = false;
   await page.reload();
@@ -1386,7 +1612,7 @@ try {
   assert.equal(await page.getByLabel('게스트 코드').count(), 0);
   await page
     .getByRole('link', {
-      name: '사용자·관리자 로그인으로 돌아가기',
+      name: '사용자 로그인으로 돌아가기',
       exact: false,
     })
     .click();
@@ -1399,6 +1625,15 @@ try {
   const before = requests.filter((r) =>
     r.path.startsWith('/api/admin/'),
   ).length;
+  for (const path of ['/admin', '/admin/login', '/guest']) {
+    await page.goto(origin + path);
+    await page.waitForURL(origin + '/');
+    await page.locator('.user-shell').waitFor();
+    assert.equal(await page.locator('.admin-workspace').count(), 0);
+  }
+  routeChecks.push(
+    'user session preserved on admin and guest routes; no admin API',
+  );
   await page.reload();
   await page.locator('.user-shell').waitFor();
   assert.equal(
@@ -1464,6 +1699,20 @@ try {
   await page.goto(origin + '/guest');
   await page.waitForURL(origin + '/');
   await page.getByRole('heading', { name: '게스트 체험 공간' }).waitFor();
+  const beforeGuestAdmin = requests.filter((r) =>
+    r.path.startsWith('/api/admin/'),
+  ).length;
+  for (const path of ['/admin', '/admin/login']) {
+    await page.goto(origin + path);
+    await page.waitForURL(origin + '/');
+    await page.getByRole('heading', { name: '게스트 체험 공간' }).waitFor();
+    assert.equal(await page.locator('.admin-workspace').count(), 0);
+  }
+  assert.equal(
+    requests.filter((r) => r.path.startsWith('/api/admin/')).length,
+    beforeGuestAdmin,
+  );
+  routeChecks.push('guest session preserved on admin routes; no admin API');
   assert.equal(await page.locator('.admin-workspace').count(), 0);
   designAudit.finish();
   assert.deepEqual(errors, []);
@@ -1493,6 +1742,7 @@ try {
         ).length,
         productionRequests,
         authLayouts,
+        routeChecks,
         providerButtonChecks,
         requests: requests.length,
         screenshots: shots.length,

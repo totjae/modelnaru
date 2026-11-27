@@ -1,5 +1,15 @@
 # ModelNaru 배포 실행서
 
+## UI-L2D 승인 운영 배포 계약 (2026-11-27, 진행 중)
+
+사용자가 운영 배포와 검증을 승인했다. 메인이 기존 baseline3f50732/28migration을 확인하고 scripts/deploy-ui-l2.py 및 scripts/ui-l2-deployment-browser.mjs만 추가하여 기존 검증 도구를 재사용한다. 제품/시험/UI-L2 문서 변경 전부 보존. 기존 서버의 config/secret/DB/첨부/계정/세션을 초기화하지 않는다. 별도 Linux build → 유휴 확인/중지 → 사전 백업·검증·격리 복구 → 전체 기존 행/파일 hash 대조 → ff-only/API·Web 교체 → health/TLS/무료 fixture·배포 Web 브라우저 검증 → 임시 fixture/전송 폴더 정리 순서다. 작업 경로는 /tmp/modelnaru-ui-deploy-l2-20261127/release, private 상태는 기존 설치 tmp/ui-l2-deploy-20261127/state.json, rollback은 modelnaru-ui-l2-rollback-{api,web,migrate,admin-tool}:20261127. 소스만 전송하고 실제 설정/키는 서버에 유지한다. 백업 실패/보존 불일치/health 실패 시 다음 단계 중단, 기존 복구 절차를 적용한다. 관리자 실제 비밀번호/TOTP를 요청하거나 변경하지 않으며 실제 관리자 인증 성공은 별도 사용자 인수 범위이고 배포 UI의 단계별 동작은 모의 API, 실제 운영 API의 인증 경계는 비인증 HTTP로 검증한다. 운영 timer·유료 호출·의존성/배포 환경 변경 금지. 결과는 TEST_PLAN/IMPLEMENTATION_STATUS/HANDOFF 및 본 문서에 기록한다.
+
+## UI-L/L2 로그인 주소·순차 인증 인계 (2026-11-27, 운영 미반영)
+
+UI-L2는 관리자 ID/비밀번호→TOTP를 별도 API 요청으로 처리하므로 **API와 Web을 함께 배포**한다. 기존28migration·계정·세션 저장·config/키/인증 앱 설정은 유지하고 migration 추가/초기화는 없다. 첫 단계에서는 challenge cookie만 발급, 두 번째 단계 성공 후 기존 session/CSRF cookie를 발급한다. 기존 두 요소 동시 API는 호환 유지한다. 자세한 endpoint/cookie/제한은 API_SPEC/SECURITY_SPEC UI-L2를 따른다. 현재 단일 API 프로세스용이며 배포/재시작으로 대기 challenge가 소멸하면 사용자는 계정 입력부터 다시 시작한다. 이미 발급된 DB session은 유지한다. 다중 API 인스턴스에 그대로 확장하지 않는다.
+
+UI-L Web 배포 후 메인 `/`는 사용자 로그인만 제공하고 관리자는 `/admin/login`을 직접 입력해 기존 ID/비밀번호/TOTP로 로그인한다. 관리 화면은 `/admin`, 관리자 로그아웃 목적지는 `/admin/login`이다. 사용자/게스트 세션의 관리자 주소 접근은 기존 세션을 유지하며 `/`로 돌아간다. 세부 이동/보안 계약은 WEB_UI_SPEC UI-L 및 SECURITY_SPEC을 따른다. 기존 API·cookie·DB·28migration·설정/키와 포트/Nginx 변경은 없다. 배포 요청 시 기존 데이터/설정 백업·Web 업데이트·직접 URL 접속/새로고침·역할별 로그인/로그아웃을 점검하고 운영 반영 상태를 별도 기록한다. 과거 UI-FD 일회용 도구의 baseline은 이번 변경에 그대로 적용하지 않는다.
+
 ## UI-FD Web 버튼 배포 절차 (2026-11-27)
 
 완료 기록: Web 제품40036a0, backup-20261127T000646Z-c65eef13/33테이블 격리복원·기존 데이터/설정/API·DB container 보존,4서비스healthy·외부HTTPS/내부TLS·실제배포UI176캡처를 확인했다. 임시 전송 폴더는 제거했고 아래는 해당 baseline 일회용 실행 이력이다. 다음 배포에는 기준 상태/새 폴더를 다시 검토한다. 복구용 modelnaru-ui-f-rollback-web:20261127과 private tmp/ui-f-deploy-20261127/state.json을 보존한다. Web 복구가 필요하면 현재 DB/설정/첨부를 그대로 두고 이 이미지로 Web만 교체하며 gateway의 Web 주소 갱신 및 health를 확인한다.

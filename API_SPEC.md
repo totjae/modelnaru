@@ -1,5 +1,17 @@
 # ModelNaru API 상세 명세
 
+## UI-L2 관리자 순차 로그인 (2026-11-27)
+
+기존 POST /api/auth/login(사용자·관리자 두 요소 동시)·세션 응답/cookie·권한 계약은 유지한다. 관리자 Web은 아래 경로를 사용한다. 모든 응답 no-store, 실패는 기존 error 구조/Retry-After를 따른다. 미완료 challenge는 인증 세션으로 사용할 수 없다.
+
+| Endpoint | 입력 | 성공 | 실패 |
+| --- | --- | --- | --- |
+| POST /api/auth/admin-login | `{username,password}`·기존 길이/문자 규칙 | 200 `{nextStep:"totp",expiresAt}`·challenge cookie만 설정 | 400 입력,401 일반 자격증명 오류,429 제한 |
+| POST /api/auth/admin-login/totp | `{totp}` 6자리·challenge cookie | 200 기존 principal/session·session/CSRF cookie 발급·challenge 제거 | 400 입력,401 AUTH_INVALID_CREDENTIALS(잘못된 코드),401 AUTH_CHALLENGE_REQUIRED(없음/만료/다른 client/사용됨),429 제한 |
+| POST /api/auth/admin-login/cancel | body 없음·challenge cookie | 204·해당 challenge/cookie 제거(없어도 성공) | 서버 오류 외 인증 불필요 |
+
+challenge cookie는 modelnaru_admin_challenge, HttpOnly·host-only·SameSite=Strict·Path=/api/auth/admin-login·Secure는 기존 HTTPS 설정·Max-Age 최대5분이다. body·URL에 token/비밀번호를 반환하지 않는다. 시작 실패/교체·취소/완료/만료/429는 해당 challenge를 제거하며 TOTP401 오입력은 남은 유효시간 내 재시도 가능하다. 권한/바인딩/재사용 및 재시작 조건의 원장은 SECURITY_SPEC UI-L2다. DB schema 변경 없음. UI/현재 검증 상태는 WEB_UI_SPEC/TEST_PLAN UI-L2를 따른다.
+
 ## UI-R 추론 조절 (2026-11-27, 구현·검증 완료)
 
 기본/커스텀 입력·보존·오류/검증 계약은 AI_INTEGRATION_SPEC.md의 UI-R 사용자 추론 조절 계약을 따른다. job·edit-jobs·regeneration-jobs의 optional reasoning 및 비교 models[].reasoning 추가; 잘못된 형식·범위는400 CHAT_INPUT_INVALID, protocol 불일치·출력 한도 충돌은 기존 규칙대로400 CHAT_PARAMETER_INVALID, 기존 인증/권한/idempotency/정원 보존. GET /api/models에는 reasoningProtocol 추가. 구형 동기 SSE endpoint는 reasoning 입력을400으로 거부한다.

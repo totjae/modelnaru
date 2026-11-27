@@ -1,5 +1,19 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신: UI-L2 관리자 순차 인증 완료 (2026-11-27, 운영 미반영)
+
+사용자의 후속 요청으로 `/admin/login`은 ID/비밀번호 서버 확인→TOTP→관리 화면 순서다. 미완료 challenge는 session이 아니며5분 일회용/HttpOnly·Strict cookie·client IP/UA binding·공유 실패 제한/생성 상한을 적용한다. 원장은 API_SPEC/SECURITY_SPEC/WEB_UI_SPEC UI-L2, 단일 API 메모리 선택은 DECISIONS UI-L2-01이다. 이전 UI-L 경로 분리·계정/설정/DB/기존 session/사용자·게스트·legacy 로그인 계약을 보존했다.
+
+인증45 포함 API283통과/실DB17skip·Web40·타입/build·범위 lint/형식, 실제 Nest HTTP(메모리 저장소) 및 N11 188캡처/187디자인 상태 위반0 통과. 상세 결과/실DB·실기기·운영 미검증은 TEST_PLAN UI-L2를 읽는다. tmp/ui-l2-checks는 임시 HTTP 시험 helper/비밀값 없는 결과이며 실제 자격증명이 아니다. 서버/브라우저는 종료했다.
+
+UI-L부터 이어진 미커밋 소스/문서를 보존한다. 운영은 UI-FD Web40036a0/API d1d7dd1이며 UI-L/L2는 미배포. 다음 작업은 사용자 피드백 또는 명시 배포 요청이다. **이번에는 API/Web 모두 갱신**해야 하며 DB migration·설정 초기화는 없다. 새 baseline/백업/보존·순차 로그인 검증 계약을 만들고 이전 Web-only one-off 배포 helper를 그대로 재사용하지 않는다. API 재시작 시 미완료 challenge만 유실되어 처음부터 인증하고, 이미 발급된 DB session은 유지된다.
+
+## 최신: UI-L 로그인 경로 분리 완료 (2026-11-27, 운영 미반영)
+
+사용자가 승인한 `/` 사용자 로그인·`/admin/login` 관리자 로그인·`/admin` 관리 화면을 로컬 구현·검증했다. 메인 관리자 탭/링크 제거, 관리자 중앙 카드/noindex, 세션 확인 중 숨김·역할별 이동·관리자 로그인/로그아웃/뒤로가기 처리를 포함한다. 기존 소개/게스트 체험·계정/데이터/설정/API·TOTP/권한은 보존했다. 세부 동작 WEB_UI_SPEC UI-L, 작업 범위 IMPLEMENTATION_PLAN UI-L, 검증 TEST_PLAN UI-L을 읽는다.
+
+시작 HEAD3f50732 이후 제품5파일(새 route2개)·시험3파일·관련 문서의 미커밋 변경을 보존한다. Web40시험/typecheck/build·범위 lint/형식·N11 178캡처/177디자인 검사 위반0·역할 경계/기존 Provider 회귀 통과. 실DB/운영 로그인·실기기 인수는 재실행하지 않았다. 운영은 UI-FD Web40036a0/API d1d7dd1이며 새 관리자 URL은 아직 운영에 반영되지 않았다. 다음 작업은 사용자 피드백 또는 명시 배포 요청이다. 배포 시 새 baseline/도구 범위와 백업·보존·새 URL/역할별 검증을 적용하고 과거 one-off 스크립트를 그대로 실행하지 않는다.
+
 ## 최신: UI-FD Provider 버튼 운영 배포 완료 (2026-11-27)
 
 사용자 요청으로 Web 제품40036a0a00ad50b95ffc64d1926b2dceff4f070d을 기존 운영에 배포했다. 취소 공통 스타일·모델 상태 동일 폭 적용, API/DB container·28migration·기존 데이터/설정/키/첨부 유지. 사전 backup-20261127T000646Z-c65eef13/33테이블 격리복구 및4서비스healthy·실제HTTPS/내부TLS·배포UI176캡처 검증 완료. 기록/한계는 TEST_PLAN UI-FD, 명령은 DEPLOYMENT_RUNBOOK UI-FD를 읽는다.

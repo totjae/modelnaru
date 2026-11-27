@@ -227,6 +227,7 @@ h1 {
   color: var(--section-accent);
 }
 
+.auth-card h1,
 .auth-card h2 {
   margin: 0;
   font-size: 30px;
@@ -297,31 +298,6 @@ h1 {
 .auth-card button:disabled {
   cursor: wait;
   opacity: 0.62;
-}
-
-.login-mode {
-  display: grid;
-  margin: 0 0 28px;
-  padding: 4px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--subtle-fill);
-  grid-template-columns: 1fr 1fr;
-}
-
-.auth-card .login-mode button {
-  min-height: var(--control-size);
-  margin: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.auth-card .login-mode button.active {
-  border: 1px solid var(--section-accent);
-  background: var(--selected-surface);
-  color: var(--section-accent);
 }
 
 .form-error {
@@ -4671,6 +4647,33 @@ dialog::backdrop {
   flex-direction: column;
   min-height: 0;
 }
+.n11-entry.admin-login-entry {
+  max-width: 484px;
+}
+.admin-login-entry .landing-hero {
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin-login-entry .auth-card {
+  min-height: 0;
+}
+.admin-login-entry .mark {
+  margin-bottom: 20px;
+}
+.admin-login-navigation {
+  margin-top: 16px;
+  text-align: center;
+}
+.n11-entry .auth-card .auth-step-back {
+  margin-top: 12px;
+  border: 1px solid var(--control-line);
+  background: var(--subtle-fill);
+  color: var(--text-soft);
+}
+.n11-entry .auth-card .auth-step-back:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--selected-surface);
+  color: var(--text);
+}
 .n11-entry .auth-card .card-copy {
   min-height: 0;
 }
@@ -5054,11 +5057,6 @@ body:has(> .n11-entry, > .admin-shell) > .theme-control select {
   --section-accent: var(--accent);
   backdrop-filter: none;
 }
-.n11-entry .auth-card .login-mode button.active {
-  background: var(--accent-muted);
-  color: var(--accent);
-  border-color: var(--accent-border);
-}
 .n11-entry :is(.eyebrow, .card-label),
 .admin-shell:has(.n11-admin) .eyebrow {
   color: var(--accent);
@@ -5173,7 +5171,8 @@ body:has(> .n11-entry, > .admin-shell) > .theme-control select {
   margin: 0 auto;
   padding: 24px 0;
 }
-.guest-entry-navigation a {
+.guest-entry-navigation a,
+.admin-login-navigation a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -6437,6 +6436,7 @@ textarea {
 }
 
 .n11-admin .section-heading h2,
+.n11-entry .auth-card h1,
 .n11-entry .auth-card h2,
 .workspace-empty h2,
 .chat-welcome h2 {

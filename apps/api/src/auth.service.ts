@@ -27,6 +27,7 @@ import { RequestTraceService } from './request-trace.service.js';
 
 export type AuthErrorCode =
   | 'AUTH_ADMIN_REQUIRED'
+  | 'AUTH_CHALLENGE_REQUIRED'
   | 'AUTH_CSRF_INVALID'
   | 'AUTH_INVALID_CREDENTIALS'
   | 'AUTH_RATE_LIMITED'
@@ -54,6 +55,14 @@ export interface LoginInput {
   userAgent: string;
   username: string;
 }
+
+interface LoginIdentity {
+  accountKey: string;
+  credentialFingerprint: Buffer;
+  principal: Exclude<AuthenticatedPrincipal, { type: 'guest' }>;
+}
+
+const ADMIN_CHALLENGE_TTL = 5 * 60_000;
 
 export type AuthenticatedPrincipal =
   | { type: 'admin'; username: string }
@@ -88,6 +97,15 @@ function userCredentialFingerprint(user: UserCredentialRow): Buffer {
 export class AuthService {
   private readonly adminAccountKey: string;
   private readonly adminCredentialFingerprint: Buffer;
+  // Single API process, like the existing rate limiter; restart requires a fresh login.
+  private readonly adminChallenges = new Map<
+    string,
+    {
+      expiresAt: number;
+      ipHash: Buffer;
+      userAgentHash: Buffer;
+    }
+  >();
 
   constructor(
     @Inject(MODELNARU_CONFIG) private readonly loadedConfig: LoadedConfig,
@@ -111,6 +129,123 @@ export class AuthService {
   }
 
   async login(input: LoginInput): Promise<AuthenticatedSession> {
+    const rateKey = await this.checkLoginRate(input);
+    const identity = await (this.isAdminUsername(input.username)
+      ? this.authenticateAdminCredentials(input)
+      : this.authenticateUserCredentials(input));
+    if (!identity) return this.failLogin(input, rateKey);
+    this.rateLimiter.reset(rateKey);
+    return this.issueSession(input, identity);
+  }
+
+  async startAdminLogin(
+    input: LoginInput,
+    previousToken?: string,
+  ): Promise<{
+    challengeToken: string;
+    expiresAt: Date;
+  }> {
+    this.cancelAdminLogin(previousToken);
+    const rateKey = await this.checkLoginRate(input);
+    const passwordMatches = await verify(
+      this.loadedConfig.config.admin.passwordHash,
+      input.password,
+    )
+      .then(Boolean)
+      .catch(() => false);
+    if (!this.isAdminUsername(input.username) || !passwordMatches)
+      return this.failLogin(input, rateKey);
+    const retryAfter = this.rateLimiter.consumeWindow(
+      'admin-challenge:' + rateKey,
+      10,
+      ADMIN_CHALLENGE_TTL,
+    );
+    if (retryAfter) {
+      await this.securityLog('auth.login_rate_limited', input.username, {
+        status: 'denied',
+      });
+      throw new AuthError(
+        'AUTH_RATE_LIMITED',
+        429,
+        'Too many login attempts. Try again later.',
+        retryAfter,
+      );
+    }
+    const now = Date.now();
+    for (const [key, value] of this.adminChallenges)
+      if (value.expiresAt <= now) this.adminChallenges.delete(key);
+    while (this.adminChallenges.size >= 128)
+      this.adminChallenges.delete(this.adminChallenges.keys().next().value!);
+    const challengeToken = createOpaqueToken();
+    const expiresAt = now + ADMIN_CHALLENGE_TTL;
+    this.adminChallenges.set(sha256(challengeToken).toString('hex'), {
+      expiresAt,
+      ipHash: this.hashIpAddress(input.ipAddress) ?? sha256(''),
+      userAgentHash: sha256(input.userAgent),
+    });
+    await this.securityLog('auth.admin_challenge_started', input.username, {
+      status: 'success',
+    });
+    return { challengeToken, expiresAt: new Date(expiresAt) };
+  }
+
+  async completeAdminLogin(input: {
+    challengeToken: string | undefined;
+    ipAddress: string;
+    userAgent: string;
+    totp: string;
+  }): Promise<AuthenticatedSession> {
+    const context = {
+      ...input,
+      username: this.loadedConfig.config.admin.username,
+    };
+    let rateKey: string;
+    try {
+      rateKey = await this.checkLoginRate(context);
+    } catch (error) {
+      this.cancelAdminLogin(input.challengeToken);
+      throw error;
+    }
+    const key = sha256(input.challengeToken ?? '').toString('hex');
+    const challenge = this.adminChallenges.get(key);
+    if (
+      !challenge ||
+      challenge.expiresAt <= Date.now() ||
+      !constantTimeBufferEqual(
+        challenge.ipHash,
+        this.hashIpAddress(input.ipAddress) ?? sha256(''),
+      ) ||
+      !constantTimeBufferEqual(challenge.userAgentHash, sha256(input.userAgent))
+    ) {
+      this.adminChallenges.delete(key);
+      throw new AuthError(
+        'AUTH_CHALLENGE_REQUIRED',
+        401,
+        'Start administrator login again.',
+      );
+    }
+    if (!verifyTotp(this.loadedConfig.config.admin.totpSecret, input.totp))
+      return this.failLogin(context, rateKey, input.challengeToken);
+    // Consume before any await: concurrent confirmation cannot issue a second session.
+    this.adminChallenges.delete(key);
+    this.rateLimiter.reset(rateKey);
+    return this.issueSession(input, {
+      accountKey: this.adminAccountKey,
+      credentialFingerprint: this.adminCredentialFingerprint,
+      principal: {
+        type: 'admin',
+        username: this.loadedConfig.config.admin.username,
+      },
+    });
+  }
+
+  cancelAdminLogin(token?: string): void {
+    if (token) this.adminChallenges.delete(sha256(token).toString('hex'));
+  }
+
+  private async checkLoginRate(
+    input: Pick<LoginInput, 'ipAddress' | 'username'>,
+  ): Promise<string> {
     const rateKey = createKeyedMetadataHash(
       this.adminCredentialFingerprint,
       'login-rate',
@@ -129,27 +264,35 @@ export class AuthService {
       );
     }
 
-    const session = await (this.isAdminUsername(input.username)
-      ? this.authenticateAdminCredentials(input)
-      : this.authenticateUserCredentials(input));
-    if (!session) {
-      const nextRetryAfter = this.rateLimiter.recordFailure(rateKey);
-      await this.securityLog('auth.login_failed', input.username, {
-        errorCode: 'AUTH_INVALID_CREDENTIALS',
-        level: 'warn',
-        status: 'failed',
-      });
-      throw new AuthError(
-        nextRetryAfter > 0 ? 'AUTH_RATE_LIMITED' : 'AUTH_INVALID_CREDENTIALS',
-        nextRetryAfter > 0 ? 429 : 401,
-        nextRetryAfter > 0
-          ? 'Too many login attempts. Try again later.'
-          : 'Invalid login credentials.',
-        nextRetryAfter || undefined,
-      );
-    }
-    this.rateLimiter.reset(rateKey);
+    return rateKey;
+  }
 
+  private async failLogin(
+    input: Pick<LoginInput, 'username'>,
+    rateKey: string,
+    challengeToken?: string,
+  ): Promise<never> {
+    const nextRetryAfter = this.rateLimiter.recordFailure(rateKey);
+    if (nextRetryAfter) this.cancelAdminLogin(challengeToken);
+    await this.securityLog('auth.login_failed', input.username, {
+      errorCode: 'AUTH_INVALID_CREDENTIALS',
+      level: 'warn',
+      status: 'failed',
+    });
+    throw new AuthError(
+      nextRetryAfter > 0 ? 'AUTH_RATE_LIMITED' : 'AUTH_INVALID_CREDENTIALS',
+      nextRetryAfter > 0 ? 429 : 401,
+      nextRetryAfter > 0
+        ? 'Too many login attempts. Try again later.'
+        : 'Invalid login credentials.',
+      nextRetryAfter || undefined,
+    );
+  }
+
+  private async issueSession(
+    input: Pick<LoginInput, 'ipAddress' | 'userAgent'>,
+    session: LoginIdentity,
+  ): Promise<AuthenticatedSession> {
     const now = Date.now();
     const sessionToken = createOpaqueToken();
     const csrfToken = createOpaqueToken();

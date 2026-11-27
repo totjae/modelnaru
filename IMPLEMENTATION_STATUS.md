@@ -1,5 +1,17 @@
 # 구현 진행 현황
 
+## UI-L2 관리자 로그인→TOTP 완료 (2026-11-27, 로컬 검증·운영 미반영)
+
+관리자 ID/비밀번호 서버 확인 후 TOTP 화면을 제공하고, 코드 성공 시에만 기존 session을 발급한다. 만료/재사용·client binding·취소·실패 제한과 비밀번호 DOM 제거/재입력·새로고침 동작을 포함한다. 신규 endpoint/cookie는 API_SPEC UI-L2, 보안/단일 API 프로세스·재시작 조건은 SECURITY_SPEC UI-L2, 화면은 WEB_UI_SPEC UI-L2가 원장이다. 기존 계정/DB28migration·config/키/발급된 session·사용자/게스트·legacy 두 요소 동시 API는 보존했다.
+
+인증45시험 포함 API283통과·실DB 조건17skip, Web40·타입/build·범위 lint/형식·실제 Nest HTTP(메모리 repository) 및 N11 188캡처/187디자인 감사 위반0을 확인했다. TEST_PLAN UI-L2가 결과/한계 원장이다. UI-L을 포함한 미커밋 변경은 보존했고 운영은 Web40036a0/API d1d7dd1 그대로다. UI-L2 배포는 API/Web을 함께 갱신해야 한다.
+
+## UI-L 로그인 경로 분리 완료 (2026-11-27, 로컬 검증·운영 미반영)
+
+`/`에서 관리자 탭/링크/TOTP를 제거하고 사용자 로그인만 표시한다. `/admin/login` 전용 카드와 `/admin` 관리 화면·역할별 replace·관리자 로그아웃/새로고침/뒤로가기 처리를 구현했다. 기존 소개/게스트 기능과 인증 API·TOTP·CSRF·세션/계정/데이터/설정은 유지한다. 동작 계약은 WEB_UI_SPEC UI-L이다.
+
+Web40시험·typecheck/build·범위 lint/형식, N11 실제 Next/Edge178캡처/177디자인 검사(위반0), 역할별 경계5묶음과 이전 Provider12조건 회귀를 통과했다. N13 helper2개는 진입 URL과 구문만 갱신했고 실DB/운영 로그인은 이번에 시험하지 않았다. 근거/한계는 TEST_PLAN UI-L. 시작 HEAD3f50732 이후 변경은 미커밋·미배포이며 운영 Web40036a0/API d1d7dd1을 유지한다.
+
 ## UI-FD Provider 버튼 운영 배포 완료 (2026-11-27)
 
 UI-F Web 제품40036a0을 운영에 반영했다. API/DB·28migration·원래 데이터/설정/키/첨부를 유지했고 백업 및33테이블 격리복구,4서비스healthy·외부HTTPS/내부TLS, 실제 배포 UI176캡처/175감사 상태 위반0·버튼12조건을 검증했다. UI 시험의 API는 loopback fixture이며 운영 관리자 인증/저장 API나 유료 호출을 재시험하지 않았다. 결과 원장 TEST_PLAN UI-FD, 명령/복구 원장 DEPLOYMENT_RUNBOOK UI-FD. 임시 전송 폴더/시험 컨테이너는 정리하고 backup-20261127T000646Z-c65eef13·롤백 Web image·private state는 보존했다. 아래 UI-F 미커밋/미배포 표기는 이 배포 전 기록이다.

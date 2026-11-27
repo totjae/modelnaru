@@ -22,6 +22,7 @@ import { MODELNARU_CONFIG } from './tokens.js';
 
 export const SESSION_COOKIE = 'modelnaru_session';
 export const CSRF_COOKIE = 'modelnaru_csrf';
+export const ADMIN_CHALLENGE_COOKIE = 'modelnaru_admin_challenge';
 
 export interface RequestLike {
   headers: Record<string, string | string[] | undefined>;
@@ -146,6 +147,133 @@ export class AuthController {
     } catch (error) {
       this.throwHttpError(error, response);
     }
+  }
+
+  @Post('admin-login')
+  @HttpCode(HttpStatus.OK)
+  async startAdminLogin(
+    @Body() body: unknown,
+    @Req() request: RequestLike,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ): Promise<Record<string, unknown>> {
+    response.setHeader('Cache-Control', 'no-store');
+    const previousToken = this.challengeToken(request);
+    const input = parseLoginBody(body);
+    if (!input || input.totp !== undefined) {
+      this.auth.cancelAdminLogin(previousToken);
+      response.clearCookie(
+        ADMIN_CHALLENGE_COOKIE,
+        this.challengeCookieOptions(),
+      );
+      throw new HttpException(
+        {
+          error: {
+            code: 'AUTH_INPUT_INVALID',
+            message: 'Login input is invalid.',
+          },
+        },
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    try {
+      const challenge = await this.auth.startAdminLogin(
+        {
+          ...input,
+          ipAddress: request.ip ?? request.socket?.remoteAddress ?? '',
+          userAgent: firstHeader(request.headers['user-agent']) ?? '',
+        },
+        previousToken,
+      );
+      response.cookie(ADMIN_CHALLENGE_COOKIE, challenge.challengeToken, {
+        ...this.challengeCookieOptions(),
+        maxAge: Math.max(0, challenge.expiresAt.getTime() - Date.now()),
+      });
+      return { nextStep: 'totp', expiresAt: challenge.expiresAt.toISOString() };
+    } catch (error) {
+      response.clearCookie(
+        ADMIN_CHALLENGE_COOKIE,
+        this.challengeCookieOptions(),
+      );
+      this.throwHttpError(error, response);
+    }
+  }
+
+  @Post('admin-login/totp')
+  @HttpCode(HttpStatus.OK)
+  async completeAdminLogin(
+    @Body() body: unknown,
+    @Req() request: RequestLike,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ): Promise<Record<string, unknown>> {
+    response.setHeader('Cache-Control', 'no-store');
+    const totp =
+      body && typeof body === 'object' && !Array.isArray(body)
+        ? (body as Record<string, unknown>).totp
+        : undefined;
+    if (typeof totp !== 'string' || !/^\d{6}$/u.test(totp))
+      throw new HttpException(
+        {
+          error: {
+            code: 'AUTH_INPUT_INVALID',
+            message: 'Authentication code is invalid.',
+          },
+        },
+        HttpStatus.BAD_REQUEST,
+      );
+    try {
+      const session = await this.auth.completeAdminLogin({
+        challengeToken: this.challengeToken(request),
+        totp,
+        ipAddress: request.ip ?? request.socket?.remoteAddress ?? '',
+        userAgent: firstHeader(request.headers['user-agent']) ?? '',
+      });
+      response.clearCookie(
+        ADMIN_CHALLENGE_COOKIE,
+        this.challengeCookieOptions(),
+      );
+      this.setCookies(
+        response,
+        session.sessionToken!,
+        session.csrfToken!,
+        session.absoluteExpiresAt,
+      );
+      return this.responseBody(session);
+    } catch (error) {
+      if (
+        !(error instanceof AuthError) ||
+        error.code !== 'AUTH_INVALID_CREDENTIALS'
+      )
+        response.clearCookie(
+          ADMIN_CHALLENGE_COOKIE,
+          this.challengeCookieOptions(),
+        );
+      this.throwHttpError(error, response);
+    }
+  }
+
+  @Post('admin-login/cancel')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  cancelAdminLogin(
+    @Req() request: RequestLike,
+    @Res({ passthrough: true }) response: ResponseLike,
+  ): void {
+    response.setHeader('Cache-Control', 'no-store');
+    this.auth.cancelAdminLogin(this.challengeToken(request));
+    response.clearCookie(ADMIN_CHALLENGE_COOKIE, this.challengeCookieOptions());
+  }
+
+  private challengeToken(request: RequestLike): string | undefined {
+    return parseCookies(firstHeader(request.headers.cookie)).get(
+      ADMIN_CHALLENGE_COOKIE,
+    );
+  }
+
+  private challengeCookieOptions(): CookieOptions {
+    return {
+      ...this.cookieOptions(true),
+      sameSite: 'strict',
+      path: '/api/auth/admin-login',
+    };
   }
 
   @Get('guest/status')

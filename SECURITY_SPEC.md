@@ -1,5 +1,19 @@
 # ModelNaru 보안 상세 명세
 
+## UI-L2 관리자 순차 인증 보안 계약 (2026-11-27)
+
+관리자 비밀번호를 먼저 서버에서 검증하고, 성공 시32바이트 난수 challenge를 전용 HttpOnly/Strict cookie로 발급한다(API_SPEC UI-L2). 서버에는 token의 SHA256·만료·client IP/UA hash만 최대128개 보관하며 비밀번호/원문 token/TOTP는 보관·로그하지 않는다. 유효기간5분, 만료 정리 및 초과 시 가장 오래된 challenge를 폐기한다. 새로운 첫 단계·취소는 기존 cookie의 challenge를 폐기한다. 기존 관리 session은 두 요소 완료 전 새로 발급/변경하지 않는다. 성공 시 await 전에 동기적으로 challenge를 삭제해 동시/재사용을 차단하고 기존 session 생성·최대 개수 정책을 사용한다.
+
+client IP/UA가 바뀌거나 challenge가 없거나 만료/소모되면401 AUTH_CHALLENGE_REQUIRED이며 처음부터 로그인한다. 첫 단계/코드 실패는 기존 IP+username login rate key를 공유한다. 비밀번호 성공만으로 실패 횟수를 초기화하지 않고 두 요소 완료 시만 초기화한다. challenge 생성은 같은 key 기준5분10회 제한을 추가하며 코드429는 challenge를 폐기한다. 입력 검증400은 TOTP 시도를 늘리지 않지만 코드를 검증하지도 않는다. legacy login도 기존 두 요소를 계속 요구한다. challenge를 session cookie로 바꾸거나 TOTP 단계/보호 API를 직접 호출해도 권한을 얻을 수 없어야 한다.
+
+현재 단일 API 프로세스와 기존 in-memory rate limiter에 맞춘 제한적 상태다. 프로세스 재시작·배포 시 미완료 challenge는 소멸해 계정 단계부터 다시 인증하며 이미 발급된 DB session/기존 데이터는 유지한다. 다중 API 인스턴스는 공유 원자 저장소를 갖추기 전 지원하지 않는다. 브라우저에는 비밀번호/OTP/challenge를 localStorage/sessionStorage/URL로 저장하지 않는다. 단계 이동 시 비밀번호 DOM을 제거하고 새로고침은1단계로 돌아간다. 뒤로가기는 challenge 취소 요청 후 계정 폼을 비운다.
+
+검증 기준은 [OWASP MFA 시험 안내](https://owasp.github.io/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/04-Authentication/11-Multi-Factor_Authentication)의 첫 단계만 수행 후 보호 자원 직접 접근/두 번째 단계 우회 점검을 참고한다. 프로젝트의 구체적인 TTL/상한은 위 계약이며 외부 표준의 고정 요구값으로 간주하지 않는다. 실제 실행 결과/환경 한계는 TEST_PLAN UI-L2를 따른다.
+
+## UI-L 관리자 로그인 진입 분리 (2026-11-27)
+
+화면별 URL/역할 이동은 WEB_UI_SPEC UI-L을 원장으로 한다. 관리자 전용 URL/noindex는 진입 UX이며 별도 인증 수단이 아니다. 기존 `/api/auth/session`, `/api/auth/login`, logout·session cookie·관리자 TOTP 검증·CSRF·API 관리자 guard를 그대로 유지한다. 사용자/게스트 세션에서는 관리자 component/API를 호출하지 않으며 기존 세션을 강제로 폐기하지 않는다. 계정/세션/DB/운영 비밀값 변경은 없다. 검증 상태와 실제 서버 미검증 범위는 TEST_PLAN UI-L에 기록한다.
+
 ## R4-COMPARE — 비교 권한·중지 (2026-11-27, 구현·검증 완료)
 
 원장은 CHAT_STATE_SPEC R4-COMPARE와 API_SPEC이다. 사용자/게스트 소유권·현재 경로·CSRF·revision을 검사한다. 두 모델 권한/xmin/부모 Provider 잠금과 두 quota 예약은 전체 접수의 전제다. principal advisory lock·기존 실행 slot/unique index를 유지하고 queued도 busy로 처리한다. 세션/권한 재검사·명시 취소·재시작으로 두 번째 미실행 요청을 정리하며 자동 재호출하지 않는다. 레거시 message 생성 경로도 비교 중/선택 전 우회 호출을 막는다.

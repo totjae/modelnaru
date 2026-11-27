@@ -145,6 +145,192 @@ describe('AuthService', () => {
     vi.setSystemTime(59_000);
   });
 
+  const adminInput = {
+    username: 'ADMIN',
+    password: 'correct-password',
+    ipAddress: '203.0.113.10',
+    userAgent: 'test-agent',
+  };
+  const confirmation = (
+    challengeToken: string | undefined,
+    totp = '287082',
+  ) => ({
+    challengeToken,
+    totp,
+    ipAddress: adminInput.ipAddress,
+    userAgent: adminInput.userAgent,
+  });
+  function adminFlow() {
+    const repository = createRepository();
+    const service = new AuthService(
+      loadedConfig(),
+      repository as unknown as AuthRepository,
+      new AuthRateLimiter(),
+    );
+    return { service, repository };
+  }
+
+  it('requires both stages; challenge is not a session and can only be used once', async () => {
+    const { service, repository } = adminFlow();
+    const challenge = await service.startAdminLogin(adminInput);
+    expect(challenge.challengeToken).toMatch(/^[A-Za-z0-9_-]{43}$/u);
+    expect(challenge.expiresAt.getTime()).toBe(359_000);
+    expect(repository.createSession).not.toHaveBeenCalled();
+    await expect(
+      service.authenticate(challenge.challengeToken),
+    ).rejects.toMatchObject({ code: 'AUTH_SESSION_REQUIRED' });
+    const session = await service.completeAdminLogin(
+      confirmation(challenge.challengeToken),
+    );
+    expect(session.principal).toEqual({ type: 'admin', username: 'admin' });
+    expect(repository.createSession).toHaveBeenCalledOnce();
+    await expect(
+      service.completeAdminLogin(confirmation(challenge.challengeToken)),
+    ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+    expect(repository.createSession).toHaveBeenCalledOnce();
+  });
+
+  it.each([{ password: 'wrong-password' }, { username: 'user1' }])(
+    'rejects invalid first-factor input %j',
+    async (patch) => {
+      const { service, repository } = adminFlow();
+      await expect(
+        service.startAdminLogin({ ...adminInput, ...patch }),
+      ).rejects.toMatchObject({
+        code: 'AUTH_INVALID_CREDENTIALS',
+        status: 401,
+      });
+      await expect(
+        service.completeAdminLogin(confirmation(undefined)),
+      ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+      expect(repository.createSession).not.toHaveBeenCalled();
+      expect(repository.findUserByUsername).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects expired or lost challenges without creating sessions', async () => {
+    const { service, repository } = adminFlow();
+    const challenge = await service.startAdminLogin(adminInput);
+    vi.setSystemTime(challenge.expiresAt);
+    await expect(
+      service.completeAdminLogin(confirmation(challenge.challengeToken)),
+    ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+    const restarted = new AuthService(
+      loadedConfig(),
+      repository as unknown as AuthRepository,
+      new AuthRateLimiter(),
+    );
+    await expect(
+      restarted.completeAdminLogin(confirmation(challenge.challengeToken)),
+    ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+    expect(repository.createSession).not.toHaveBeenCalled();
+  });
+
+  it.each([{ ipAddress: '203.0.113.11' }, { userAgent: 'other-browser' }])(
+    'binds challenges to the initiating client %j',
+    async (patch) => {
+      const { service, repository } = adminFlow();
+      const challenge = await service.startAdminLogin(adminInput);
+      await expect(
+        service.completeAdminLogin({
+          ...confirmation(challenge.challengeToken),
+          ...patch,
+        }),
+      ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+      await expect(
+        service.completeAdminLogin(confirmation(challenge.challengeToken)),
+      ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+      expect(repository.createSession).not.toHaveBeenCalled();
+    },
+  );
+
+  it('consumes a challenge before concurrent confirmations can issue two sessions', async () => {
+    const { service, repository } = adminFlow();
+    const challenge = await service.startAdminLogin(adminInput);
+    const results = await Promise.allSettled([
+      service.completeAdminLogin(confirmation(challenge.challengeToken)),
+      service.completeAdminLogin(confirmation(challenge.challengeToken)),
+    ]);
+    expect(
+      results.filter((result) => result.status === 'fulfilled'),
+    ).toHaveLength(1);
+    expect(repository.createSession).toHaveBeenCalledOnce();
+  });
+
+  it('invalidates replaced and cancelled challenges', async () => {
+    const { service, repository } = adminFlow();
+    const first = await service.startAdminLogin(adminInput);
+    const second = await service.startAdminLogin(
+      adminInput,
+      first.challengeToken,
+    );
+    await expect(
+      service.completeAdminLogin(confirmation(first.challengeToken)),
+    ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+    service.cancelAdminLogin(second.challengeToken);
+    await expect(
+      service.completeAdminLogin(confirmation(second.challengeToken)),
+    ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+    expect(repository.createSession).not.toHaveBeenCalled();
+  });
+
+  it('shares failure limits with legacy login and does not reset them at the password step', async () => {
+    const { service, repository } = adminFlow();
+    for (let i = 0; i < 2; i++)
+      await expect(
+        service.login({ ...adminInput, totp: '000000' }),
+      ).rejects.toMatchObject({ status: 401 });
+    const first = await service.startAdminLogin(adminInput);
+    for (let i = 0; i < 2; i++)
+      await expect(
+        service.completeAdminLogin(
+          confirmation(first.challengeToken, '000000'),
+        ),
+      ).rejects.toMatchObject({ status: 401 });
+    const second = await service.startAdminLogin(
+      adminInput,
+      first.challengeToken,
+    );
+    await expect(
+      service.completeAdminLogin(confirmation(second.challengeToken, '000000')),
+    ).rejects.toMatchObject({ code: 'AUTH_RATE_LIMITED', status: 429 });
+    vi.setSystemTime(90_000);
+    await expect(
+      service.completeAdminLogin(confirmation(second.challengeToken)),
+    ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+    expect(repository.createSession).not.toHaveBeenCalled();
+  });
+
+  it('allows retrying the code and resets failures only after both factors succeed', async () => {
+    const { service } = adminFlow();
+    const challenge = await service.startAdminLogin(adminInput);
+    for (let i = 0; i < 4; i++)
+      await expect(
+        service.completeAdminLogin(
+          confirmation(challenge.challengeToken, '000000'),
+        ),
+      ).rejects.toMatchObject({ status: 401 });
+    await service.completeAdminLogin(confirmation(challenge.challengeToken));
+    await expect(
+      service.login({ ...adminInput, totp: '000000' }),
+    ).rejects.toMatchObject({ status: 401 });
+  });
+
+  it('bounds new challenges even when the password is correct', async () => {
+    const { service, repository } = adminFlow();
+    let previous: string | undefined;
+    for (let i = 0; i < 10; i++)
+      previous = (await service.startAdminLogin(adminInput, previous))
+        .challengeToken;
+    await expect(
+      service.startAdminLogin(adminInput, previous),
+    ).rejects.toMatchObject({ code: 'AUTH_RATE_LIMITED', status: 429 });
+    await expect(
+      service.completeAdminLogin(confirmation(previous)),
+    ).rejects.toMatchObject({ code: 'AUTH_CHALLENGE_REQUIRED' });
+    expect(repository.createSession).not.toHaveBeenCalled();
+  });
+
   it('creates a hashed server session for valid admin credentials', async () => {
     const repository = createRepository();
     const service = new AuthService(

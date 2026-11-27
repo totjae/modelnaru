@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -24,18 +24,30 @@ interface SessionResponse {
 }
 
 export function EntryWorkspace({
-  guestEntry = false,
+  entry = 'user',
 }: {
-  guestEntry?: boolean;
+  entry?: 'user' | 'guest' | 'admin-login' | 'admin';
 }) {
   const router = useRouter();
+  const guestEntry = entry === 'guest';
+  const loginMode =
+    entry === 'admin-login' || entry === 'admin' ? 'admin' : 'user';
+  const LoginHeading = loginMode === 'admin' ? 'h1' : 'h2';
   const [principal, setPrincipal] = useState<Principal | null>(null);
   const [checking, setChecking] = useState(true);
   const [guestEnabled, setGuestEnabled] = useState(false);
-  const [loginMode, setLoginMode] = useState<'admin' | 'user'>('user');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [guestError, setGuestError] = useState('');
+  const [adminStep, setAdminStep] = useState<'credentials' | 'totp'>(
+    'credentials',
+  );
+  const totpStep = loginMode === 'admin' && adminStep === 'totp';
+  const totpInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (totpStep && !submitting) totpInput.current?.focus();
+  }, [totpStep, submitting]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -70,44 +82,116 @@ export function EntryWorkspace({
     return () => controller.abort();
   }, []);
 
+  const redirectTo = checking
+    ? null
+    : principal?.type === 'admin'
+      ? entry === 'admin'
+        ? null
+        : '/admin'
+      : principal
+        ? entry === 'user'
+          ? null
+          : '/'
+        : entry === 'admin'
+          ? '/admin/login'
+          : null;
+
   useEffect(() => {
-    if (guestEntry && principal) router.replace('/');
-  }, [guestEntry, principal, router]);
+    if (redirectTo) router.replace(redirectTo);
+  }, [redirectTo, router]);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
     setSubmitting(true);
     setError('');
     const form = event.currentTarget;
     const data = new FormData(form);
     try {
-      const payload: Record<string, FormDataEntryValue | null> = {
-        username: data.get('username'),
-        password: data.get('password'),
-      };
-      if (loginMode === 'admin') payload.totp = data.get('totp');
-      const response = await fetch('/api/auth/login', {
+      const payload: Record<string, FormDataEntryValue | null> = totpStep
+        ? { totp: data.get('totp') }
+        : {
+            username: data.get('username'),
+            password: data.get('password'),
+          };
+      const endpoint =
+        loginMode === 'user'
+          ? '/api/auth/login'
+          : totpStep
+            ? '/api/auth/admin-login/totp'
+            : '/api/auth/admin-login';
+      const response = await fetch(endpoint, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       if (!response.ok) {
+        const detail = (await response.json().catch(() => null)) as {
+          error?: { code?: string };
+        } | null;
+        if (totpStep) {
+          form.reset();
+          if (
+            detail?.error?.code === 'AUTH_CHALLENGE_REQUIRED' ||
+            response.status === 429 ||
+            response.status >= 500
+          )
+            setAdminStep('credentials');
+        }
         setError(
           response.status === 429
             ? '로그인 시도가 많습니다. 잠시 후 다시 시도하세요.'
-            : loginMode === 'admin'
-              ? '관리자 ID, 비밀번호 또는 인증 코드를 확인하세요.'
-              : '사용자 ID 또는 비밀번호를 확인하세요.',
+            : detail?.error?.code === 'AUTH_CHALLENGE_REQUIRED'
+              ? '인증 시간이 만료되었거나 인증 정보가 없습니다. 다시 로그인하세요.'
+              : response.status >= 500
+                ? '로그인 처리 중 오류가 발생했습니다. 다시 시도하세요.'
+                : loginMode === 'admin'
+                  ? totpStep
+                    ? '인증 앱 코드를 확인하세요.'
+                    : '관리자 ID 또는 비밀번호를 확인하세요.'
+                  : '사용자 ID 또는 비밀번호를 확인하세요.',
         );
+        return;
+      }
+      if (loginMode === 'admin' && !totpStep) {
+        const challenge = (await response.json()) as { nextStep?: string };
+        if (challenge.nextStep !== 'totp')
+          throw new Error('Unexpected login step');
+        form.reset();
+        setAdminStep('totp');
         return;
       }
       const session = (await response.json()) as SessionResponse;
       form.reset();
+      setAdminStep('credentials');
       setPrincipal(session.principal);
     } catch {
+      if (totpStep) {
+        form.reset();
+        setAdminStep('credentials');
+      }
       setError('서버에 연결할 수 없습니다. 잠시 후 다시 시도하세요.');
     } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function restartAdminLogin() {
+    setSubmitting(true);
+    setError('');
+    try {
+      const response = await fetch('/api/auth/admin-login/cancel', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+      if (!response.ok) throw new Error('cancel failed');
+    } catch {
+      setError(
+        '인증 취소를 확인하지 못했습니다. 다시 로그인하면 새 인증을 시작합니다.',
+      );
+    } finally {
+      setAdminStep('credentials');
       setSubmitting(false);
     }
   }
@@ -154,8 +238,8 @@ export function EntryWorkspace({
       });
       if (!response.ok) throw new Error('logout failed');
       setPrincipal(null);
-      setLoginMode('user');
       setGuestError('');
+      if (loginMode === 'admin') return;
       const guestResponse = await fetch('/api/auth/guest/status', {
         cache: 'no-store',
         credentials: 'same-origin',
@@ -171,7 +255,14 @@ export function EntryWorkspace({
     }
   }
 
-  if (!checking && principal && !guestEntry) {
+  if (checking || redirectTo)
+    return (
+      <main className="entry-loading" role="status">
+        세션 확인 중…
+      </main>
+    );
+
+  if (principal) {
     if (principal.type === 'user' || principal.type === 'guest') {
       const isGuest = principal.type === 'guest';
       return (
@@ -223,18 +314,11 @@ export function EntryWorkspace({
     );
   }
 
-  if (checking || (guestEntry && principal))
-    return (
-      <main className="entry-loading" role="status">
-        세션 확인 중…
-      </main>
-    );
-
   if (guestEntry)
     return (
       <main className="landing-page n11-entry guest-entry">
         <nav className="guest-entry-navigation" aria-label="진입 화면">
-          <Link href="/">← 사용자·관리자 로그인으로 돌아가기</Link>
+          <Link href="/">← 사용자 로그인으로 돌아가기</Link>
         </nav>
         {guestEnabled ? (
           <section
@@ -322,28 +406,32 @@ export function EntryWorkspace({
     );
 
   return (
-    <main className="landing-page n11-entry">
+    <main
+      className={`landing-page n11-entry${loginMode === 'admin' ? ' admin-login-entry' : ''}`}
+    >
       <section className="shell landing-hero">
-        <div className="brand-panel" aria-labelledby="page-title">
-          <div className="mark" aria-hidden="true" />
-          <p className="eyebrow">MODELNARU · SELF-HOSTED AI WORKSPACE</p>
-          <h1 id="page-title" className="landing-title">
-            <span>여러 모델로 건너가는</span>
-            <span>하나의 대화 공간</span>
-          </h1>
-          <p className="lead">
-            등록된 AI 제공자와 모델을 한곳에서 관리하고,
-            <br />
-            계정별로 분리된 대화를 이어갑니다.
-          </p>
-          <div className="landing-actions">
-            {guestEnabled && <Link href="/guest">게스트 체험</Link>}
+        {loginMode === 'user' && (
+          <div className="brand-panel" aria-labelledby="page-title">
+            <div className="mark" aria-hidden="true" />
+            <p className="eyebrow">MODELNARU · SELF-HOSTED AI WORKSPACE</p>
+            <h1 id="page-title" className="landing-title">
+              <span>여러 모델로 건너가는</span>
+              <span>하나의 대화 공간</span>
+            </h1>
+            <p className="lead">
+              등록된 AI 제공자와 모델을 한곳에서 관리하고,
+              <br />
+              계정별로 분리된 대화를 이어갑니다.
+            </p>
+            <div className="landing-actions">
+              {guestEnabled && <Link href="/guest">게스트 체험</Link>}
+            </div>
+            <div className="security-note">
+              <span className="status-dot" /> 공개 회원가입 없이 관리자가 계정과
+              모델 권한을 관리합니다.
+            </div>
           </div>
-          <div className="security-note">
-            <span className="status-dot" /> 공개 회원가입 없이 관리자가 계정과
-            모델 권한을 관리합니다.
-          </div>
-        </div>
+        )}
 
         <section className="auth-panel" aria-live="polite">
           {checking ? (
@@ -352,82 +440,73 @@ export function EntryWorkspace({
             </div>
           ) : (
             <form
-              key={loginMode}
+              key={`${loginMode}-${adminStep}`}
               className={`auth-card auth-${loginMode}`}
               onSubmit={login}
             >
-              <div className="login-mode" role="group" aria-label="로그인 유형">
-                <button
-                  disabled={submitting}
-                  type="button"
-
-                  aria-pressed={loginMode === 'user'}
-                  className={loginMode === 'user' ? 'active' : ''}
-                  onClick={() => {
-                    setLoginMode('user');
-                    setError('');
-                  }}
-                >
-                  사용자
-                </button>
-                <button
-                  disabled={submitting}
-                  type="button"
-
-                  aria-pressed={loginMode === 'admin'}
-                  className={loginMode === 'admin' ? 'active' : ''}
-                  onClick={() => {
-                    setLoginMode('admin');
-                    setError('');
-                  }}
-                >
-                  관리자
-                </button>
-              </div>
+              {loginMode === 'admin' && (
+                <div className="mark compact-mark" aria-hidden="true" />
+              )}
               <p className="card-label">
                 {loginMode === 'admin' ? 'ADMIN SIGN IN' : 'USER SIGN IN'}
               </p>
-              <h2>
-                {loginMode === 'admin' ? '관리자 로그인' : '사용자 로그인'}
-              </h2>
+              <LoginHeading>
+                {loginMode === 'admin'
+                  ? totpStep
+                    ? '2단계 인증'
+                    : '관리자 로그인'
+                  : '사용자 로그인'}
+              </LoginHeading>
               <p className="card-copy">
                 {loginMode === 'admin'
-                  ? '서버 설정에 등록한 관리자 계정으로 로그인하세요.'
+                  ? totpStep
+                    ? '인증 앱에 표시된 6자리 코드를 입력하세요. 5분 안에 인증을 완료해 주세요.'
+                    : '관리자 ID와 비밀번호를 확인한 뒤 인증 앱 코드를 입력합니다.'
                   : '관리자가 등록한 사용자 계정으로 로그인하세요.'}
               </p>
 
-              <label htmlFor="username">
-                {loginMode === 'admin' ? '관리자 ID' : '사용자 ID'}
-              </label>
-              <input
-                id="username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                minLength={3}
-                maxLength={64}
-                required
-              />
+              {!totpStep && (
+                <>
+                  <label htmlFor="username">
+                    {loginMode === 'admin' ? '관리자 ID' : '사용자 ID'}
+                  </label>
+                  <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    disabled={submitting}
+                    autoFocus={loginMode === 'admin'}
+                    minLength={3}
+                    maxLength={64}
+                    required
+                  />
 
-              <label htmlFor="password">비밀번호</label>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                maxLength={1024}
-                required
-              />
+                  <label htmlFor="password">비밀번호</label>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    disabled={submitting}
+                    maxLength={1024}
+                    required
+                  />
+                </>
+              )}
 
-              {loginMode === 'admin' && (
+              {totpStep && (
                 <div className="auth-totp-slot">
                   <label htmlFor="totp">인증 앱 코드</label>
                   <input
                     id="totp"
+                    ref={totpInput}
                     name="totp"
                     className="totp-input"
                     type="text"
                     autoComplete="one-time-code"
+                    disabled={submitting}
+                    autoFocus
                     inputMode="numeric"
                     pattern="[0-9]{6}"
                     maxLength={6}
@@ -444,9 +523,28 @@ export function EntryWorkspace({
                 )}
               </div>
               <button type="submit" disabled={submitting}>
-                {submitting ? '확인 중…' : '로그인'}
+                {submitting
+                  ? '확인 중…'
+                  : totpStep
+                    ? '인증하고 로그인'
+                    : '로그인'}
               </button>
+              {totpStep && (
+                <button
+                  className="auth-step-back"
+                  type="button"
+                  onClick={restartAdminLogin}
+                  disabled={submitting}
+                >
+                  계정 다시 입력
+                </button>
+              )}
             </form>
+          )}
+          {loginMode === 'admin' && (
+            <nav className="admin-login-navigation" aria-label="진입 화면">
+              <Link href="/">사용자 로그인으로 돌아가기</Link>
+            </nav>
           )}
         </section>
       </section>

@@ -1,5 +1,30 @@
 # ModelNaru 시험 계획·결과
 
+## UI-L2 관리자 순차 인증 검증 (2026-11-27, 로컬 완료·운영 미반영)
+
+UI-L 미커밋 결과를 보존하며 서버 ID/비밀번호 확인→일회용 challenge→TOTP 완료 후 기존 session 발급을 구현했다. API_SPEC/SECURITY_SPEC/WEB_UI_SPEC UI-L2가 기준이다. API의 기존 session 생성·실패 제한을 재사용하고 legacy 두 요소 동시 로그인/사용자·게스트·계정·설정·DB28migration을 유지했다. 의존성/lockfile/배포 환경/실키 변경 없음.
+
+- 인증 서비스/controller/guard/crypto/제한5파일45시험 통과(신규21개 포함): 첫 단계 session 미발급·challenge의 session 대체 거부·올바른2단계 발급·재사용/동시1회·없음/만료/재시작·IP/UA 불일치·교체/취소·legacy와 공유 실패 제한·첫 요소 성공만으로 제한 초기화 불가·두 요소 성공 후 초기화·생성 빈도 제한·cookie 범위/HttpOnly/Strict/Secure·오류/Retry-After/기존 session 보존.
+- 전체 `pnpm --filter @modelnaru/api test`:48파일283통과, 기존 PostgreSQL 환경 조건17skip(총300). 최초 제한 환경에서 기존 로컬 네트워크3시험이 EACCES로 실패해, 코드/기대값을 바꾸지 않고 로컬 통신 권한으로 재실행하여 모두 통과했다. 결과 로그 ignored tmp/ui-l2-checks/api-tests.log. Web9파일40시험, API/Web typecheck 및 API/Web build, 변경 TS/TSX/시험 ESLint·Prettier·diffcheck 통과. N13 helper2개의 단계 클릭/최종 버튼만 변경하고 구문검사를 통과했다.
+- 실제 빌드된 AuthController/AuthService를 Nest HTTP로 실행한 ignored tmp/ui-l2-checks/http-smoke.mjs 통과. repository만 메모리 fixture: 첫 단계200/challenge cookie만 발급·session row0, challenge를 session으로 제시하면401, malformed OTP400, 실제 생성한 유효 TOTP 후200/session row1·session 조회200, 같은 challenge 재사용401·추가 row0, cancel204 이후 기존 session200. 결과 http-result.json. 실제 DB/운영 자격증명을 사용하지 않았고 finally에서 서버를 종료했다.
+- 실제 Next/Edge N11 최종188캡처/533 fixture HTTP 요청·187디자인 감사 상태 위반0(page locator 별도 캡처1개 제외), pageerror0·외부 요청0. light/dark×9폭의18조합에서 계정 단계→TOTP 단계 각각 중앙 정렬·필수 입력·포커스·44px/대비·새로고침 초기화를 확인했다. dark1440 TOTP와 light390 계정 단계 캡처를 직접 검토했고 유효시간 안내를 코드 자체 수명과 혼동되지 않게 정리한 최종 빌드도 재검증했다.
+- 브라우저 첫 단계에는 TOTP가 없고, 성공 후 ID/비밀번호 DOM이 없으며 비밀번호는 local/sessionStorage에 저장되지 않는다. 첫 단계 후 principal은 익명·관리자 API0. 잘못된 비밀번호는1단계 오류, 빈/5자리 OTP는 요청0, 잘못된6자리 code는 비우고 재입력, 계정 다시 입력은 cancel 및 빈1단계, 만료/429는 안내 후1단계·재시도 성공. UI-L의 역할별 경로5묶음과 기존 관리자/사용자/게스트·Provider12조건 회귀도 통과했다.
+
+근거는 tmp/ui-feedback/n11의 result.json(authLayouts/routeChecks)·design-audit.json·캡처, tmp/ui-l2-checks의 HTTP 결과/로그다. 실제 PostgreSQL 통합17개·운영 관리자/TOTP·실기기 인수는 실행하지 않았으며 미검증으로 남긴다. 변경된 서비스/controller는 단위 및 실제 HTTP+메모리 repository로 검증했고 schema/repository 구현은 변경하지 않았다. 시험 서버/브라우저는 종료했다. 운영 미배포·미커밋 상태를 유지하며 배포 시 API/Web 함께 갱신이 필요하다. 추가 미결정 사항 없음.
+
+## UI-L 로그인 경로 분리 검증 (2026-11-27, 로컬 완료·운영 미반영)
+
+기준 HEAD3f50732·시작 clean. WEB_UI_SPEC UI-L의4진입 모드/역할별 이동 표에 따라 사용자·관리자 로그인 탭을 별도 경로로 분리했다. 제품은 entry-workspace·guest page·styles 및 새 admin/page·admin/login/page의5파일만 변경했다. API/DB·migration·패키지/lockfile·config/배포 환경/실계정·키 변경 없음.
+
+- `pnpm --filter @modelnaru/web typecheck`, `pnpm --filter @modelnaru/web test`(9파일/40시험), `pnpm --filter @modelnaru/web build` 통과. 빌드에 `/`, `/admin`, `/admin/login`, `/guest` 경로 생성 확인. 변경 TSX/시험3파일 ESLint·제품/시험 Prettier·`git diff --check` 통과. N13 helper2개는 관리자 로그인 진입2줄을 전용 URL1줄로만 교체한 diff와 `node --check`를 확인했다.
+- 루트에서 기존 Playwright 경로를 MODELNARU_BROWSER_MODULE로 지정하고 `pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs` 실행. 실제 Next 빌드·headless Edge와 loopback 시험 API:178캡처/474요청·177디자인 감사 상태 위반0·pageerror0·외부 요청0. 별도 locator 캡처1개는 page 감사 대상에서 제외한다. 결과는 ignored tmp/ui-feedback/n11/result.json 및 design-audit.json이다.
+- 미인증 `/admin`→`/admin/login`, 세션 응답 대기 중 관리 화면/관리자 API 없음, 관리자 로그인 페이지의 사용자 돌아가기 링크, 메인의 관리자 탭/링크/TOTP 없음, 관리자 두 경로 noindex 확인.
+- light/dark×9폭(320/390/768/1023/1024/1280/1440/1920/2560), 높이600px에서 사용자/관리자 카드18조합 확인. 관리자 중앙 정렬·직접 URL 새로고침 후 좌표/크기 유지·필수 TOTP, 사용자 폼의 TOTP 공간 제거 확인. dark1440 관리자/사용자 및 light390 관리자 캡처를 직접 검토했다.
+- 빈/5자리 TOTP는 요청 없음, 잘못된6자리 code는 일반 인증 오류,429는 재시도 안내 후 정상 재시도 가능. 성공 시 `/admin`; 기존 관리자 세션으로 `/`·`/guest`·`/admin/login` 접근 시 `/admin`으로 이동, 관리 화면 새로고침 유지. 관리자 로그아웃과 뒤로가기 후 로그인 화면 유지·관리자 API 추가 호출 없음.
+- 사용자/게스트의 `/admin`·`/admin/login` 접근은 기존 대화 세션을 유지하며 `/`로 복귀, 관리자 component/API 요청 없음. 게스트 진입/활성화·오류·기존 관리자 관리/Provider 버튼12조건 회귀도 통과. routeChecks에5개 검증 묶음, authLayouts에18조합을 기록했다.
+
+시험 서버/브라우저는 harness finally에서 종료했다. 실제 API/DB/N13·운영 관리자/TOTP·실기기 검증은 이번 Web 변경에서 실행하지 않았으며 성공으로 주장하지 않는다. 기존 서버 인증/권한 계약은 변경하지 않았다. 운영 배포하지 않았고 미커밋 결과를 보존한다. 추가 미결정 사항은 없다.
+
 ## UI-FD Provider 버튼 운영 배포 검증 (2026-11-27, 완료)
 
 사용자 서버 배포·검증 요청으로 UI-F Web 제품 `40036a0a00ad50b95ffc64d1926b2dceff4f070d`을 기존 mihoservice_server의 /home/totquf4171/modelnaru-git·Compose modelnaru-git·https://chat.mihoservice.xyz에 반영했다. 시작 로컬/서버7cd76e9, 서버 tracked clean·4서비스healthy. 사전 로컬 Web 타입/build·범위 lint/형식·176캡처 결과를 확인했고, 배포 UI 경로 추가 후 Python 구문/ESLint/Prettier·로컬 N11 176캡처/299요청 회귀도 다시 통과했다. tracked archive/bundle의 SHA256 일치 확인 후 전용 CPU1.5/RAM3GiB builder에서 Linux Web target 빌드 성공, 서비스 실행 중 보호파일 보존을 확인했다.

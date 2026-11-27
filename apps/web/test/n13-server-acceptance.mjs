@@ -132,14 +132,16 @@ const wait = async (fn, predicate, timeout = 30000) => {
   throw Error('Acceptance state deadline');
 };
 const adminLogin = async () => {
-  await page.goto(origin);
-  await page.getByRole('button', { name: '관리자', exact: true }).click();
+  await page.goto(origin + '/admin/login');
   await page
     .getByLabel('관리자 ID', { exact: true })
     .fill(credentials.username);
   await page.getByLabel('비밀번호', { exact: true }).fill(credentials.password);
-  await page.getByLabel('인증 앱 코드').fill(totp());
   await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await page.getByLabel('인증 앱 코드').fill(totp());
+  await page
+    .getByRole('button', { name: '인증하고 로그인', exact: true })
+    .click();
   await page.locator('.admin-workspace').waitFor();
 };
 let titleConfigured = false;

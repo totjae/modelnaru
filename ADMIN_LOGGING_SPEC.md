@@ -1,5 +1,9 @@
 # 관리자 로그 및 감사 기록 명세
 
+## UI-L2 관리자 순차 로그인 감사 (2026-11-27)
+
+`auth.admin_challenge_started`는 비밀번호 확인과 challenge 생성 완료만 뜻하며 category=security/status=success로 기록한다. 이 이벤트를 로그인 완료/session 발급으로 집계하지 않는다. 실제 두 요소 완료·session 생성 후에만 기존 `auth.login_succeeded`를 기록한다. 비밀번호/코드 실패와 제한은 기존 `auth.login_failed`/`auth.login_rate_limited`를 재사용한다. actorLabel은 기존 길이 제한을 따르고 password/TOTP/challenge token/cookie·원문 IP/UA를 metadata나 오류에 넣지 않는다. 상태·수명·권한 원장은 SECURITY_SPEC UI-L2, API는 API_SPEC UI-L2, 시험 결과는 TEST_PLAN UI-L2다.
+
 ## R4-COMPARE — 사용량 기록 (2026-11-27, 구현·검증 완료)
 
 CHAT_STATE_SPEC R4-COMPARE의 두 답변은 각각 기존 usage_events/chat_quota_reservations를 사용한다. 비교 parent를 새로운 과금 요청으로 세지 않는다. 각 job 전송·완료/실패/중지·제공된 토큰을 유지하고 미전송분만 환급한다. 요약/제목의 기존 별도 operation_type은 유지한다. 비교 본문·API key·개별 raw payload를 새 감사 로그에 기록하지 않는다. 신규 관리자 보고서/가격 추정은 범위 밖이다. 검증은 TEST_PLAN R4-08, 미결정 없음.

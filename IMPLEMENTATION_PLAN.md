@@ -1,5 +1,33 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-L2D 승인 운영 배포 계약 (2026-11-27, 진행 중)
+
+사용자가 운영 배포와 검증을 승인했다. 메인이 기존 baseline3f50732/28migration을 확인하고 scripts/deploy-ui-l2.py 및 scripts/ui-l2-deployment-browser.mjs만 추가하여 기존 검증 도구를 재사용한다. 제품/시험/UI-L2 문서 변경 전부 보존. 기존 서버의 config/secret/DB/첨부/계정/세션을 초기화하지 않는다. 별도 Linux build → 유휴 확인/중지 → 사전 백업·검증·격리 복구 → 전체 기존 행/파일 hash 대조 → ff-only/API·Web 교체 → health/TLS/무료 fixture·배포 Web 브라우저 검증 → 임시 fixture/전송 폴더 정리 순서다. 작업 경로는 /tmp/modelnaru-ui-deploy-l2-20261127/release, private 상태는 기존 설치 tmp/ui-l2-deploy-20261127/state.json, rollback은 modelnaru-ui-l2-rollback-{api,web,migrate,admin-tool}:20261127. 소스만 전송하고 실제 설정/키는 서버에 유지한다. 백업 실패/보존 불일치/health 실패 시 다음 단계 중단, 기존 복구 절차를 적용한다. 관리자 실제 비밀번호/TOTP를 요청하거나 변경하지 않으며 실제 관리자 인증 성공은 별도 사용자 인수 범위이고 배포 UI의 단계별 동작은 모의 API, 실제 운영 API의 인증 경계는 비인증 HTTP로 검증한다. 운영 timer·유료 호출·의존성/배포 환경 변경 금지. 결과는 TEST_PLAN/IMPLEMENTATION_STATUS/HANDOFF 및 본 문서에 기록한다.
+
+## UI-L2 관리자 순차 인증 (2026-11-27, 로컬 구현·검증 완료)
+
+완료: 서버 첫 요소 검증/challenge·TOTP 완료 세션/취소와 순차 폼을 구현했다. 인증45시험 포함 API283통과/기존 PostgreSQL17skip, Web40·API/Web typecheck/build·범위 lint/형식, 실제 Nest HTTP(메모리 repository) 세션401→200·재사용401, N11 188캡처/187디자인 위반0 검증 종료. 상세 근거/제한은 TEST_PLAN UI-L2. UI-L 미커밋 변경·DB28migration·계정/설정/기존 session API 보존. 이번도 미커밋·운영 미반영이며 배포에는 API/Web 함께 갱신이 필요하다.
+
+임시 검증 보완 허용: ignored tmp/ui-l2-checks/http-smoke.mjs에서 실제 빌드된 AuthController/AuthService를 Nest HTTP로 실행하고, repository만 메모리 fixture로 대체해 challenge-cookie/첫 단계 session401/TOTP완료/session200/재사용 거부를 검증한다. 운영/실DB/실키 접근과 의존성 추가는 금지하며 서버는 finally에서 종료하고 결과는 비밀값 없는 요약 JSON만 기록한다.
+
+사용자는 관리자 로그인을 ID/비밀번호→TOTP 순서로 변경하도록 요청했다. 선행 UI-L의 미커밋 변경 전부 보존. 메인이 인증 설계/API·보안·상태 구현/원인 분석/검증을 직접 수행한다. 단순 화면 숨김이 아니라 서버의 첫 요소 검증 후 challenge를 발급하고 TOTP 성공 시에만 기존 session을 생성한다. API 계약은 API_SPEC UI-L2, 보안 계약은 SECURITY_SPEC UI-L2, 화면은 WEB_UI_SPEC UI-L2가 원장이다. 기존 계정/설정/TOTP secret/인증 cookie/DB28migration·사용자/게스트 로그인·legacy 두 요소 동시 API는 유지한다. 운영 배포/실계정·키 접근 금지.
+
+수정 허용: apps/api/src/auth.service.ts(5분 일회용 challenge·기존 제한/세션 생성 재사용), auth.controller.ts(시작/TOTP/취소 endpoint·전용 cookie), apps/api/test/auth.service.test.ts 및 auth.controller.test.ts(권한/쿠키/만료/제한/재사용/동시성 검사), apps/web/app/entry-workspace.tsx(순차 폼/비밀번호 제거/뒤로가기·만료), apps/web/app/styles.css(보조 버튼/단계 표기), apps/web/test/n11-browser.mjs(fixture·순차 로그인/오류/만료/뒤로가기·반응형), apps/web/test/n13-integration.mjs 및 n13-server-acceptance.mjs(관리자 ID/비밀번호 다음 로그인 클릭, 최종 버튼명을 인증하고 로그인으로 변경). 파일 생성/패키지·환경·DB schema 변경 없음. code_light에는 N13 두 파일의 위2가지 기계적 수정만 배정한다.
+
+문서 허용 API_SPEC/SECURITY_SPEC/WEB_UI_SPEC/ADMIN_LOGGING_SPEC/DECISIONS/README/DEPLOYMENT_RUNBOOK/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF. 순서: 계약→API/서비스·보안시험→Web 순차 폼/fixture→API/Web typecheck/test/build·lifecycle/범위 lint/형식→실제 Next/Edge N11→문서 인계. TOTP 미완료 상태의 session 발급/보호 API 접근, 실패 제한 우회, credential 저장/출력/전송 발견 시 중단해 해결한다. 완료는 필수 검사 통과·범위/보존 대조와 미배포 인계다. API 메모리 challenge는 현재 단일 API 프로세스 한정이며 재시작 시 처음부터 재로그인; 다중 인스턴스는 공유 원자 저장소 도입 전 보류한다.
+
+## UI-L 로그인 경로 분리 (2026-11-27, 로컬 구현·검증 완료)
+
+완료: 지정 Web5파일(신규 경로2개 포함)·시험3파일 수정, Web40시험/typecheck/build·범위 lint/형식·N11 178캡처/177디자인 상태 위반0 및 역할별 라우팅5묶음 검증을 종료했다. 결과/실서버 미검증 범위는 TEST_PLAN UI-L. 기존 데이터/설정/API·인증 정책 유지, 미커밋 변경을 보존한다. 운영은 UI-FD Web40036a0/API d1d7dd1 그대로이며 UI-L은 미배포다.
+
+사용자가 제안한 `/` 사용자 로그인·`/admin/login` 관리자 로그인·`/admin` 관리 화면 분리를 승인했다. 선행 UI-FD 배포 완료, 시작 HEAD3f50732·작업 트리 clean. 화면/경계 계약은 WEB_UI_SPEC UI-L, 보안 원장은 SECURITY_SPEC, 디자인은 DESIGN_SYSTEM이다. 메인이 요구/라우팅/세션 처리·구현·검증을 맡는다. 기존 계정·세션 cookie·ID/비밀번호/TOTP·CSRF·API 권한·DB·설정·게스트 기능·디자인 토큰은 보존한다. 이번은 로컬 개선이며 운영 재배포는 포함하지 않는다.
+
+제품 수정 허용: apps/web/app/entry-workspace.tsx(명시적인 user/guest/admin-login/admin 진입 모드·역할별 이동·탭 제거·관리자 전용 로그인 카드), apps/web/app/guest/page.tsx(진입 prop), apps/web/app/styles.css(사용하지 않는 탭 규칙 제거·관리자 로그인 카드의 중앙1열/제목·돌아가기 링크). 생성 허용: apps/web/app/admin/page.tsx, apps/web/app/admin/login/page.tsx(진입 모드와 noindex metadata). API/DB·권한 정책/패키지/배포 설정 변경·실계정/키 접근·유료 호출 금지.
+
+검증 수정 허용: apps/web/test/n11-browser.mjs(탭 전환 검사를 각 URL/역할 경계·로그아웃/새로고침·TOTP·관리자 API 미요청 검사로 교체), apps/web/test/n13-integration.mjs 및 n13-server-acceptance.mjs(기존 관리자 로그인 진입2줄만 `/admin/login` 직접 탐색1줄로 교체). code_light에는 마지막2파일의 해당 기계적 교체만 배정하며 그 외 파일/명세/테스트 기대·환경·자격증명 변경 금지. 문서 허용 WEB_UI_SPEC/SECURITY_SPEC/README/DEPLOYMENT_RUNBOOK/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF. API·DB 계약은 그대로이므로 해당 기준 문서 변경 불필요.
+
+순서: 기준/경계 명세→제품·기존 시험 경로 수정→Web typecheck/단위/lint/format/build→실제 Next/Edge N11의 light/dark·320~2560·낮은 높이/오류/역할별 진입·기존 관리자/사용자/게스트 회귀→문서 인계. 필수 검사 실패 또는 기존 세션/데이터 보존을 해치는 변경 발견 시 완료 처리하지 않는다. 완료는 위 검증 통과 및 로컬/운영 상태 구분이며 새 운영 배포·실DB N13 실행은 별도다.
+
 ## UI-FD Provider 버튼 운영 배포 (2026-11-27, 배포·검증 완료)
 
 완료: Web 제품40036a0, backup-20261127T000646Z-c65eef13·33테이블 격리복구, 기존32테이블/6보호파일/6첨부/28migration/API·DB container 보존,4서비스healthy·외부HTTPS/내부TLS·실제배포UI176캡처 검증을 통과했다. 임시 전송 폴더·builder/복원 자원을 정리했다. 정확한 근거/검증 한계는 TEST_PLAN UI-FD이며 아래 UI-F 미배포 문구는 이전 단계 기록이다.
