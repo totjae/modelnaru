@@ -41,6 +41,64 @@ function body(
 }
 
 describe('provider parameter policy', () => {
+  it('selects the output token field independently of reasoning and preserves legacy fallback', () => {
+    const config: ModelReasoningConfig = {
+      mode: 'openai-effort',
+      options: ['high'],
+      allowSampling: false,
+      tokenParameter: 'max_completion_tokens',
+    };
+    for (const [outputTokenParameter, expected] of [
+      ['max_tokens', 'max_tokens'],
+      ['max_completion_tokens', 'max_completion_tokens'],
+      ['auto', 'max_tokens'],
+    ] as const) {
+      const payload = body(
+        'custom-openai',
+        'alias',
+        { maxOutputTokens: 4096, outputTokenParameter },
+        config,
+      );
+      expect(payload).toHaveProperty(expected, 4096);
+      expect(payload).not.toHaveProperty(
+        expected === 'max_tokens' ? 'max_completion_tokens' : 'max_tokens',
+      );
+      expect(payload).not.toHaveProperty('reasoning_effort');
+      expect(payload).not.toHaveProperty('outputTokenParameter');
+    }
+    expect(
+      body('custom-openai', 'alias', { maxOutputTokens: 4096 }, config),
+    ).toHaveProperty('max_completion_tokens', 4096);
+    expect(
+      body('openai', 'gpt-5-mini', {
+        maxOutputTokens: 4096,
+        outputTokenParameter: 'auto',
+      }),
+    ).toHaveProperty('max_completion_tokens', 4096);
+    expect(
+      body('llm-gateway', 'gemini-fixture', {
+        maxOutputTokens: 4096,
+        outputTokenParameter: 'max_completion_tokens',
+      }),
+    ).toHaveProperty('max_completion_tokens', 4096);
+    const fields = providerParameterPolicy(
+      providerTemplateById('custom-openai')!,
+      'alias',
+    ).fields;
+    expect(
+      fields[fields.findIndex((f) => f.key === 'maxOutputTokens') + 1]?.key,
+    ).toBe('outputTokenParameter');
+    for (const id of ['google', 'anthropic', 'novelai']) {
+      expect(() =>
+        body(id, 'fixture', { outputTokenParameter: 'max_tokens' }),
+      ).toThrow();
+    }
+    expect(() =>
+      body('custom-openai', 'alias', {
+        outputTokenParameter: 'other' as never,
+      }),
+    ).toThrow();
+  });
   it('supports explicitly configured OpenAI-compatible aliases without sending unset reasoning', () => {
     const config: ModelReasoningConfig = {
       mode: 'openai-effort',

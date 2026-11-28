@@ -53,6 +53,11 @@ const fields = [
     type: 'integer',
     step: 1,
   },
+  {
+    key: 'outputTokenParameter',
+    type: 'select',
+    options: ['auto', 'max_tokens', 'max_completion_tokens'],
+  },
   { key: 'temperature', minimum: 0, maximum: 2, type: 'number', step: 0.01 },
   { key: 'reasoningEffort', type: 'select', options: ['none', 'low', 'high'] },
 ];
@@ -920,6 +925,65 @@ try {
   );
   assert.deepEqual(conv.generationParameters, savedDefaults);
   await trigger.click();
+  await reasoningDialog.getByText('고급 설정', { exact: true }).click();
+  const directEffort = reasoningDialog.getByLabel('직접 전송할 추론값', {
+    exact: true,
+  });
+  assert.equal(
+    await reasoningDialog
+      .getByLabel('출력 한도 전송 방식', { exact: true })
+      .count(),
+    0,
+  );
+  await directEffort.fill('bad value');
+  await reasoningDialog
+    .getByRole('button', { name: '적용', exact: true })
+    .click();
+  await reasoningDialog
+    .getByRole('alert')
+    .filter({ hasText: '1~64자' })
+    .waitFor();
+  await directEffort.fill('a'.repeat(64));
+  await page.setViewportSize({ width: 320, height: 600 });
+  assert(
+    await reasoningDialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  await directEffort.fill('ultra');
+  assert(await gauge.isDisabled());
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((v) => {
+      document.documentElement.dataset.theme = v;
+    }, theme);
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.screenshot({
+        path: resolve(output, `reasoning-direct-${theme}-${width}.png`),
+        fullPage: true,
+      });
+    }
+  }
+  await reasoningDialog.press('Escape');
+  assert(
+    await page
+      .getByRole('button', { name: '보내기', exact: true })
+      .isDisabled(),
+  );
+  await trigger.click();
+  assert.equal(await directEffort.inputValue(), 'ultra');
+  await reasoningDialog
+    .getByRole('button', { name: '적용', exact: true })
+    .click();
+  assert.match(await trigger.getAttribute('aria-label'), /ultra/);
+  await trigger.click();
+  assert.equal(await directEffort.inputValue(), 'ultra');
+  await directEffort.fill('');
+  assert.equal(await gauge.isDisabled(), false);
+  assert.equal(await gauge.getAttribute('aria-valuetext'), '최소');
+  await reasoningDialog
+    .getByRole('button', { name: '취소', exact: true })
+    .click();
+  assert.match(await trigger.getAttribute('aria-label'), /ultra/);
+  await trigger.click();
   assert.equal(
     await reasoningDialog
       .getByRole('radio', { name: '커스텀', exact: true })
@@ -968,7 +1032,7 @@ try {
     exact: true,
   });
   await templatePanel.locator('.template-options button').first().waitFor();
-  assert((await templatePanel.boundingBox()).width <= 440);
+  assert((await templatePanel.boundingBox()).width <= 308);
   assert(await templatePanel.locator('.template-inline-preview').isHidden());
   assert.deepEqual(
     await page.locator('.composer').boundingBox(),
@@ -997,7 +1061,7 @@ try {
           await templatePanel.evaluate((el) => {
             const r = el.getBoundingClientRect();
             return (
-              r.width <= 440 &&
+              r.width <= 308 &&
               r.left >= 11 &&
               r.top >= 11 &&
               r.right <= innerWidth - 11 &&
@@ -1006,6 +1070,28 @@ try {
             );
           }),
         );
+        const templateLayout = await templatePanel.evaluate((el) => {
+          const panel = el.getBoundingClientRect();
+          const composer = document
+            .querySelector('.composer')
+            .getBoundingClientRect();
+          const search = el
+            .querySelector('.template-inline-list > input')
+            .getBoundingClientRect();
+          const refresh = el
+            .querySelector('.template-refresh')
+            .getBoundingClientRect();
+          return {
+            aligned: Math.abs(panel.right - composer.right) <= 1,
+            refreshAbove: refresh.bottom <= search.top,
+            refreshRight: Math.abs(refresh.right - search.right) <= 1,
+          };
+        });
+        assert.deepEqual(templateLayout, {
+          aligned: true,
+          refreshAbove: true,
+          refreshRight: true,
+        });
         await page.screenshot({
           path: resolve(
             output,
@@ -1097,7 +1183,7 @@ try {
     );
   assert.deepEqual(
     footerButtons.map((b) => b.text),
-    ['취소', '목록·미리보기 새로고침', '적용'],
+    ['취소', '적용'],
   );
   assert(Math.abs(footerButtons[0].top - footerButtons[1].top) < 1);
   assert(footerButtons[1].left > footerButtons[0].left);
@@ -1143,6 +1229,13 @@ try {
   assert.equal(await reasoning.getByRole('combobox').isDisabled(), true);
   await reasoning.getByRole('checkbox', { name: '직접 설정' }).check();
   await reasoning.getByRole('combobox').selectOption('none');
+  const outputTransport = settings
+    .locator('.parameter-item')
+    .filter({ has: page.getByText('출력 한도 전송 방식', { exact: true }) });
+  await outputTransport.getByRole('checkbox', { name: '직접 설정' }).check();
+  await outputTransport
+    .getByRole('combobox')
+    .selectOption('max_completion_tokens');
   await settings
     .getByRole('button', { name: '설정 저장', exact: true })
     .click();
@@ -1153,6 +1246,15 @@ try {
   await page.getByRole('button', { name: '설정', exact: true }).click();
   assert.equal(await reasoning.getByRole('combobox').inputValue(), 'none');
   assert.equal(await imageBudget.inputValue(), '8192');
+  assert.equal(
+    await outputTransport.getByRole('combobox').inputValue(),
+    'max_completion_tokens',
+  );
+  await outputTransport.scrollIntoViewIfNeeded();
+  await page.screenshot({
+    path: resolve(output, 'output-token-settings.png'),
+    fullPage: true,
+  });
   for (const theme of ['light', 'dark']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
@@ -1184,11 +1286,32 @@ try {
     .check();
   await gauge.focus();
   await gauge.press('Home');
+  await reasoningDialog.getByText('고급 설정', { exact: true }).click();
+  await directEffort.fill('min');
   await reasoningDialog
     .getByRole('button', { name: '적용', exact: true })
     .click();
   await reasoningDialog.waitFor({ state: 'detached' });
   await page.getByRole('button', { name: '답변 재생성', exact: true }).click();
+  const regenerationConfirm = page.getByRole('dialog', {
+    name: '재생성 확인',
+    exact: true,
+  });
+  assert.deepEqual(
+    await regenerationConfirm
+      .locator('.dialog-actions button')
+      .allTextContents(),
+    ['취소', '재생성'],
+  );
+  assert(
+    await regenerationConfirm.locator('.dialog-actions').evaluate((el) => {
+      const last = el.lastElementChild.getBoundingClientRect();
+      return Math.abs(last.right - el.getBoundingClientRect().right) <= 1;
+    }),
+  );
+  await page.screenshot({
+    path: resolve(output, 'regeneration-confirm-alignment.png'),
+  });
   await page
     .getByRole('dialog', { name: '재생성 확인', exact: true })
     .getByRole('button', { name: '재생성', exact: true })
@@ -1197,7 +1320,12 @@ try {
   assert.deepEqual(
     requests.findLast((r) => r.path.endsWith('/regeneration-jobs')).body
       .reasoning,
-    { mode: 'openai-effort', value: 'none' },
+    { mode: 'openai-effort', value: 'none', effortOverride: 'min' },
+  );
+  assert.equal(
+    requests.findLast((r) => r.path.endsWith('/regeneration-jobs')).body
+      .parameters.outputTokenParameter,
+    'max_completion_tokens',
   );
   assert.equal(conv.generationParameters.reasoningEffort, 'high');
   assert.equal(await trigger.isDisabled(), true);
@@ -1740,7 +1868,9 @@ try {
         applyCalls,
         errors,
         external,
-        screenshots: 59,
+        screenshots: JSON.parse(
+          await readFile(resolve(output, 'design-audit.json'), 'utf8'),
+        ).length,
         requests: requests.length,
       },
       null,

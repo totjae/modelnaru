@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ComposerPanel, useToolDraft, type ToolMemory } from './composer-tools';
 import { ChatIcon } from './chat-icons';
 import { parameterLabels } from './provider-parameter-fields';
@@ -54,6 +54,7 @@ export function ChatTemplatePicker({
   onWorking: (busy: boolean) => void;
   onRefresh: () => Promise<void>;
 }) {
+  const searchId = useId();
   const key = `${conversationId}:template`;
   const stored = useToolDraft<Draft>(
     memory,
@@ -261,14 +262,25 @@ export function ChatTemplatePicker({
       </p>
       <div className="template-inline-grid">
         <div className="template-inline-list">
-          <label>
-            템플릿 검색
-            <input
-              value={d.query}
-              disabled={busy}
-              onChange={(e) => change({ query: e.target.value })}
-            />
-          </label>
+          <div className="template-search-heading">
+            <label htmlFor={searchId}>템플릿 검색</label>
+            <button
+              type="button"
+              disabled={busy || preparing || d.outcome !== 'none'}
+              onClick={() => void refreshPreview()}
+              aria-label="목록·미리보기 새로고침"
+              title="목록·미리보기 새로고침"
+              className="template-refresh"
+            >
+              <ChatIcon name="retry" />
+            </button>
+          </div>
+          <input
+            id={searchId}
+            value={d.query}
+            disabled={busy}
+            onChange={(e) => change({ query: e.target.value })}
+          />
           <div className="template-options">
             {loading ? (
               <p role="status">템플릿 목록을 불러오는 중…</p>
@@ -443,33 +455,21 @@ export function ChatTemplatePicker({
             대화 설정 다시 불러오기
           </button>
         ) : (
-          <>
-            <button
-              type="button"
-              disabled={busy || preparing}
-              onClick={() => void refreshPreview()}
-              aria-label="목록·미리보기 새로고침"
-              title="목록·미리보기 새로고침"
-              className="template-refresh"
-            >
-              <ChatIcon name="retry" />
-            </button>
-            <button
-              type="button"
-              className="reasoning-apply"
-              disabled={
-                disabled ||
-                busy ||
-                preparing ||
-                !ready ||
-                stored.stale ||
-                !!(d.preview?.excluded.length && !d.confirmed)
-              }
-              onClick={() => void apply()}
-            >
-              {busy ? '적용 중…' : '적용'}
-            </button>
-          </>
+          <button
+            type="button"
+            className="reasoning-apply"
+            disabled={
+              disabled ||
+              busy ||
+              preparing ||
+              !ready ||
+              stored.stale ||
+              !!(d.preview?.excluded.length && !d.confirmed)
+            }
+            onClick={() => void apply()}
+          >
+            {busy ? '적용 중…' : '적용'}
+          </button>
         )}
       </div>
     </ComposerPanel>

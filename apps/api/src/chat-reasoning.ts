@@ -18,6 +18,7 @@ export type ChatReasoning = {
     | 'anthropic-budget'
     | 'novelai-toggle';
   value: string | number;
+  effortOverride?: string;
   tokenParameter?: 'auto' | 'max_tokens' | 'max_completion_tokens';
 };
 export function reasoningProtocol(template: ProviderTemplate) {
@@ -33,11 +34,20 @@ export function parseChatReasoning(value: unknown): ChatReasoning | undefined {
   const raw = value as Record<string, unknown>;
   if (
     Object.keys(raw).some(
-      (k) => !['mode', 'value', 'tokenParameter'].includes(k),
+      (k) => !['mode', 'value', 'tokenParameter', 'effortOverride'].includes(k),
     )
   )
     return;
   const mode = raw.mode;
+  if (
+    raw.effortOverride !== undefined &&
+    (!['openai-effort', 'gemini-level', 'anthropic-adaptive'].includes(
+      String(mode),
+    ) ||
+      typeof raw.effortOverride !== 'string' ||
+      !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(raw.effortOverride))
+  )
+    return;
   if (
     raw.tokenParameter !== undefined &&
     (mode !== 'openai-effort' ||
@@ -69,6 +79,9 @@ export function parseChatReasoning(value: unknown): ChatReasoning | undefined {
   return {
     mode,
     value: raw.value,
+    ...(raw.effortOverride !== undefined
+      ? { effortOverride: raw.effortOverride }
+      : {}),
     ...(mode === 'openai-effort'
       ? {
           tokenParameter: (raw.tokenParameter ?? 'auto') as NonNullable<
@@ -104,19 +117,26 @@ export function applyChatReasoning(
     delete values[key];
   let config: ModelReasoningConfig | null;
   const mode = reasoning.mode;
+  const effective = reasoning.effortOverride ?? reasoning.value;
   if (mode === 'openai-effort') {
     config = {
       mode,
-      options: [...reasoningOptions[mode]],
+      options: reasoning.effortOverride
+        ? [reasoning.effortOverride]
+        : [...reasoningOptions[mode]],
       allowSampling: false,
       tokenParameter: reasoning.tokenParameter ?? 'auto',
     };
-    values.reasoningEffort = reasoning.value as string;
+    values.reasoningEffort = effective as string;
   } else if (mode === 'gemini-level' || mode === 'anthropic-adaptive') {
-    config = { mode, options: [...reasoningOptions[mode]] };
-    if (mode === 'gemini-level')
-      values.thinkingLevel = reasoning.value as string;
-    else values.outputEffort = reasoning.value as string;
+    config = {
+      mode,
+      options: reasoning.effortOverride
+        ? [reasoning.effortOverride]
+        : [...reasoningOptions[mode]],
+    };
+    if (mode === 'gemini-level') values.thinkingLevel = effective as string;
+    else values.outputEffort = effective as string;
   } else if (mode === 'novelai-toggle') {
     config = null;
     values.thinkingBudget = reasoning.value as number;

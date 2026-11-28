@@ -6274,6 +6274,9 @@ body:has(.user-shell) > .theme-control {
   margin-top: 8px;
 }
 .reasoning-value output {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
   font-size: 16px;
   font-weight: 600;
   color: var(--text);
@@ -6680,16 +6683,21 @@ textarea {
 .composer-tool-panel.composer-tool-template .template-dialog-actions {
   position: static;
   display: grid;
-  grid-template-columns: 1fr 44px 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   padding: 12px 0 0;
 }
-.composer-tool-panel.composer-tool-template
-  .template-dialog-actions:has(button:nth-child(2):last-child) {
-  grid-template-columns: auto minmax(0, 1fr);
+.template-search-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 .composer-tool-template .template-refresh {
   display: grid;
   place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
   padding: 0;
 }
 .template-inline-grid {
@@ -6843,6 +6851,14 @@ textarea {
 .confirmation-description {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.regeneration-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.regeneration-confirm-actions button {
+  margin: 0;
 }
 
 .model-filter-summary {

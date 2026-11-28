@@ -16,6 +16,7 @@ export type ChatReasoning = {
     | 'anthropic-budget'
     | 'novelai-toggle';
   value: string | number;
+  effortOverride?: string;
   tokenParameter?: 'auto' | 'max_tokens' | 'max_completion_tokens';
 };
 export const reasoningKeys = [

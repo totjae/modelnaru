@@ -377,6 +377,11 @@ export function buildProviderStreamRequest(
       `${endpoint(input.baseUrl, streamPath)}?alt=sse`,
     );
   }
+  const tokenParameter =
+    parameters.outputTokenParameter ??
+    (input.reasoningConfig?.mode === 'openai-effort'
+      ? input.reasoningConfig.tokenParameter
+      : 'auto');
   return providerRequest(
     {
       messages: [
@@ -391,9 +396,8 @@ export function buildProviderStreamRequest(
       stream_options: { include_usage: true },
       ...(parameters.maxOutputTokens !== undefined
         ? (
-            input.reasoningConfig?.mode === 'openai-effort' &&
-            input.reasoningConfig.tokenParameter !== 'auto'
-              ? input.reasoningConfig.tokenParameter === 'max_completion_tokens'
+            tokenParameter !== 'auto'
+              ? tokenParameter === 'max_completion_tokens'
               : usesCompletionTokenParameter(input.modelId)
           )
           ? { max_completion_tokens: parameters.maxOutputTokens }

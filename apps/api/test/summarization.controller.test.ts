@@ -15,6 +15,32 @@ function request(): AdminRequest {
 }
 
 describe('SummarizationController', () => {
+  it('accepts the common output transport field for summary model validation', async () => {
+    const summarization = {
+      updateAdminSettings: vi.fn().mockResolvedValue({ settings: {} }),
+    };
+    const controller = new SummarizationController(
+      summarization as unknown as SummarizationService,
+      { hashIpAddress: vi.fn() } as unknown as AuthService,
+    );
+    await controller.update(
+      {
+        maxOutputTokens: 1024,
+        prompt: '이전 대화에서 중요한 사실과 미해결 작업을 정확히 요약하세요.',
+        providerModelId: '10000000-0000-4000-8000-000000000001',
+        temperature: null,
+        topP: null,
+        providerParameters: { outputTokenParameter: 'max_completion_tokens' },
+      },
+      request(),
+      { setHeader: vi.fn() },
+    );
+    expect(summarization.updateAdminSettings).toHaveBeenCalledWith(
+      expect.objectContaining({
+        providerParameters: { outputTokenParameter: 'max_completion_tokens' },
+      }),
+    );
+  });
   it('accepts disabling the summary model while retaining the prompt', async () => {
     const summarization = {
       updateAdminSettings: vi.fn(() =>

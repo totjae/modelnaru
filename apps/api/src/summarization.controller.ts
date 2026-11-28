@@ -39,6 +39,7 @@ function providerParameters(
   const input = value as Record<string, unknown>;
   const allowed = new Set([
     'frequencyPenalty',
+    'outputTokenParameter',
     'outputEffort',
     'presencePenalty',
     'reasoningEffort',

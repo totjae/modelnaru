@@ -4,6 +4,7 @@ import type { ModelReasoningConfig } from './model-reasoning.js';
 export type ProviderParameterKey =
   | 'frequencyPenalty'
   | 'maxOutputTokens'
+  | 'outputTokenParameter'
   | 'outputEffort'
   | 'presencePenalty'
   | 'reasoningEffort'
@@ -35,6 +36,7 @@ export interface ProviderParameterPolicy {
 export interface ProviderGenerationParameters {
   frequencyPenalty?: number;
   maxOutputTokens?: number;
+  outputTokenParameter?: 'auto' | 'max_tokens' | 'max_completion_tokens';
   outputEffort?: string;
   presencePenalty?: number;
   reasoningEffort?: string;
@@ -345,6 +347,26 @@ export function providerParameterPolicy(
       }
     }
     policy = { ...policy, fields, disabledFields };
+  }
+  if (
+    template.defaultFormat === 'openai' &&
+    template.parameterProfile !== 'novelai'
+  ) {
+    policy = {
+      ...policy,
+      fields: policy.fields.flatMap((field) =>
+        field.key === 'maxOutputTokens'
+          ? [
+              field,
+              {
+                key: 'outputTokenParameter',
+                type: 'select',
+                options: ['auto', 'max_tokens', 'max_completion_tokens'],
+              } satisfies ProviderParameterField,
+            ]
+          : [field],
+      ),
+    };
   }
   const unsupported =
     template.defaultFormat !== 'anthropic' &&

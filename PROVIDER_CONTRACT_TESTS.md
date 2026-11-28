@@ -1,5 +1,9 @@
 # ModelNaru Provider 계약 시험
 
+## UI-C3 직접 추론 문자열·출력 필드 (2026-11-29, 로컬 검증 완료)
+
+계약 원장은 AI_INTEGRATION_SPEC UI-C3다. 기존 chat-reasoning/provider-parameter-policy 시험에서 OpenAI/Gemini/Anthropic 직접 문자열 우선 전송·원문/1~64자·모드 검증, 기본 enum 유지, maxOutputTokens의 auto/명시 출력 필드/구형 fallback/중복 필드 없음·미지원 protocol 거부를 확인했다. 전체 API288통과/기존 DB17skip, 브라우저 비교 A/B와 재생성 요청 내용 검증을 통과했다. API/프로바이더 등록 정책 자체는 유지하며 실제 키로 외부 모델 지원값을 인증한 것은 아니다. 결과/오류 원인 조사·환경 제한은 TEST_PLAN UI-C3를 따른다.
+
 ## UI-R 추론 조절 (2026-11-27, 구현·검증 완료)
 
 기본/커스텀 입력·보존·오류/검증 계약은 AI_INTEGRATION_SPEC.md의 UI-R 사용자 추론 조절 계약을 따른다. 기존 모델 설정·권한/데이터는 유지하고 명시 커스텀 job에만 별도 추론값을 적용한다.

@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-C3 후속 구현 완료 (2026-11-29, 운영 미반영)
+
+먼저 AI_INTEGRATION_SPEC UI-C3, COMPOSER_UX_SPEC C3, IMPLEMENTATION_PLAN/STATUS 및 TEST_PLAN UI-C3를 읽는다. 사용자의 최종 버튼 정정은 **순서를 바꾸지 않고 취소→재생성 묶음을 오른쪽 정렬**이다. 템플릿308px 우측·새로고침 상단, effortOverride 직접 문자열, 출력 한도 필드를 추론에서 최대 출력 설정으로 분리했다. 기존 공통 ProviderParameterFields를 사용하는 관리자 요약의 allowlist도 함께 맞췄다.
+
+작업 기준98a4fd2 clean 이후 제품/시험/문서 미커밋 변경을 보존한다. API288/Web42·타입/build/lint/형식·R3 65/비교20캡처 위반0 통과, 실DB17skip. 운영 Web9713b45/API850263c·28migration·데이터/설정/키/첨부는 유지했다. 새 API 입력이 있으므로 배포 요청 시 API/Web 함께 교체하고 새 baseline/백업/보존/사후검증 계약을 만든다. 과거 Web-only 배포 helper를 그대로 사용하지 않는다. 자동 재배포/GitHub push/유료 호출은 하지 않는다.
+
+Provider 조사 결론은 TEST_PLAN ‘UI-C3 운영 Provider 진단’에 있다. LLMGateway 첫 SSE 오류 이벤트2건(HTTP200·각658bytes)과 후속4건을 확인했다. 오류 원문은 저장 전 거부되어 하위 원인 확정에는 Gateway의 해당 시각 요청 로그가 필요하다. 원인을 추론 설정/배포/과부하로 단정하거나 UI 변경으로 해결됐다고 보고하지 않는다. 다음 작업은 사용자 피드백 또는 명시 배포 요청이다.
+
 ## 최신 UI-C2D 운영 배포 완료 (2026-11-29)
 
 현재 운영 Web9713b45eb876890888224f3f649778d973cb19f4/API850263c. 작은 추론/템플릿 및 비교 상세 패널을 기존 데이터·설정 유지 조건으로 배포·검증했다. IMPLEMENTATION_STATUS UI-C2D와 TEST_PLAN UI-C2D를 먼저 읽고 실행/복구는 DEPLOYMENT_RUNBOOK UI-C2D를 따른다. 다음 작업은 사용자 운영 피드백이며 새 재배포/데이터 복원/유료 호출을 자동 실행하지 않는다.

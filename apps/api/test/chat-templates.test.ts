@@ -27,6 +27,31 @@ const base = {
   },
 };
 describe('R3 template validation and merge', () => {
+  it('preserves, replaces and resets output transport without changing other saved settings', () => {
+    const current = {
+      generationParameters: {
+        maxOutputTokens: 8192,
+        outputTokenParameter: 'max_completion_tokens' as const,
+      },
+    };
+    const settings = parseTemplate({
+      ...base,
+      settings: {
+        generationParameters: { outputTokenParameter: 'max_tokens' },
+      },
+    }).settings;
+    expect(
+      mergeTemplateSettings(current, settings).generationParameters,
+    ).toEqual({ maxOutputTokens: 8192, outputTokenParameter: 'max_tokens' });
+    expect(
+      mergeTemplateSettings(current, {
+        resetParameters: ['outputTokenParameter'],
+      }).generationParameters,
+    ).toEqual({ maxOutputTokens: 8192 });
+    expect(current.generationParameters.outputTokenParameter).toBe(
+      'max_completion_tokens',
+    );
+  });
   it('preserves explicit zero/false and output above default', () => {
     expect(parseTemplate(base).settings).toEqual(base.settings);
   });

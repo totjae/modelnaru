@@ -30,6 +30,28 @@ const response = () => ({ setHeader: vi.fn() });
 const execution = {} as ChatExecutionService;
 
 describe('ChatsController', () => {
+  it('validates output token transport in persisted conversation parameters', () => {
+    for (const outputTokenParameter of [
+      'auto',
+      'max_tokens',
+      'max_completion_tokens',
+    ]) {
+      expect(
+        parseUpdate({
+          settingsRevision: '1',
+          generationParameters: { outputTokenParameter },
+        }),
+      ).toMatchObject({ generationParameters: { outputTokenParameter } });
+    }
+    for (const outputTokenParameter of ['other', '', null, 2, ['auto']]) {
+      expect(
+        parseUpdate({
+          settingsRevision: '1',
+          generationParameters: { outputTokenParameter },
+        }),
+      ).toBeUndefined();
+    }
+  });
   it('rejects custom reasoning on legacy synchronous endpoints rather than silently ignoring it', async () => {
     const run = { execute: vi.fn(), regenerate: vi.fn() };
     const controller = new ChatsController(

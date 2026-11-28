@@ -3,7 +3,7 @@ import { installDesignAudit } from './design-system-audit.mjs';
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const { chromium } = await import(
@@ -53,6 +53,11 @@ const fields = [
     maximum: 131072,
     type: 'integer',
     step: 1,
+  },
+  {
+    key: 'outputTokenParameter',
+    type: 'select',
+    options: ['auto', 'max_tokens', 'max_completion_tokens'],
   },
   { key: 'temperature', minimum: 0, maximum: 2, type: 'number', step: 0.01 },
   { key: 'reasoningEffort', type: 'select', options: ['none', 'low', 'high'] },
@@ -508,6 +513,23 @@ try {
     const range = reasoningDialog.getByRole('slider', { name: '추론량' });
     await range.focus();
     await range.press(key);
+    if (i === 0) {
+      await reasoningDialog.getByText('고급 설정', { exact: true }).click();
+      await reasoningDialog
+        .getByLabel('직접 전송할 추론값', { exact: true })
+        .fill('ultra');
+      const transport = reasoningDialog.locator('.parameter-item').filter({
+        has: page.getByText('출력 한도 전송 방식', { exact: true }),
+      });
+      await transport.getByRole('checkbox').check();
+      await transport
+        .getByRole('combobox')
+        .selectOption('max_completion_tokens');
+      await page.screenshot({
+        path: resolve(output, 'compare-direct-effort.png'),
+        fullPage: true,
+      });
+    }
     await reasoningDialog
       .getByRole('button', { name: '적용', exact: true })
       .click();
@@ -520,7 +542,7 @@ try {
       .locator('.reasoning-trigger')
       .nth(0)
       .getAttribute('aria-label'),
-    /끄기/,
+    /ultra/,
   );
   assert.match(
     await dialog
@@ -565,11 +587,17 @@ try {
       .findLast((r) => r.path.endsWith('/comparisons') && r.method === 'POST')
       .body.models.map((m) => m.reasoning),
     [
-      { mode: 'openai-effort', value: 'none' },
+      { mode: 'openai-effort', value: 'none', effortOverride: 'ultra' },
       { mode: 'openai-effort', value: 'max' },
     ],
   );
   assert.deepEqual(conv.generationParameters, {});
+  assert.deepEqual(
+    requests
+      .findLast((r) => r.path.endsWith('/comparisons') && r.method === 'POST')
+      .body.models.map((m) => m.parameters.outputTokenParameter),
+    ['max_completion_tokens', undefined],
+  );
 
   assert.equal(keys.at(-1), keys.at(-2));
   await dialog.waitFor({ state: 'detached' });
@@ -701,7 +729,9 @@ try {
         webOrigin: origin,
         productionRequests,
         starts,
-        screenshots: 19,
+        screenshots: JSON.parse(
+          await readFile(resolve(output, 'design-audit.json'), 'utf8'),
+        ).length,
         requests: requests.length,
         errors,
         external,

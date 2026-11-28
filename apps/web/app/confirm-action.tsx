@@ -37,7 +37,9 @@ export function useConfirmAction() {
         >
           <h2>{prompt.action}하시겠어요?</h2>
           <p className="confirmation-description">{prompt.message}</p>
-          <div className="dialog-actions">
+          <div
+            className={`dialog-actions${prompt.action === '재생성' ? ' regeneration-confirm-actions' : ''}`}
+          >
             <button type="button" onClick={() => choose(false)}>
               취소
             </button>

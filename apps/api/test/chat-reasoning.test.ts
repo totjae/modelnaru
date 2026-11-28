@@ -37,6 +37,67 @@ function body(id: string, reasoning: ChatReasoning) {
   return JSON.parse(request.init.body as string) as Record<string, unknown>;
 }
 describe('user reasoning overrides', () => {
+  it('sends direct effort strings instead of the gauge while preserving strict defaults', () => {
+    for (const effortOverride of [
+      'max',
+      'ultra',
+      'min',
+      'Vendor_Level-2',
+      'a'.repeat(64),
+    ]) {
+      expect(
+        body('custom-openai', {
+          mode: 'openai-effort',
+          value: 'low',
+          effortOverride,
+        }),
+      ).toHaveProperty('reasoning_effort', effortOverride);
+      expect(
+        body('google', { mode: 'gemini-level', value: 'low', effortOverride }),
+      ).toHaveProperty(
+        'generationConfig.thinkingConfig.thinkingLevel',
+        effortOverride,
+      );
+      expect(
+        body('anthropic', {
+          mode: 'anthropic-adaptive',
+          value: 'low',
+          effortOverride,
+        }),
+      ).toHaveProperty('output_config.effort', effortOverride);
+    }
+    for (const effortOverride of [
+      '',
+      ' ',
+      'high low',
+      'ultra\n',
+      'a'.repeat(65),
+      '1high',
+      '{}',
+      123,
+      null,
+    ]) {
+      expect(
+        parseChatReasoning({
+          mode: 'openai-effort',
+          value: 'high',
+          effortOverride,
+        }),
+      ).toBeUndefined();
+    }
+    for (const mode of [
+      'gemini-budget',
+      'anthropic-budget',
+      'novelai-toggle',
+    ]) {
+      expect(
+        parseChatReasoning({ mode, value: 1024, effortOverride: 'ultra' }),
+      ).toBeUndefined();
+    }
+    expect(
+      parseChatReasoning({ mode: 'openai-effort', value: 'ultra' }),
+    ).toBeUndefined();
+  });
   it('leaves the default model policy and saved parameters untouched', () => {
     const original = runtime(),
       parameters = { temperature: 0.3 };

@@ -334,6 +334,7 @@ function parseParameters(value: unknown): ChatParameters | undefined {
   const allowed = new Set([
     'frequencyPenalty',
     'maxOutputTokens',
+    'outputTokenParameter',
     'outputEffort',
     'presencePenalty',
     'reasoningEffort',
@@ -349,6 +350,17 @@ function parseParameters(value: unknown): ChatParameters | undefined {
   ]);
   if (Object.keys(input).some((key) => !allowed.has(key))) return undefined;
   const output: ChatParameters = {};
+  if (input.outputTokenParameter !== undefined) {
+    if (
+      !['auto', 'max_tokens', 'max_completion_tokens'].includes(
+        input.outputTokenParameter as string,
+      )
+    )
+      return undefined;
+    output.outputTokenParameter = input.outputTokenParameter as NonNullable<
+      ChatParameters['outputTokenParameter']
+    >;
+  }
   if (input.maxOutputTokens !== undefined) {
     if (!validInteger(input.maxOutputTokens, 1, 131_072)) return undefined;
     output.maxOutputTokens = input.maxOutputTokens;

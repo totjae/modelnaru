@@ -1,5 +1,9 @@
 # ModelNaru 배포 실행서
 
+## UI-C3D API/Web 배포 준비 (2026-11-29)
+
+승인 범위/순차 gate/보존·중단 계약은 IMPLEMENTATION_PLAN UI-C3D를 따른다. source는 /tmp/modelnaru-ui-deploy-c3-20261129/release, private 기록은 tmp/ui-c3-deploy-20261129이며 새 scripts/deploy-ui-c3.py의 build→deploy→smoke→verify를 사용한다. 기존28migration/DB container/설정/키/첨부를 보존하고 API/Web만 함께 교체한다. 일반 설치/운영 명령은 변경하지 않는다. 완료 후 실행·백업·검증·정리 기록을 이 절에 갱신한다.
+
 ## UI-C2D 운영 배포 완료 (2026-11-29)
 
 사용자 승인 범위·순차 gate·보존/중단 계약은 IMPLEMENTATION_PLAN UI-C2D, 검증/운영 활동 대조·한계는 TEST_PLAN UI-C2D가 원장이다. Web 제품9713b45eb876890888224f3f649778d973cb19f4 배포 완료. API850263c·DB28migration·계정·설정·키·첨부를 유지했다. 일반 설치/운영 명령 변경은 없다.

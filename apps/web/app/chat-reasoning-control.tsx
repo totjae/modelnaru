@@ -47,7 +47,8 @@ export function ReasoningButton({
   controls?: string;
 }) {
   const label = value
-    ? reasoningValueLabel(value.value, customReasoningField(value.mode))
+    ? (value.effortOverride ??
+      reasoningValueLabel(value.value, customReasoningField(value.mode)))
     : '디폴트';
   return (
     <button
@@ -169,6 +170,7 @@ export function ReasoningEditor({
           )
         : 0;
   const currentLabel = reasoningValueLabel(selected, field);
+  const directEffort = mode === 'custom' ? custom.effortOverride : undefined;
   const change = (next: string | number | undefined) => {
     setError('');
     if (mode === 'custom' && next !== undefined)
@@ -180,6 +182,15 @@ export function ReasoningEditor({
   };
   const apply = async () => {
     if (saving || disabled || (stored.stale && stored.dirty)) return;
+    if (
+      directEffort !== undefined &&
+      !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(directEffort)
+    ) {
+      setError(
+        '직접 추론값은 영문자로 시작하는 영문·숫자·밑줄·하이픈 1~64자로 입력하세요.',
+      );
+      return;
+    }
     if (
       field &&
       selected !== undefined &&
@@ -326,7 +337,7 @@ export function ReasoningEditor({
           <>
             <div className="reasoning-value">
               <label htmlFor={`${id}-range`}>추론량</label>
-              <output>{currentLabel}</output>
+              <output>{directEffort ?? currentLabel}</output>
             </div>
             <input
               id={`${id}-range`}
@@ -336,6 +347,7 @@ export function ReasoningEditor({
               max={steps.length - 1}
               step={1}
               value={index}
+              disabled={directEffort !== undefined}
               aria-valuetext={currentLabel}
               onChange={(e) => change(steps[Number(e.target.value)])}
             />
@@ -380,33 +392,39 @@ export function ReasoningEditor({
           </p>
         )}
         {mode === 'custom' && (
-          <details>
+          <details open={directEffort !== undefined || undefined}>
             <summary>고급 설정</summary>
             <p className="reasoning-description">
               지원하지 않는 값은 요청이 실패할 수 있습니다. 충돌하는 생성 설정은
               이번 요청에서만 제외됩니다.
             </p>
-            {custom.mode === 'openai-effort' && (
-              <label>
-                출력 한도 전송 방식
-                <select
-                  value={custom.tokenParameter ?? 'auto'}
-                  onChange={(e) =>
-                    setCustom({
-                      ...custom,
-                      tokenParameter: e.target.value as NonNullable<
-                        ChatReasoning['tokenParameter']
-                      >,
-                    })
-                  }
-                >
-                  <option value="auto">자동</option>
-                  <option value="max_tokens">max_tokens</option>
-                  <option value="max_completion_tokens">
-                    max_completion_tokens
-                  </option>
-                </select>
-              </label>
+            {field?.options && (
+              <>
+                <label>
+                  직접 전송할 추론값
+                  <input
+                    type="text"
+                    value={custom.effortOverride ?? ''}
+                    maxLength={64}
+                    autoCapitalize="none"
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="예: max, ultra, min"
+                    aria-describedby={`${id}-direct-effort`}
+                    onChange={(e) => {
+                      const next = { ...custom };
+                      if (e.target.value) next.effortOverride = e.target.value;
+                      else delete next.effortOverride;
+                      setCustom(next);
+                      setError('');
+                    }}
+                  />
+                </label>
+                <p id={`${id}-direct-effort`} className="reasoning-description">
+                  입력하면 위 게이지 대신 그대로 전송합니다. 비우면 게이지
+                  선택을 사용합니다.
+                </p>
+              </>
             )}
           </details>
         )}

@@ -1,5 +1,31 @@
 # ModelNaru 시험 계획·결과
 
+## UI-C3 구현 검증 (2026-11-29, 로컬 완료·운영 미반영)
+
+기준98a4fd2의 clean 작업 트리에서 시작했다. 운영 진단→확인창/템플릿 수정·타입/build/R3 gate→추론/출력 필드 구현·API/Web/브라우저 gate 순서로 완료했다. API/화면 계약은 AI_INTEGRATION_SPEC UI-C3 및 COMPOSER_UX_SPEC C3다.
+
+| 검사 | 결과 |
+| --- | --- |
+| API 시험 | 288통과, PostgreSQL 환경을 요구하는 기존17개 skip. 새 직접 문자열의3 protocol wire/우선·형식/길이/기존 enum 보존, 출력 필드 명시·auto·구형 fallback 및 템플릿 저장/초기화·요약 입력 회귀 포함 |
+| Web 시험 | 42통과, 출력 필드 문자열 직렬화와 미지원 policy 제외 포함 |
+| 정적/빌드 | API/Web 타입·build, 변경 TS/TSX/MJS ESLint, Prettier, diff 검사 통과 |
+| R3 브라우저 | 로컬 빌드/모의API65캡처·디자인65상태 위반0. 템플릿308px/우측 정렬·새로고침 검색 위 우측·버튼 순서/오른쪽 정렬, 직접값 입력/오류/게이지 우선·초안/취소/재진입/64자·최대 출력 필드 저장/재로드·재생성 wire 검증 |
+| 비교 브라우저 | 20캡처·디자인20상태 위반0. A=ultra+max_completion_tokens, B=기존 게이지·출력 자동, A/B 변경·접기/미적용 보호·실패/충돌/응답불명 복구 회귀 통과 |
+
+총85화면 상태, 브라우저 오류/외부요청/운영API요청0. 증거는 tmp/r3-browser 및 tmp/comparison-browser의 result/design-audit JSON·PNG, API 결과 tmp/ui-c3-api-tests.log. 메인이 템플릿/확인창/모바일 직접 추론/출력 필드/비교 캡처를 시각 확인했다. 새 출력 필드는 동일 공통 생성 파라미터 UI를 쓰는 템플릿/관리자 요약에도 기존 저장 계약으로 노출되며 원래 값은 바꾸지 않는다.
+
+검증 중 처리: 템플릿 하단 버튼 검사는 실제 위치 변경(새로고침 상단 이동)에 맞게 수정하고 별도 좌표 검사를 추가했다. 공통 확인창 버튼의4px 마진이 우측 끝에 남아 재생성 묶음에서만 제거했다. 직접값 input의 도움말이 label 이름에 합쳐진 문제는 설명을 label 밖으로 옮기고 aria-describedby로 연결했다. 초기 API3실패는 sandbox 로컬 연결 EACCES였으며 같은 시험을 필요한 권한으로 재실행해 전부 통과했다. 테스트 삭제/skip 추가·기준 완화·패키지 변경은 없다.
+
+한계: PostgreSQL17개·실키 유료 Provider·실기기 키보드/스크린리더는 이번 로컬 검사에서 실행하지 않았다. 운영 서버에는 아래 오류 읽기 전용 조사만 수행했고 제품/DB/설정/키/첨부 변경 없음. 다음 배포는 API/Web을 함께 교체하고 새 사전 백업/사후 검증을 해야 한다. Provider 오류를 해결한 변경은 아니다.
+
+## UI-C3 운영 Provider 진단 (2026-11-29, 읽기 전용 완료)
+
+UI-C2D에서 관찰한2건은 LLMGateway(api.llmgateway.io)의 gemini-4-neon 요청이었다. KST2026-11-28 23:57:30.748→23:57:33.895(3147ms),23:59:56.786→2026-11-29 00:00:01.248(4462ms) 모두 HTTP200/text/event-stream 연결 후 첫 SSE 이벤트가 Provider 오류였다. 진단 stage=event_validation, internalCause=UPSTREAM_ERROR_EVENT, 각각658bytes/1event, CHAT_PROVIDER_UPSTREAM_ERROR. JSON/UTF-8 파싱·네트워크 연결·로컬 timeout 실패가 아니다. 두 요청 모두 maxOutputTokens8192, 추론 override 없음이며 뒤이은 같은 모델/설정의 재생성은 완료됐다. 00:04~00:15의 후속 실패4건도 같은 오류 이벤트 유형이며 일부는 출력 도중 발생했다.
+
+근거: 운영 DB chat_jobs/messages의 해당 요청 상태/설정 snapshot과 API container의 provider_response_diagnostic를 시각으로 대조했다. ANSI log suffix 때문에 최초 JSON parse가 실패해 {} 범위로 파싱한 뒤 진단20건 중 실패6건을 확인했다. 안전한 진단 메타데이터만 읽고 메시지 본문/키/원문 응답은 출력하지 않았다. 운영 수정·유료 재현 호출 없음.
+
+한계: 앱은 upstream error event를 감지하면 원문을 저장하기 전에 거부하며, 요청 trace는 세션 메모리에 최근 제한 개수만 보관한다. 따라서 LLMGateway/그 하위 Provider의 구체 오류 코드·내용은 현재 보관된 앱 로그로 복구할 수 없다. 외부 Gateway의 해당 시각 요청 로그가 있어야 더 아래 원인을 확정할 수 있다. ‘HTTP200이면 정상’, ‘추론 설정/배포로 발생’, ‘일시적 과부하’로 단정하지 않는다. 이번 UI 변경으로 해결됐다고 주장하지 않는다.
+
 ## UI-C2D 운영 검증 완료 (2026-11-29)
 
 요청/배포 준비는2026-11-28, 완료는KST2026-11-29다. 서버 baseline1a97c35→Web9713b45eb876890888224f3f649778d973cb19f4, API850263c/DB28migration 유지. 기존 로컬 UI-C2 41단위시험/134디자인 상태와 build/타입/lint 결과를 확인했으며 추가 제품 변경 없이 서버 Linux Web build를 통과했다.

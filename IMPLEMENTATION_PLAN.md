@@ -1,5 +1,29 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-C3D API/Web 동시 운영 배포 (2026-11-29, 승인·진행 중)
+
+사용자가 API/Web 함께 배포·기존 데이터/설정 유지·사전 백업·사후 정상 동작 검증을 승인했다. 메인이 직접 수행한다. 운영 baseline98a4fd2ff136c1976c73622c635533b149d6c75d clean,4서비스healthy·여유106.4GiB·진행 작업0·28migration 확인. UI-C3 미커밋 제품12파일·시험8파일·문서12파일을 보존하고 기존 API288/Web42·타입/build/lint·브라우저85상태 증거를 재사용한다.
+
+허용 생성 scripts/deploy-ui-c3.py, scripts/ui-c3-deployment-smoke.mjs, scripts/ui-c3-deployment-browser.mjs(기존 검증 helper 재사용). 허용 수정은 README/DEPLOYMENT_RUNBOOK/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/HANDOFF/TEST_PLAN/COMPOSER_UX_SPEC/WEB_UI_SPEC/AI_INTEGRATION_SPEC/API_SPEC의 배포 상태 기록뿐이다. 제품 코드/DB migration/의존성/인증/배포 설정 추가 변경 금지. 운영 설정·키·원문 데이터는 서버 밖으로 옮기지 않는다. 유료 Provider 호출 없이 임시 fixture만 사용하고 제거한다.
+
+순서: 배포 계약/helper 검사→제품 commit·tracked source와 Git bundle을 승인된 서버 /tmp/modelnaru-ui-deploy-c3-20261129/release에 전송/hash 대조→제한 Linux API/Web build→유휴/maintenance lock/앱정지→새 백업 checksum·격리복구→원래32테이블/파일 보존 대조→ff-only/API·Web no-deps 교체·기존 Gateway 재개→실제 HTTPS/API/UI(직접 effort·출력 필드 저장/전송·재생성/비교) 및 배포 자산 모의API85상태 검사→보존/서비스/image 대조→임시 자원 정리·기록 동기화. 각 gate 성공 뒤 다음 단계로 진행한다.
+
+DB/기존28migration 및 PostgreSQL container는 유지하며 migration 실행/DB복원/초기화를 하지 않는다. 전송된 migration은 의미 일치 후 운영 원본 byte를 빌드 source에 맞춰 기존 체크섬 호환을 보존한다. private state는 tmp/ui-c3-deploy-20261129/state.json, rollback은 modelnaru-ui-c3-rollback-{api,web}:20261129. 전환 실패는 두 기존 이미지로 서비스를 재개하고 실제 DB를 되돌리지 않는다. 보존 불일치는 무시하지 않고 원인을 진단하며 실제 사용자 활동이면 증거를 구분해 보존한다. GitHub의 기존 전송 권한 제한은 유지하며 직접 서버 bundle만 사용한다. 완료/실제 관리자 TOTP·실키·실기기 한계는 TEST_PLAN UI-C3D에 기록한다.
+
+## UI-C3 운영 피드백 후속 (2026-11-29, 로컬 구현·검증 완료)
+
+기준98a4fd2 clean/운영 Web9713b45·API850263c. 메인이 직접 조사·구현·검증한다. 사용자 최종 정정: 재생성 확인창은 취소→재생성 순서 그대로 두 버튼 묶음을 오른쪽 정렬. 템플릿은 작성창 우측 위, 폭은 기존440px의70%인308px(좁은 화면은 가용 폭), 새로고침은 검색 입력 위 오른쪽. 추론 커스텀의 문자열 직접 입력은 게이지보다 우선. 출력 한도 전송 방식은 추론에서 제거하고 최대 출력 토큰 설정에 함께 배치한다.
+
+순차 gate: ① 운영 오류2건 읽기 전용 진단/기록 → ② 확인창·템플릿 배치 구현 및 타입/build/R3 브라우저 검증 → ③ 추론 문자열/출력 필드 API·Web 구현 및 API/Web 시험·타입/build/R3/비교 브라우저 검증 → 문서/diff/인계. 각 gate 검증 완료 후 다음 구현을 시작한다. 오류 시 해당 gate에서 원인을 해결한다.
+
+허용 제품 파일: apps/web/app/{confirm-action.tsx,composer-tools.tsx,chat-template-picker.tsx,styles.css,chat-reasoning-control.tsx,chat-reasoning.ts,provider-parameter-fields.tsx}, apps/api/src/{chat-reasoning.ts,provider-parameter-policy.ts,chats.controller.ts,chat-streaming.ts}. 시험: apps/web/test/{r3-browser.mjs,comparison-browser.mjs,provider-parameter-fields.test.ts}, apps/api/test/{chat-reasoning.test.ts,provider-parameter-policy.test.ts,chats.controller.test.ts,chat-templates.test.ts}. 문서: 이 문서와 COMPOSER_UX_SPEC/WEB_UI_SPEC/DESIGN_SYSTEM/AI_INTEGRATION_SPEC/API_SPEC/TEST_PLAN/IMPLEMENTATION_STATUS/HANDOFF/README/DECISIONS. 추가 파일/의존성/DB migration/인증/운영 설정 변경 및 재배포 금지. 기존 대화·키·설정·게이지·초안/취소·서버 권한/경합/비교 분리를 유지한다. 운영 로그는 상태/안전한 진단값만 확인하고 원문 대화·키를 출력하지 않는다. 유료 재현 호출 없이 진단 가능한 범위와 원인 미확정 범위를 구분한다.
+
+요청/설정 계약은 AI_INTEGRATION_SPEC UI-C3, UI 계약은 COMPOSER_UX_SPEC C3가 원장이다. 새 optional 필드는 기존 JSON에만 저장하고 미설정/구형 클라이언트 동작을 보존한다. 이번 작업 완료는 로컬 구현·검증이며 서버에는 읽기 전용 조사만 수행한다.
+
+공통 ProviderParameterFields가 관리자 요약에도 사용됨을 추적했다. 새 policy field를 UI에서 제공한 뒤 서버에서 거부하는 불일치를 피하기 위해 apps/api/src/summarization.controller.ts의 기존 입력 allowlist와 apps/api/test/summarization.controller.test.ts의 경계 검증을 추가 허용한다. 요약 동작/권한/설정 초기화는 변경하지 않는다. gate② 타입/build/R3 통과 후 gate③에 착수했다.
+
+완료: gate② 타입/build/R3 통과 후 gate③ API288/Web42·타입/build/lint/형식·R3 65/비교20캡처 위반0 통과. Provider 계약 시험 문서(PROVIDER_CONTRACT_TESTS.md)에도 기존 시험 확장 결과를 기록했다. 제품/DB/의존성 변경 범위는 위 계약 안이며 운영은 읽기 전용 진단만 수행했다. 실제 Gateway 내부 원문 원인은 미확정, 실DB17개 skip·실키/실기기 검증은 TEST_PLAN UI-C3 한계로 남긴다. 새 배포 시 API/Web을 함께 반영해야 한다.
+
 ## UI-C2D 운영 배포 계약 (2026-11-28 승인, 2026-11-29 배포·검증 완료)
 
 사용자가 UI-C2를 기존 데이터/설정 유지·사전 백업·사후 정상 동작 검증과 함께 배포하도록 승인했다. 메인이 직접 진행한다. 서버 baseline1a97c3553e21cdc8219907e7b3af5ecd194ba93f clean,4서비스healthy·여유108GiB 확인. 기존 제품6파일·시험2파일·문서 변경을 전부 보존한다.

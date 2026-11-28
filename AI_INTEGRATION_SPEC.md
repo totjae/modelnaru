@@ -1,6 +1,18 @@
 # AI 연동 및 모델 설정 명세
 
+## UI-C3 추론 문자열·출력 필드 분리 (2026-11-29, 로컬 구현·검증 완료)
+
+UI-R 커스텀 요청에 optional `effortOverride:string`을 추가한다. openai-effort/gemini-level/anthropic-adaptive만 허용하며 ASCII 영문자로 시작하는 영문·숫자·밑줄·하이픈1~64자(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)다. 공백/빈 값/임의 JSON/숫자 budget 모드의 override는 거부한다. 기존 value enum은 게이지 선택으로 유지하고 effortOverride가 있으면 이 문자열만 실제 effort/level 필드에 전달한다. Provider별 max/ultra/min 등 지원 여부를 앱이 보증하지 않으며 자동 fallback/재시도하지 않는다. 해당 요청의 임시 reasoningConfig options에만 적용값을 허용하고 관리자 모델 정책/기존 디폴트 enum은 확대하지 않는다. 일반/재생성/수정/비교·fingerprint/snapshot은 기존 공통 경로를 사용한다.
+
+공통 생성 설정에 optional `outputTokenParameter: auto|max_tokens|max_completion_tokens`를 추가한다. OpenAI Chat Completions 전송 형식(NovelAI 제외)에만 노출/허용하고 모델 이름 기반 profile과 구분한다. 대화 generationParameters·템플릿/비교 override·요약 providerParameters·기존 request_parameters JSON을 사용하며 migration 없음. 최대 출력 토큰 수(maxOutputTokens) 자체와 독립이며 추론 budget이 아니다. 명시값은 해당 출력 필드로 전송하고 auto는 기존 모델명 자동 선택을 사용한다. 필드 미설정은 기존 reasoningConfig.tokenParameter/모델 자동 선택을 그대로 보존한다. 구형 reasoning.tokenParameter 요청은 호환성을 위해 수용하되, 새 outputTokenParameter가 있으면 그것이 우선한다. 새 UI는 reasoning.tokenParameter를 생성하지 않는다. 네이티브 Gemini/Anthropic·NovelAI에 지정하면 미지원 설정으로 거부한다.
+
+보존/경계: 기존 JSON/계정/키/대화 설정을 초기화하지 않는다. 직접 추론 문자열은 기존 탭 메모리 수명, 출력 필드는 대화 저장/비교 슬롯 수명을 따른다. 구형 API와 새 Web의 부분 배포는 지원하지 않으므로 다음 운영 반영은 API/Web을 함께 갱신해야 한다. 기존 실패 응답·권한·멱등·설정 revision 검사를 유지한다.
+
+검증: 문자열 우선·원문 보존/길이·문자/모드 경계, 출력 enum·미설정/auto/명시/구형값 우선순위, 기본값 불변·네이티브 protocol 배제·템플릿/비교/일반/재생성 경로를 검사한다. 실키 지원값 인수는 별도이며 미결정 없음. OpenAI max_completion_tokens는 가시 답변과 추론 토큰을 포함하는 총 상한이다([공식 API](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create),2026-11-29 확인). 호환 Provider의 실제 지원/계산은 각 Provider가 판단한다.
+
 ## UI-R 사용자 추론 조절 계약 (2026-11-27, 구현·검증 완료)
+
+아래는 UI-R 도입 시점 계약이며 현행 추가 필드/전송 우선순위는 위 UI-C3를 함께 적용한다.
 
 기본/디폴트는 기존 모델 reasoning_config·자동판별·대화 generationParameters를 보존한다. 관리자 모델 목록의 추론 허용 폼은 제거한다. 커스텀은 모델 선택 오른쪽 조절창에서 명시 선택하며 기존 권한이 있는 모델에만 요청할 수 있다. 커스텀 값은 현재 작업공간의 대화ID+모델ID별 메모리에 유지하며 새로고침/로그아웃 시 기본으로 복귀한다. 기본 추론 값은 기존 대화설정 PATCH로 저장한다. 전역 모델/다른 대화/기본 저장값을 커스텀 선택이 덮어쓰지 않는다.
 

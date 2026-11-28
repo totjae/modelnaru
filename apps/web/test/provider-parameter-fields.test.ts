@@ -7,6 +7,22 @@ import {
 } from '../app/provider-parameter-fields';
 
 describe('provider parameter request', () => {
+  it('round-trips the output transport as a string and omits it for unsupported models', () => {
+    const values = parameterValuesFromRequest({
+      outputTokenParameter: 'max_completion_tokens',
+      maxOutputTokens: 8192,
+    });
+    expect(providerParameterRequest(values)).toEqual({
+      outputTokenParameter: 'max_completion_tokens',
+      maxOutputTokens: 8192,
+    });
+    expect(
+      providerParameterRequest(values, {
+        profile: 'gemini',
+        fields: [{ key: 'maxOutputTokens', type: 'integer' }],
+      }),
+    ).toEqual({ maxOutputTokens: 8192 });
+  });
   it('keeps explicit none and zero distinct from unset model reasoning defaults', () => {
     const effort = {
       profile: 'openai-reasoning',

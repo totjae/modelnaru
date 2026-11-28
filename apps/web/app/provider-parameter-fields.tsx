@@ -43,6 +43,7 @@ export function parameterValuesFromRequest(
 export const parameterLabels: Record<string, string> = {
   frequencyPenalty: 'Frequency penalty',
   maxOutputTokens: '최대 출력 토큰',
+  outputTokenParameter: '출력 한도 전송 방식',
   outputEffort: 'Output effort',
   presencePenalty: 'Presence penalty',
   reasoningEffort: 'Reasoning effort',
@@ -61,6 +62,8 @@ const descriptions: Record<string, string> = {
   frequencyPenalty:
     '이미 사용한 표현을 반복할수록 감점합니다. 값이 높을수록 같은 단어나 문장 반복이 줄어듭니다.',
   maxOutputTokens: '한 번의 답변에서 생성할 수 있는 최대 토큰 수입니다.',
+  outputTokenParameter:
+    '최대 출력 토큰 값을 보낼 필드입니다. max_completion_tokens는 추론 토큰도 포함합니다. Provider가 지원하는 방식을 선택하세요.',
   outputEffort:
     'Claude 계열 모델이 답변과 추론에 들이는 전체 노력 수준입니다. 높을수록 느리고 사용량이 늘 수 있습니다.',
   presencePenalty:
@@ -89,6 +92,7 @@ const defaults: Record<string, string> = {
   maxOutputTokens:
     '미설정 시 최대 8,192 (모델 한도가 더 작으면 해당 한도). 직접 설정 시 입력값 적용',
   outputEffort: 'Provider 자동 설정',
+  outputTokenParameter: '기존 모델 설정 및 자동 선택 유지',
   presencePenalty: 'Provider 자동 설정(보통 0)',
   reasoningEffort: 'Provider 자동 설정',
   seed: '난수값 자동 생성',
@@ -161,6 +165,7 @@ export function providerParameterRequest(
     } else if (
       [
         'outputEffort',
+        'outputTokenParameter',
         'reasoningEffort',
         'thinkingDisplay',
         'thinkingLevel',
@@ -273,7 +278,9 @@ export function ProviderParameterFields({
                 )}
                 {field.options?.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {field.key === 'outputTokenParameter' && option === 'auto'
+                      ? '자동'
+                      : option}
                   </option>
                 ))}
               </select>

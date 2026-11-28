@@ -116,7 +116,7 @@ export function ComposerPanel({
       const right = left + (viewport?.width ?? innerWidth) - 24;
       const bottom = top + (viewport?.height ?? innerHeight) - 24;
       const width = Math.min(
-        kind === 'reasoning' ? 360 : kind === 'template' ? 440 : 480,
+        kind === 'reasoning' ? 360 : kind === 'template' ? 308 : 480,
         rect.width,
         right - left,
       );
@@ -133,7 +133,7 @@ export function ComposerPanel({
           : rect.top;
       const edge = anchorTop - top >= 248 ? anchorTop - 8 : bottom;
       panel.style.width = `${width}px`;
-      panel.style.left = `${Math.max(left, Math.min(kind === 'template' ? rect.left : rect.right - width, right - width))}px`;
+      panel.style.left = `${Math.max(left, Math.min(rect.right - width, right - width))}px`;
       panel.style.maxHeight = `${Math.min(560, edge - top)}px`;
       panel.style.top = `${Math.max(top, edge - panel.getBoundingClientRect().height)}px`;
     };
