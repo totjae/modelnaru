@@ -257,191 +257,199 @@ export function ChatTemplatePicker({
       disabled={busy}
       kind="template"
     >
-      <p className="reasoning-description">
-        대화 기본값에 적용 · 커스텀 추론 유지
-      </p>
-      <div className="template-inline-grid">
-        <div className="template-inline-list">
-          <div className="template-search-heading">
-            <label htmlFor={searchId}>템플릿 검색</label>
-            <button
-              type="button"
-              disabled={busy || preparing || d.outcome !== 'none'}
-              onClick={() => void refreshPreview()}
-              aria-label="목록·미리보기 새로고침"
-              title="목록·미리보기 새로고침"
-              className="template-refresh"
-            >
-              <ChatIcon name="retry" />
-            </button>
+      <div className="template-picker-body">
+        <p className="reasoning-description">
+          대화 기본값에 적용 · 커스텀 추론 유지
+        </p>
+        <div className="template-inline-grid">
+          <div className="template-inline-list">
+            <div className="template-search-heading">
+              <label htmlFor={searchId}>템플릿 검색</label>
+              <button
+                type="button"
+                disabled={busy || preparing || d.outcome !== 'none'}
+                onClick={() => void refreshPreview()}
+                aria-label="목록·미리보기 새로고침"
+                title="목록·미리보기 새로고침"
+                className="template-refresh"
+              >
+                <ChatIcon name="retry" />
+              </button>
+            </div>
+            <input
+              id={searchId}
+              value={d.query}
+              disabled={busy}
+              onChange={(e) => change({ query: e.target.value })}
+            />
+            <div className="template-options">
+              {loading ? (
+                <p role="status">템플릿 목록을 불러오는 중…</p>
+              ) : !templates.length ? (
+                <p>사용 가능한 템플릿이 없습니다.</p>
+              ) : !available.length ? (
+                <p>검색 조건에 맞는 템플릿이 없습니다.</p>
+              ) : (
+                available.map((t) => (
+                  <button
+                    type="button"
+                    key={t.id}
+                    disabled={busy || disabled || d.outcome !== 'none'}
+                    aria-pressed={t.id === d.selected}
+                    title={t.description}
+                    onClick={() => {
+                      if (t.id === d.selected) return;
+                      stored.rebase();
+                      change(
+                        {
+                          selected: t.id,
+                          model: t.providerModelId ?? currentModel,
+                          preview: null,
+                          signature: '',
+                          confirmed: false,
+                          message: '',
+                          outcome: 'none',
+                        },
+                        true,
+                      );
+                    }}
+                  >
+                    <strong>{t.name}</strong>
+                    <small>
+                      {t.modelUnavailable
+                        ? '지정 모델 사용 불가'
+                        : (models.find((m) => m.id === t.providerModelId)
+                            ?.modelId ?? '현재 모델')}
+                    </small>
+                  </button>
+                ))
+              )}
+            </div>
           </div>
-          <input
-            id={searchId}
-            value={d.query}
-            disabled={busy}
-            onChange={(e) => change({ query: e.target.value })}
-          />
-          <div className="template-options">
-            {loading ? (
-              <p role="status">템플릿 목록을 불러오는 중…</p>
-            ) : !templates.length ? (
-              <p>사용 가능한 템플릿이 없습니다.</p>
-            ) : !available.length ? (
-              <p>검색 조건에 맞는 템플릿이 없습니다.</p>
+          <div className="template-inline-preview" hidden={!template}>
+            {!template ? (
+              <p>목록에서 템플릿을 선택하면 적용 내용을 확인할 수 있습니다.</p>
             ) : (
-              available.map((t) => (
-                <button
-                  type="button"
-                  key={t.id}
-                  disabled={busy || disabled || d.outcome !== 'none'}
-                  aria-pressed={t.id === d.selected}
-                  title={t.description}
-                  onClick={() => {
-                    if (t.id === d.selected) return;
-                    stored.rebase();
-                    change(
-                      {
-                        selected: t.id,
-                        model: t.providerModelId ?? currentModel,
-                        preview: null,
-                        signature: '',
-                        confirmed: false,
-                        message: '',
-                        outcome: 'none',
-                      },
-                      true,
-                    );
-                  }}
-                >
-                  <strong>{t.name}</strong>
-                  <small>
-                    {t.modelUnavailable
-                      ? '지정 모델 사용 불가'
-                      : (models.find((m) => m.id === t.providerModelId)
-                          ?.modelId ?? '현재 모델')}
-                  </small>
-                </button>
-              ))
+              <>
+                <h3>{template.name}</h3>
+                <p className="template-overview">
+                  {template.description ||
+                    '저장된 프롬프트와 설정을 대화에 적용합니다.'}
+                </p>
+                {template.modelUnavailable && (
+                  <p role="status">
+                    지정 모델을 사용할 수 없습니다. 현재 모델 또는 허용된 모델을
+                    선택해 적용하세요.
+                  </p>
+                )}
+                {preparing && <p role="status">적용 내용을 확인하는 중…</p>}
+                <details key={template.id} className="template-preview-details">
+                  <summary>적용 내용 자세히 보기</summary>
+                  {template.description && <p>{template.description}</p>}
+                  <label>
+                    적용할 모델
+                    <select
+                      value={d.model}
+                      disabled={busy || disabled || d.outcome !== 'none'}
+                      onChange={(e) =>
+                        change({
+                          model: e.target.value,
+                          preview: null,
+                          signature: '',
+                          confirmed: false,
+                        })
+                      }
+                    >
+                      <option value="">모델 선택</option>
+                      {models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.connectionName} · {m.modelId}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {ready && d.preview && (
+                    <div className="template-preview">
+                      <h4>시스템 프롬프트</h4>
+                      <pre>
+                        {d.preview.settings.systemPrompt ||
+                          '(시스템 프롬프트 없음)'}
+                      </pre>
+                      <h4>적용될 설정</h4>
+                      <dl>
+                        {Object.entries({
+                          ...d.preview.settings,
+                          ...d.preview.settings.generationParameters,
+                        })
+                          .filter(
+                            ([key]) =>
+                              ![
+                                'systemPrompt',
+                                'defaultProviderModelId',
+                                'settingsRevision',
+                                'generationParameters',
+                              ].includes(key),
+                          )
+                          .map(([key, value]) => (
+                            <div key={key}>
+                              <dt>{labels[key] ?? key}</dt>
+                              <dd>
+                                {typeof value === 'boolean'
+                                  ? value
+                                    ? '사용'
+                                    : '사용 안 함'
+                                  : Array.isArray(value)
+                                    ? value.join(', ')
+                                    : typeof value === 'string' ||
+                                        typeof value === 'number'
+                                      ? String(value)
+                                      : ''}
+                              </dd>
+                            </div>
+                          ))}
+                      </dl>
+                    </div>
+                  )}
+                </details>
+                {ready && !!d.preview?.excluded.length && (
+                  <label className="template-exclusions">
+                    <input
+                      type="checkbox"
+                      disabled={busy || disabled}
+                      checked={d.confirmed}
+                      onChange={(e) => change({ confirmed: e.target.checked })}
+                    />
+                    이 모델에서 지원하지 않는 설정을 제외합니다:{' '}
+                    {d.preview.excluded.map((k) => labels[k] ?? k).join(', ')}
+                  </label>
+                )}
+              </>
             )}
           </div>
         </div>
-        <div className="template-inline-preview" hidden={!template}>
-          {!template ? (
-            <p>목록에서 템플릿을 선택하면 적용 내용을 확인할 수 있습니다.</p>
-          ) : (
-            <>
-              <h3>{template.name}</h3>
-              <p>{template.description}</p>
-              {template.modelUnavailable && (
-                <p role="status">
-                  지정 모델을 사용할 수 없습니다. 현재 모델 또는 허용된 모델을
-                  선택해 적용하세요.
-                </p>
-              )}
-              <label>
-                적용할 모델
-                <select
-                  value={d.model}
-                  disabled={busy || disabled || d.outcome !== 'none'}
-                  onChange={(e) =>
-                    change({
-                      model: e.target.value,
-                      preview: null,
-                      signature: '',
-                      confirmed: false,
-                    })
-                  }
-                >
-                  <option value="">모델 선택</option>
-                  {models.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.connectionName} · {m.modelId}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {preparing && <p role="status">적용 내용을 확인하는 중…</p>}
-              {ready && d.preview && (
-                <div className="template-preview">
-                  <pre>
-                    {d.preview.settings.systemPrompt ||
-                      '(시스템 프롬프트 없음)'}
-                  </pre>
-                  <details>
-                    <summary>적용될 설정 상세</summary>
-                    <dl>
-                      {Object.entries({
-                        ...d.preview.settings,
-                        ...d.preview.settings.generationParameters,
-                      })
-                        .filter(
-                          ([key]) =>
-                            ![
-                              'systemPrompt',
-                              'defaultProviderModelId',
-                              'settingsRevision',
-                              'generationParameters',
-                            ].includes(key),
-                        )
-                        .map(([key, value]) => (
-                          <div key={key}>
-                            <dt>{labels[key] ?? key}</dt>
-                            <dd>
-                              {typeof value === 'boolean'
-                                ? value
-                                  ? '사용'
-                                  : '사용 안 함'
-                                : Array.isArray(value)
-                                  ? value.join(', ')
-                                  : typeof value === 'string' ||
-                                      typeof value === 'number'
-                                    ? String(value)
-                                    : ''}
-                            </dd>
-                          </div>
-                        ))}
-                    </dl>
-                  </details>
-                </div>
-              )}
-              {ready && !!d.preview?.excluded.length && (
-                <label className="template-exclusions">
-                  <input
-                    type="checkbox"
-                    disabled={busy || disabled}
-                    checked={d.confirmed}
-                    onChange={(e) => change({ confirmed: e.target.checked })}
-                  />
-                  이 모델에서 지원하지 않는 설정을 제외합니다:{' '}
-                  {d.preview.excluded.map((k) => labels[k] ?? k).join(', ')}
-                </label>
-              )}
-            </>
-          )}
-        </div>
+        {stored.stale && d.outcome === 'none' && (
+          <p role="alert">
+            대화 설정이 변경됐습니다. 미리보기를 확인한 뒤{' '}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                stored.rebase();
+                change({ preview: null, signature: '', confirmed: false });
+                setRetry((v) => v + 1);
+              }}
+            >
+              최신 설정 확인
+            </button>
+            을 누르세요.
+          </p>
+        )}
+        {d.message && (
+          <p role="alert" className="form-error">
+            {d.message}
+          </p>
+        )}
       </div>
-      {stored.stale && d.outcome === 'none' && (
-        <p role="alert">
-          대화 설정이 변경됐습니다. 미리보기를 확인한 뒤{' '}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              stored.rebase();
-              change({ preview: null, signature: '', confirmed: false });
-              setRetry((v) => v + 1);
-            }}
-          >
-            최신 설정 확인
-          </button>
-          을 누르세요.
-        </p>
-      )}
-      {d.message && (
-        <p role="alert" className="form-error">
-          {d.message}
-        </p>
-      )}
       <div className="template-dialog-actions">
         <button type="button" onClick={cancel} disabled={busy}>
           취소

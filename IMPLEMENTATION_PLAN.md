@@ -1,5 +1,31 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-C4D 운영 배포 계약 (2026-11-29, 진행 중)
+
+사용자가 UI-C4를 기존 데이터·설정 유지/사전 백업/사후 검증 조건으로 운영 배포하도록 승인했다. 메인이 baseline82e983795ad2b3ff4cdd665d13eac516385f6723에서 직접 수행한다. 기존 미커밋13파일과 UI-C3E 조사 기록을 보존한다. 선행 기준은 COMPOSER_UX_SPEC C4, TEST_PLAN UI-C4 및 DEPLOYMENT_RUNBOOK UI-C3D다. 로컬 Web42·타입/build/lint·R3 73/비교20 검증을 완료했다.
+
+허용 생성 scripts/deploy-ui-c4.py와 scripts/ui-c4-deployment-browser.mjs. 기존 backup/deploy-ui 공통 함수 및 UI-C3 실제 API smoke를 재사용한다. 허용 수정은 README/DEPLOYMENT_RUNBOOK/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/HANDOFF/TEST_PLAN/COMPOSER_UX_SPEC/WEB_UI_SPEC의 배포 기록과 재사용 smoke의 적용 범위 주석이다. 제품3파일 외 API/DB/migration/의존성/인증/배포 환경 변경 금지. 현재 운영 API c978f24의 이미지·container를 유지하고 Web만 교체한다.
+
+순서: 계약/helper 검사→제품 commit·tracked source/bundle을 승인된 서버 /tmp/modelnaru-ui-deploy-c4-20261129로 직접 전송/hash 검증→제한 Linux Web build→유휴/lock/앱 정지→새 백업 checksum·격리 복구→기존32테이블·설정/키/첨부 보존 대조→ff-only/Web no-deps 교체·API/Gateway 재개→실제 API/UI24 및 배포 Web 모의API93상태→보존/HTTP/TLS/서비스/image 검증→임시 자원 정리·기록 동기화. 각 gate 성공 후 다음 단계로 진행한다. 실패 시 다음 gate를 중지하고 원인을 진단한다.
+
+private 증거 tmp/ui-c4-deploy-20261129/state.json, rollback modelnaru-ui-c4-rollback-web:20261129. 전환 실패는 기존 Web 이미지/서비스를 재개하고 운영 DB를 복원하지 않는다. DB28migration·계정/세션/Provider/템플릿/대화 설정/키/첨부를 보존한다. 사후 사용자 활동 차이가 있으면 근거를 먼저 확인하며 이전 배포의 hash 예외를 재사용하지 않는다. 실제 비밀값은 서버에만 보관하며 임시 시험 사용자/모의 Provider는 종료 시 제거하고 유료 호출은 하지 않는다. GitHub push 없이 승인된 운영 서버로 직접 bundle을 동기화한다. 실기기/실제 관리자 TOTP/외부 Provider 한계는 TEST_PLAN에 기록한다.
+
+## UI-C4 선택창 폭·템플릿 요약 (2026-11-29, 로컬 구현·검증 완료)
+
+기준82e9837/API·Web 운영c978f24. 기존 UI-C3E 조사 문서4개의 미커밋 변경을 보존한다. 메인이 직접 수행하며 COMPOSER_UX_SPEC C4가 UI 계약, DESIGN_SYSTEM이 시각 기준이다. 사용자 승인: 모델/추론/템플릿 최대400px·모바일 양옆 최소12px, 템플릿 제목/짧은 개요만 먼저 표시하고 나머지는 기본 접힘, 적용 버튼 접근 유지. Provider 조사에서는 사용자 제보 ‘DevPass에서 오류 상세를 찾을 수 없음’을 미확인 서비스 제약과 구분해 기록하고 로그인 대기를 종료한다.
+
+허용 제품 수정 apps/web/app/{composer-tools.tsx,chat-template-picker.tsx,styles.css}; 검증 apps/web/test/r3-browser.mjs(기존 회귀 확장); 문서 COMPOSER_UX_SPEC/DESIGN_SYSTEM/WEB_UI_SPEC/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF/README/PROVIDER_CONTRACT_TESTS. API/DB/대화·템플릿 내용/Provider/키/설정 수명·의존성/비교 상세480px·운영 배포 변경 금지. 필요 시 범위 확장 원인을 기록한다.
+
+순서: 계약→폭 수정·Web 타입 검증→템플릿 접기/스크롤·기존 경합/동의/저장 보존 및 Web 타입/시험/lint/build→실제 로컬 Web R3·비교 브라우저(모의API)→문서/diff. 각 gate 확인 후 다음으로 진행한다. 인수:400px 상한/320~1440·짧은 화면의12px 경계, 장문 프롬프트 기본 숨김·키보드 펼침/다른 템플릿 전환 시 접힘, 전체 원문 접근·적용값 불변, 펼쳐도 취소/적용이 화면 안에서 접근 가능, 초안/취소/미지원 동의/지연 미리보기/실패 복구 유지. 실패 시 다음 gate를 멈추고 수정한다. 완료는 로컬 검증이며 운영 반영은 별도 요청 시 수행한다.
+
+완료: 폭 변경 뒤 타입 gate를 통과하고 템플릿 접힘/본문 스크롤을 구현했다. Web42·타입/lint/build/형식 및 R3 73/비교20캡처 디자인 위반0·오류0·운영API요청0 통과. 장문/모바일 끝까지 스크롤 시 footer 좌표 동일과 원문 접근·기존 경합/동의/취소 보존 확인. 원래 데이터/설정·제품API/DB/의존성 변경 없음, 운영c978f24는 유지. 제품3파일·기존R3 harness1개와 문서만 변경했다. Provider 조사 가능한 범위/해결 방법은 PROVIDER_CONTRACT_TESTS UI-C3E에 정리했고 DevPass 사용자 제보에 따라 외부 로그인 대기를 종료했다.
+
+## UI-C3E Provider 오류2건 추가 조사 (2026-11-29, 조사 중)
+
+메인이 현행82e9837/API·Web c978f24를 기준으로 수행한다. 사용자 요청은 이전2건의 정확한 원인·해결 방법 조사이며 추가로 세 선택창의 현재 너비와400px 통일 의견을 확인한다. 선행 근거는 TEST_PLAN UI-C3 진단/UI-C3D, ADMIN_LOGGING_SPEC N13, PROVIDER_CONTRACT_TESTS다. 서버 읽기 전용 DB/로그·코드 경로·공식 공급자 문서·사용자가 로그인한 LLMGateway Activity만 조사한다. 허용 수정은 이 계획/IMPLEMENTATION_STATUS/HANDOFF/TEST_PLAN/PROVIDER_CONTRACT_TESTS의 조사 기록이다. API/Web 코드·데이터·설정·의존성·배포 변경/유료 재현 호출/키·대화 원문 출력 금지.400px는 제안 상태이며 구현하지 않는다.
+
+완료 기준은 사건2건별 앱 증거와 Gateway 상세 코드/실제 Provider를 대조하고 확정/추정/미확정 및 해결책을 분리하는 것이다. Gateway 로그 접근이 없으면 최종 원인을 지어내지 않고 확인된 범위와 필요한 로그를 인계한다. 서버 조회는 완료했으며 외부 LLMGateway 로그인 제어 반환을 기다린다.
+
 ## UI-C3D API/Web 동시 운영 배포 (2026-11-29, 배포·검증 완료)
 
 사용자가 API/Web 함께 배포·기존 데이터/설정 유지·사전 백업·사후 정상 동작 검증을 승인했다. 메인이 직접 수행한다. 운영 baseline98a4fd2ff136c1976c73622c635533b149d6c75d clean,4서비스healthy·여유106.4GiB·진행 작업0·28migration 확인. UI-C3 미커밋 제품12파일·시험8파일·문서12파일을 보존하고 기존 API288/Web42·타입/build/lint·브라우저85상태 증거를 재사용한다.

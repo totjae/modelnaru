@@ -138,6 +138,9 @@ let reasoningSaveFail = false;
 let previewGate = null;
 let failAppliedRead = false;
 let templateConflict = false;
+const longTemplatePrompt =
+  '두 번째 미리보기\n' +
+  '긴 시스템 프롬프트를 생략 없이 확인합니다.\n'.repeat(100);
 let role = 'user',
   starts = 0,
   job,
@@ -388,7 +391,7 @@ const server = createServer(async (req, res) => {
       settings: {
         systemPrompt:
           body.templateId === 'other-template'
-            ? '두 번째 미리보기'
+            ? longTemplatePrompt
             : '템플릿 프롬프트',
         historyMessageLimit: 0,
         contextTokenLimit: 100000,
@@ -711,7 +714,8 @@ try {
     await page.getByRole('region', { name: '모델 검색과 즐겨찾기' }).isHidden(),
   );
   const compactBounds = await reasoningDialog.boundingBox();
-  assert(compactBounds.width <= 360 && compactBounds.height <= 360);
+  assert.equal(compactBounds.width, 400);
+  assert(compactBounds.height <= 360);
   assert.deepEqual(
     await page.locator('.composer').boundingBox(),
     composerBeforePanel,
@@ -764,16 +768,39 @@ try {
     .click();
   await reasoningDialog.waitFor({ state: 'detached' });
   assert.equal(conv.generationParameters.reasoningEffort, 'high');
+  const checkCommonWidth = async (panel) => {
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+    assert(
+      await panel.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.width <= 400 &&
+          r.left >= 11 &&
+          r.right <= innerWidth - 11 &&
+          (innerWidth < 424
+            ? Math.abs(r.width - (innerWidth - 24)) <= 1
+            : true) &&
+          (innerWidth >= 1440 ? Math.abs(r.width - 400) <= 1 : true)
+        );
+      }),
+    );
+  };
   for (const theme of ['light', 'dark']) {
     await page.evaluate((v) => {
       document.documentElement.dataset.theme = v;
     }, theme);
-    for (const width of [320, 1440]) {
+    for (const width of [320, 390, 424, 767, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       await page.locator('.composer .model-picker-trigger').click();
       const modelMenu = page.getByRole('region', {
         name: '모델 검색과 즐겨찾기',
       });
+      await checkCommonWidth(modelMenu);
       await modelMenu
         .getByLabel('모델 검색', { exact: true })
         .fill('unmatched-model');
@@ -787,10 +814,11 @@ try {
           .getAttribute('stroke-width'),
         '1.6',
       );
-      await page.screenshot({
-        path: resolve(output, `model-menu-${theme}-${width}.png`),
-        fullPage: true,
-      });
+      if ([320, 1440].includes(width))
+        await page.screenshot({
+          path: resolve(output, `model-menu-${theme}-${width}.png`),
+          fullPage: true,
+        });
       await modelMenu
         .getByRole('button', { name: '닫기', exact: true })
         .click();
@@ -901,8 +929,9 @@ try {
     await page.evaluate((v) => {
       document.documentElement.dataset.theme = v;
     }, theme);
-    for (const width of [320, 390, 767, 768, 1023, 1024, 1440]) {
+    for (const width of [320, 390, 424, 767, 768, 1023, 1024, 1440]) {
       await page.setViewportSize({ width, height: 1000 });
+      await checkCommonWidth(reasoningDialog);
       assert(
         await reasoningDialog.evaluate(
           (el) => el.scrollWidth <= el.clientWidth + 1,
@@ -1019,6 +1048,7 @@ try {
     ...templates[0],
     id: 'other-template',
     name: '두 번째 템플릿',
+    description: '템플릿 개요를 두 줄로 표시합니다. '.repeat(40),
   });
   let releasePreview;
   previewGate = new Promise((resolve) => {
@@ -1032,7 +1062,7 @@ try {
     exact: true,
   });
   await templatePanel.locator('.template-options button').first().waitFor();
-  assert((await templatePanel.boundingBox()).width <= 308);
+  assert.equal((await templatePanel.boundingBox()).width, 400);
   assert(await templatePanel.locator('.template-inline-preview').isHidden());
   assert.deepEqual(
     await page.locator('.composer').boundingBox(),
@@ -1043,7 +1073,7 @@ try {
       await page.evaluate((value) => {
         document.documentElement.dataset.theme = value;
       }, theme);
-      for (const width of [320, 1440]) {
+      for (const width of [320, 390, 424, 767, 768, 1024, 1440]) {
         await page.setViewportSize({
           width,
           height: width === 320 ? 420 : 1000,
@@ -1054,14 +1084,12 @@ try {
               requestAnimationFrame(() => requestAnimationFrame(done)),
             ),
         );
-        await templatePanel
-          .getByRole('button', { name: '적용', exact: true })
-          .scrollIntoViewIfNeeded();
+        await checkCommonWidth(templatePanel);
         assert(
           await templatePanel.evaluate((el) => {
             const r = el.getBoundingClientRect();
             return (
-              r.width <= 308 &&
+              r.width <= 400 &&
               r.left >= 11 &&
               r.top >= 11 &&
               r.right <= innerWidth - 11 &&
@@ -1092,12 +1120,49 @@ try {
           refreshAbove: true,
           refreshRight: true,
         });
-        await page.screenshot({
-          path: resolve(
-            output,
-            `template-compact-${phase}-${theme}-${width}.png`,
-          ),
-          fullPage: true,
+        if (phase === 'long-expanded') {
+          const beforeScroll = await templatePanel
+            .locator('.template-dialog-actions')
+            .boundingBox();
+          assert(
+            await templatePanel
+              .locator('.template-picker-body')
+              .evaluate((el) => {
+                el.scrollTop = el.scrollHeight;
+                return el.scrollTop > 0;
+              }),
+          );
+          assert.deepEqual(
+            await templatePanel
+              .locator('.template-dialog-actions')
+              .boundingBox(),
+            beforeScroll,
+          );
+        }
+        assert(
+          await templatePanel
+            .locator('.template-dialog-actions')
+            .evaluate((el) => {
+              const r = el.getBoundingClientRect();
+              const hit = document.elementFromPoint(
+                r.right - 16,
+                r.bottom - 16,
+              );
+              return (
+                r.top >= 12 && r.bottom <= innerHeight - 12 && el.contains(hit)
+              );
+            }),
+        );
+        if ([320, 1440].includes(width))
+          await page.screenshot({
+            path: resolve(
+              output,
+              `template-compact-${phase}-${theme}-${width}.png`,
+            ),
+            fullPage: true,
+          });
+        await templatePanel.locator('.template-picker-body').evaluate((el) => {
+          el.scrollTop = 0;
         });
       }
     }
@@ -1124,9 +1189,32 @@ try {
     .click();
   await page
     .locator('.template-preview')
-    .getByText('두 번째 미리보기', { exact: true })
-    .waitFor();
+    .getByText(longTemplatePrompt, { exact: true })
+    .waitFor({ state: 'attached' });
   releasePreview();
+  const previewDetails = templatePanel.locator('.template-preview-details');
+  const previewSummary = previewDetails.locator('summary');
+  assert.equal(await previewDetails.getAttribute('open'), null);
+  assert(await templatePanel.locator('.template-preview pre').isHidden());
+  assert(
+    await templatePanel
+      .locator('.template-overview')
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().height <=
+          parseFloat(getComputedStyle(el).lineHeight) * 2 + 1,
+      ),
+  );
+  await checkTemplateSize('long-collapsed');
+  await previewSummary.focus();
+  await previewSummary.press('Enter');
+  await templatePanel.locator('.template-preview pre').waitFor();
+  assert.equal(
+    await templatePanel.locator('.template-preview pre').textContent(),
+    longTemplatePrompt,
+  );
+  await templatePanel.getByRole('combobox', { name: /적용할 모델/ }).waitFor();
+  await checkTemplateSize('long-expanded');
   assert.equal(
     await page
       .locator('.template-inline-list button[aria-pressed="true"]')
@@ -1144,18 +1232,20 @@ try {
   await page
     .locator('.template-preview')
     .getByText('템플릿 프롬프트', { exact: true })
-    .waitFor();
+    .waitFor({ state: 'attached' });
+  assert.equal(await previewDetails.getAttribute('open'), null);
+  assert(await templatePanel.locator('.template-preview pre').isHidden());
   templates = templates.filter((t) => t.id !== 'other-template');
   await checkTemplateSize('preview');
-  await templatePanel.getByText('적용될 설정 상세', { exact: true }).click();
+  await previewSummary.click();
   await templatePanel.locator('.template-preview dl').waitFor();
-  await templatePanel.getByText('적용될 설정 상세', { exact: true }).click();
+  await previewSummary.click();
 
   await page.screenshot({
     path: resolve(output, 'template-chooser.png'),
     fullPage: true,
   });
-  await page.locator('.template-preview').waitFor();
+  await page.locator('.template-preview').waitFor({ state: 'attached' });
   assert.equal(applyCalls, 0);
   assert.equal(
     await page.getByRole('dialog', { name: '템플릿 선택' }).count(),
@@ -1169,7 +1259,7 @@ try {
   await page
     .getByRole('button', { name: '템플릿 · 미적용', exact: true })
     .click();
-  await page.locator('.template-preview').waitFor();
+  await page.locator('.template-preview').waitFor({ state: 'attached' });
   assert.equal(previewCalls, previewCount);
   await page.getByRole('checkbox').check();
   const footerButtons = await page
@@ -1200,7 +1290,7 @@ try {
   await page
     .getByRole('button', { name: '최신 설정 확인', exact: true })
     .click();
-  await page.locator('.template-preview').waitFor();
+  await page.locator('.template-preview').waitFor({ state: 'attached' });
   await page.locator('.template-exclusions input').check();
   failAppliedRead = true;
   await page.getByRole('button', { name: '적용', exact: true }).click();
@@ -1701,7 +1791,7 @@ try {
     .locator('.template-inline-list button')
     .filter({ hasText: '권한 예외 템플릿' })
     .click();
-  await page.locator('.template-preview').waitFor();
+  await page.locator('.template-preview').waitFor({ state: 'attached' });
   await page.getByRole('button', { name: '적용', exact: true }).click();
   await page
     .getByRole('region', { name: '템플릿 선택' })

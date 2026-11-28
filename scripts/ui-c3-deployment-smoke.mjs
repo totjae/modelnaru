@@ -1,4 +1,4 @@
-// Run only through deploy-ui-c3.py after backup/restore and preservation checks.
+// Run through deploy-ui-c3.py or deploy-ui-c4.py after backup/restore and preservation checks.
 // Uses a temporary user and local mock Provider; never sends a paid Provider request.
 import assert from 'node:assert/strict';
 import { readFile, writeFile, unlink } from 'node:fs/promises';

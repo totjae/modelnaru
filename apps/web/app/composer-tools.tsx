@@ -116,7 +116,7 @@ export function ComposerPanel({
       const right = left + (viewport?.width ?? innerWidth) - 24;
       const bottom = top + (viewport?.height ?? innerHeight) - 24;
       const width = Math.min(
-        kind === 'reasoning' ? 360 : kind === 'template' ? 308 : 480,
+        kind === 'comparison' ? 480 : 400,
         rect.width,
         right - left,
       );

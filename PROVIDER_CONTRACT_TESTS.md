@@ -1,5 +1,26 @@
 # ModelNaru Provider 계약 시험
 
+## UI-C3E 이전 Provider 오류2건 추가 조사 결과 (2026-11-29)
+
+적용/상태: 운영c978f24/기록82e9837을 읽기 전용 조사했다. 직접 실패 원인은 **LLMGateway의 HTTP200 SSE 스트림에서 정상 답변 대신 오류 이벤트를 받은 것**이며 앱이 CHAT_PROVIDER_UPSTREAM_ERROR로 변환했다. 하위 Provider/Gateway가 그 이벤트를 만든 정확한 이유는 코드·문구가 보관되지 않아 미확정이다. 코드 검토·서버 DB 대조는 완료했고, 사용자는 DevPass 화면에서 오류 조회 항목을 찾을 수 없다고 알려 외부 로그인 대기를 종료했다. 이는 사용자 계정에서 관찰한 접근 한계이며 DevPass 전체의 공식 기능 부재로 단정하지 않는다.
+
+| 사건 | 전송 시각(UTC,2026-11-28) | 수신/분류 | 같은 설정 재생성 |
+| --- | --- | --- | --- |
+| 1 | 14:57:30.748 | 3147ms·658bytes·첫SSE오류·event_validation/UPSTREAM_ERROR_EVENT | 14:57:56.051→14:58:23.156 완료 |
+| 2 | 14:59:56.786 | 4462ms·658bytes·첫SSE오류·동일분류 | 15:00:05.354→15:00:51.027 완료 |
+
+두 건 모두 gemini-4-neon/maxOutputTokens8192, reasoning override 없음/출력 필드 명시 없음, 저장 출력0bytes/usage null. 실패-재생성 각각 같은 대화·부모 메시지·모델·전체 request_parameters·reasoning snapshot임을 SQL로 확인했다(TEST_PLAN UI-C3E). 이는 동일 설정으로 성공 가능하다는 증거이며 Gateway 내부 라우팅·실제 upstream 요청 byte의 동일성은 입증하지 않는다. 출력 한도 도달이면 기존 코드는 CHAT_OUTPUT_LIMIT, 앱 timeout이면 CHAT_PROVIDER_TIMEOUT으로 분류하므로 이번에 그 경로가 실행된 것은 아니다. Provider 내부 오류가 토큰/요청값/제한과 관련 없는지까지는 알 수 없다. usage null을0비용으로 해석하지 않는다.
+
+진단 한계는 chat-streaming.ts가 error/type=error를 onRawEvent보다 먼저 거부하며 request-trace.service.ts가 메모리 Map에만 보관하는 데 있다. ADMIN_LOGGING_SPEC N13은 원문/error문구·임의header 제외를 명시한다. 현재API는UTC16:01:08에 교체됐고DB trace table도 없다. 따라서 과거 오류 원문은 현재 앱 화면/DB로 복구할 수 없다. 공통 에러 이름만으로503/429/과부하/토큰 부족/과금·키 오류 중 하나를 확정하지 않는다.
+
+해결 방법은 증거 수준에 따라 구분한다.
+
+1. 즉시 우회: 답변이 생성되지 않은 해당 요청은 사용자가 재생성을 선택해 복구할 수 있었음이 실제 기록으로 확인됐다. 반복 실패하면 사용 가능한 다른 모델로 작업을 이어가되, 자동 무한 재시도/요금 없는 재시도로 간주하지 않는다. 임의의 추론값·최대 토큰 조정은 이번2건의 확정 해결책이 아니다.
+2. 사건의 정확한 해결: LLMGateway/DevPass 지원 경로에 위UTC 시각·gemini-4-neon·스트리밍·첫오류/각658bytes를 제시해 request ID, error.code/type/message의 비밀값 제거본, 실제Provider/내부모델/재시도 경로를 확인한다. 429/용량이면 대기·전송량 조정, 인증/과금이면 해당 공급자 계정 조치,400파라미터면 지목된 필드 수정,5xx/라우팅이면 공급자 장애/라우팅 복구처럼 **확인된 코드에 맞춰** 조치한다. 메시지를 대신 보내지는 않았다.
+3. 재발 진단 개선 제안(미구현): 원문 전체를 로그에 남기는 대신 공통 실패 지점에서 안전하게 분류한 오류 code/type/status와 검증된 request ID를 job에 연결해 기록한다. 원문 문구/응답 body/키·프롬프트는 기존 보호를 유지하며 길이·허용값·마스킹 계약과 실패 fixture 검증부터 정한다. ADMIN_LOGGING_SPEC의 현행 계약을 갱신하기 전 임의 로그 확대를 하지 않는다. 이 개선은 과거2건을 소급 복원하지 못한다.
+
+공식 근거(2026-11-29 확인): [Activity](https://docs.llmgateway.io/learn/activity)는 일반 대시보드의 실제Provider/모델·라우팅·요청별 상태 확인 경로를 설명한다. [MCP 문서](https://docs.llmgateway.io/developers/mcp)의 읽기 도구는 계정·집계 사용량/분류이며 요청별 과거 error payload 조회 도구는 명시되지 않는다. 같은 문서는 DevPass에서 provider 접두사 지정 없이 canonical model ID를 쓰고 Gateway가Provider를 선택한다고 안내하므로 Provider 고정으로 해결하라는 방안은 제안하지 않는다. 미결정/미확정은 실제 upstream 오류 코드와 해당 공급자 조치이며, 추가 원문 증거 없이는 더 좁혀 확정할 수 없다. 유료 재현/운영 변경 없음.
+
 ## UI-C3 직접 추론 문자열·출력 필드 (2026-11-29, 로컬 검증 완료)
 
 계약 원장은 AI_INTEGRATION_SPEC UI-C3다. 기존 chat-reasoning/provider-parameter-policy 시험에서 OpenAI/Gemini/Anthropic 직접 문자열 우선 전송·원문/1~64자·모드 검증, 기본 enum 유지, maxOutputTokens의 auto/명시 출력 필드/구형 fallback/중복 필드 없음·미지원 protocol 거부를 확인했다. 전체 API288통과/기존 DB17skip, 브라우저 비교 A/B와 재생성 요청 내용 검증을 통과했다. API/프로바이더 등록 정책 자체는 유지하며 실제 키로 외부 모델 지원값을 인증한 것은 아니다. 결과/오류 원인 조사·환경 제한은 TEST_PLAN UI-C3를 따른다.

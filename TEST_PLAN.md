@@ -1,5 +1,27 @@
 # ModelNaru 시험 계획·결과
 
+## UI-C4 선택창·템플릿 검증 (2026-11-29, 로컬 완료)
+
+대상:82e9837 이후 composer-tools.tsx/chat-template-picker.tsx/styles.css와 기존 R3 harness 변경. UI-C3E 조사 문서4개는 시작 시 미커밋이었으며 보존했다. 기준은 COMPOSER_UX_SPEC C4. 폭 수정→Web typecheck 통과 후 템플릿 구현→Web42/타입/범위 ESLint/Prettier/build→브라우저 gate 순서로 진행했다. API/DB/의존성·실데이터·운영 배포 변경 없음.
+
+- 모델/추론/템플릿 최대400px, 양옆 최소12px을 light/dark 및320/390/424/767/768/1024/1440폭에서 검사했다(추론은1023도 포함).320/390은viewport−24px, 충분한 데스크톱은 정확히400px, 작성창 폭/visualViewport clamp와 우측 배치 보존. 비교 상세480px는 유지했다.
+- 템플릿에100줄 시스템 프롬프트와40회 반복 장문 설명을 넣어 제목·두 줄 개요/기본 접힘, Enter로 상세 펼침, 전문 textContent 동일, 다른 템플릿 전환/재진입 접힘을 확인했다. 320×420 포함 각 폭에서 본문 scrollTop이 실제로 증가하며 끝까지 스크롤돼도 footer 좌표 동일·화면 안의 취소/적용에 hit-test 성공. 창/작성창 높이 밀림 없음, 새로고침 위치 유지.
+- 기존 지연 미리보기 경합·모델 사용 불가·미지원 제외 동의·초안/취소·설정 충돌/새로고침·적용 후 조회 실패 복구 및 실제 적용2회 조건을 유지했다. prompt를 자르거나 API 입력/저장 의미를 바꾸지 않았다.
+- R3 최종73캡처/디자인73상태, 비교20캡처/디자인20상태, 합계93상태 위반0·pageerror0·external0·productionApiRequests0. 실제 로컬 빌드 Web와 loopback 모의API이며 운영 기능/외부 유료 Provider 검증이 아니다.
+- 초기 R3에서 개요 line-height normal을 숫자로 비교하는 검사가 실패했다. 개요의 줄 높이를1.5로 명시해 두 줄 높이/가독성 기준을 고정한 뒤 재빌드했다. 다음 실행의 기존 label 문자열 exact 매칭은 select option 텍스트 때문에 실패해 combobox 역할/이름으로 보완했다. 인수 기준을 삭제/완화하지 않고 최종 전체 R3를 통과했다. 추가로 모든 시험 폭에서 장문 끝 스크롤/고정 footer를 확인했다.
+
+증거: tmp/ui-c4-checks/r3 및 comparison의 result.json/design-audit.json/주요PNG, 원본 tmp/r3-browser(73)/tmp/comparison-browser(20). 두 번째 검사 실패는 tmp/ui-c4-checks/attempt-2에 보존. 제품 diff/문서 링크·형식 검사 완료. Web42·타입/build/lint 통과; 새 단위시험/의존성을 추가하지 않았다. 미검증: 실기기 Safari/Android 소프트키보드·스크린리더 및 운영 배포. 변경된 제품 동작의 필요한 로컬 검증은 완료했다.
+
+## UI-C3E 서버 추가 조사 (2026-11-29, Gateway 상세 대기)
+
+운영 서버 SSH 읽기 전용으로 UTC14:55~15:20의 llm-gateway chat_jobs/messages 메타데이터10건을 확인했다. 대상2건(14:57:30.685731,14:59:56.756335 생성)은 gemini-4-neon/maxOutputTokens8192·reasoning override 없음, checkpoint0bytes·usage null의 CHAT_PROVIDER_UPSTREAM_ERROR다. 직후14:57:56.051346→14:58:23.156283 및15:00:05.354337→15:00:51.027585의 regenerate는 completed다. 각 실패/재생성은 같은 대화·부모 메시지·모델·전체 request_parameters·reasoning snapshot임을 SQL boolean으로 비교했다. 이 사실은 동일 설정으로 성공할 수 있음을 뜻하며 Gateway 라우팅/요청 전체 byte까지 동일했다는 증거는 아니다. 후속4실패 중2건은xhigh,2건은override없음으로 최초2건과 구분한다. usage null은 무료/무과금 증거로 해석하지 않는다.
+
+코드 chat-streaming.ts는 event.error/type=error를 발견하면 onRawEvent 호출 이전에 공통 오류를 던진다. request-trace.service.ts는 rawEvents를 process Map에만 보관하며 DB trace table은 없다. 현재API startedAt=2026-11-28T16:01:08.588988369Z, 로그 json-file/max-size10m/max-file3 확인. 따라서 현재 앱 재시작 후 화면으로 과거 raw trace를 되살릴 수 없고, 실패 이벤트 자체도 원래 저장되지 않았다. ADMIN_LOGGING_SPEC N13의 원문 제외 계약에 따른 진단 한계다.
+
+외부 브라우저 로그인 세션이 없어 사용자 승인으로 LLMGateway 로그인 화면에 제어를 전달했다. 반환 전에는 CUA를 조작하지 않는다. 공식 Activity는 요청별 실제Provider/모델/라우팅/오류 상태를 보여주므로 해당2건의 세부 error code/message·실제Provider·request ID 대조가 남아 있다(https://docs.llmgateway.io/learn/activity). 공식 MCP의 읽기 도구는 계정/집계 사용량·분류이며 문서상 개별 과거 오류 payload 조회는 제공되지 않는다(https://docs.llmgateway.io/developers/mcp). 이 제한을 우회해 키를 추출하거나 추측 endpoint를 호출하지 않았다.
+
+현재 너비(코드 확인): 모델 선택은768px 이상 최대440px/모바일viewport−24px, 추론최대360px, 템플릿최대308px. 후자2개는 작성창너비와visual viewport−24px 중 작은 값으로 제한한다. 사용자의400px 통일 질문에는 desktop최대400px와 모바일12px 양옆 여백을 권장했으며 제품 변경·재배포는 수행하지 않았다. 신규 기능 변경이 없어 build/전체 시험은 재실행하지 않았다.
+
 ## UI-C3D API/Web 운영 배포 검증 (2026-11-29 완료)
 
 대상: 승인된 mihoservice_server의 제품 `c978f249d1c471b0c07122e5c3b9b94812ebffcd`, 이전 Git98a4fd2/Web9713b45/API850263c. 계약은 IMPLEMENTATION_PLAN UI-C3D. 제품12파일·시험8파일의 기존 로컬 API288/Web42·타입/build/lint/형식·85상태 결과를 보존하고, helper Python/Node 구문·JS ESLint/Prettier·diff 검사를 수행했다. build→백업/복구→전환→실제 smoke→배포 자산 회귀→보존/정리 각 gate 통과 후 다음으로 진행했다.
