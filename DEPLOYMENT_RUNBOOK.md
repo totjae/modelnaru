@@ -1,5 +1,37 @@
 # ModelNaru 배포 실행서
 
+## UI-C4D Web 운영 배포 완료 (2026-11-29)
+
+Web `8cf035dc4215044fb3c72c45704b598a8a2cbc2e` 반영, API c978f24 image/container 유지. 범위·gate는 IMPLEMENTATION_PLAN UI-C4D, 결과/한계는 TEST_PLAN UI-C4D를 따른다. 기존 데이터/계정/세션/설정/키/첨부/28migration을 보존했다. 일반 설치/운영 명령은 변경하지 않았다.
+
+서버 /home/totquf4171/modelnaru-git, 백업 data/backups/backup-20261128T165101Z-90b87ff5, private 증거 tmp/ui-c4-deploy-20261129. 새 Web image modelnaru-ui-c4-web:8cf035dc4215, rollback modelnaru-ui-c4-rollback-web:20261129, 실행 태그 modelnaru-git-web. 백업/rollback/증거를 보존하고 전송 /tmp/modelnaru-ui-deploy-c4-20261129와 시험 임시 자원은 정리했다.
+
+다음은 완료한 one-off 기록이며 그대로 재실행하지 않는다. baseline82e9837 clean/유휴/healthy·SSH/Docker 권한·tracked source/bundle SHA256 일치를 확인했다. 서버 저장소에서 다음 명령을 각각 성공한 뒤 순서대로 실행했다. deploy는 새 백업/격리복구·전환 전32테이블 보존 검증을 통과해야 Web을 교체한다.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-c4-20261129/release/scripts/deploy-ui-c4.py build 8cf035dc4215044fb3c72c45704b598a8a2cbc2e
+python3 /tmp/modelnaru-ui-deploy-c4-20261129/release/scripts/deploy-ui-c4.py deploy 8cf035dc4215044fb3c72c45704b598a8a2cbc2e
+python3 /tmp/modelnaru-ui-deploy-c4-20261129/release/scripts/deploy-ui-c4.py smoke 8cf035dc4215044fb3c72c45704b598a8a2cbc2e
+```
+
+smoke는 기존 UI-C3 API helper를 임시 계정·mock 전용으로 재사용한다. private fixture 준비 후 로컬 저장소의 설치된 Node/Playwright Edge·SSH로 다음 브라우저를 실행했다. 실제 smoke 성공 뒤 배포 자산 회귀를 수행했다.
+
+```powershell
+$env:MODELNARU_BROWSER_MODULE='C:/Users/Jae/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'
+node scripts/ui-c4-deployment-browser.mjs
+$env:MODELNARU_WEB_ORIGIN='https://chat.mihoservice.xyz'
+node apps/web/test/r3-browser.mjs
+node apps/web/test/comparison-browser.mjs
+```
+
+공개HTTPS/브라우저 결과·audit JSON을 private 증거 폴더에 전송한 뒤 서버에서 아래 최종 verify를 실행했다. 중요8테이블/파일/API·DB container·migration·실행 image/4서비스·HTTP/TLS 대조 통과.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-c4-20261129/release/scripts/deploy-ui-c4.py verify 8cf035dc4215044fb3c72c45704b598a8a2cbc2e
+```
+
+제품 이후 문서 기록만 승인된 서버에 직접 Git bundle/ff-only 동기화, GitHub push 없음. 새 배포에는 새 baseline/백업/검증 계약이 필요하다. 복구 필요 시 private state의 기존Web image와 rollback 태그를 확인해 Web만 no-deps로 되돌리고 health/HTTPS를 재검증한다. API/DB는 그대로 두며 운영 DB를 백업으로 덮어쓰지 않는다.
+
 ## UI-C3D API/Web 운영 배포 완료 (2026-11-29)
 
 승인 범위/순차 gate는 IMPLEMENTATION_PLAN UI-C3D, 보존·검증·실패 경과/한계는 TEST_PLAN UI-C3D를 따른다. API/Web 제품 `c978f249d1c471b0c07122e5c3b9b94812ebffcd` 동시 배포 완료. 기존28migration/DB container/계정/설정/키/첨부 유지. 일반 설치/운영 명령은 변경하지 않았다.

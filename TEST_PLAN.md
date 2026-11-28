@@ -1,5 +1,20 @@
 # ModelNaru 시험 계획·결과
 
+## UI-C4D 운영 배포 검증 (2026-11-29 완료)
+
+대상: Web8cf035dc4215044fb3c72c45704b598a8a2cbc2e/API 기존c978f24. 사용자 배포 승인 및 IMPLEMENTATION_PLAN UI-C4D 계약에 따라 메인이 각 gate 성공 후 진행했다. baseline82e9837 clean/4서비스healthy/여유105.5GiB/진행작업0/28migration. 초기 단순 읽기 전용 SQL은 잘못된 table 이름으로 실패했고 기존 backup.ACTIVE_SQL로 정확히 재확인했다. 제품/설정 변경이나 검증 기준 완화는 없었다.
+
+- 배포 helper Python 구문·브라우저 JS 구문/ESLint/Prettier, diff 검사 통과. tracked405항목 소스에 runtime 설정·비밀·데이터 없음 확인 후 직접 전송, tar/bundle SHA256 일치. 제한 Linux Web build 성공 중 기존 운영 유지. 원래 migration28개와 의미 일치 후 빌드 source에 기존 byte를 적용해 체크섬 호환 보존.
+- 유휴/maintenance lock/앱 정지 후 `backup-20261128T165101Z-90b87ff5` 생성. checksum 및 network none 별도 PostgreSQL 복원33테이블/키 복호화/ready 첨부6 검증 통과. 이전 백업은 삭제하지 않았다. 전환 전32테이블 전체행 hash·설정/키/runtime 보호파일6·첨부6 동일. ff-only 및 Web no-deps 교체 뒤 기존 API/Gateway 재개, 실제 DB에 migration/복원/초기화 없음.
+- 실제 HTTPS/API는 임시 사용자·로컬 mock Provider만 사용했다. 로그인/보안cookie·미인증401, 생성/재생성/비교/수정·삭제/검색·내보내기/출처, 직접effort와 출력필드 wire·저장·잘못된 입력400·기본값 보존 통과. mock5회·유료0회. UI 브라우저 완료 이후 시험 사용자/Provider/대화·사용량 및 자격증명 제거, 감사 로그 유지.
+- 실제 사용자UI24캡처/디자인24상태: light/dark·320/1440 및 설정/비교1024, 모델 필터/복사/수정 취소·추론문자열/설정 저장·다시읽기/원복/재진입·비교/템플릿 우측배치/재생성 오른쪽 그룹. 세 선택창 최대400px 확인. pageerror0·외부요청0.
+- 배포 자산에 loopback 모의API를 연결한 R3 73/비교20캡처/디자인93상태 위반0·pageerror0·external0·운영API요청0.320~1440 및320×420, 모델/추론/템플릿400px 상한·모바일12px 여백, 템플릿100줄 prompt/장문 설명 기본 접힘·키보드 펼침·다른선택 접힘·전문동일·각 폭에서 끝까지 스크롤해도 footer좌표 동일/버튼hit-test, 기존 동의/경합/취소/적용/실패복구 회귀 통과. desktop 접힌템플릿/mobile 펼친상세 끝 화면도 직접 확인했다.
+- 공개HTTPS 및 내부TLS 각각6조건: /·/admin/login·live/ready200, 보호API2개401. 최종 중요8테이블·보호파일/첨부·API image/container·DB container·28migration 동일, 새로운 Web image 일치/4서비스healthy. 배포 후 API117/Web5로그에서 미처리·치명·framework 예외0. 임시 builder/restore/smoke container 및 browser-fixture 없음.
+
+서버 근거: tmp/ui-c4-deploy-20261129/{state.json,post-deploy-check.json,browser-result.json,real-ui-design-audit.json,r3-result.json,r3-design-audit.json,comparison-result.json,comparison-design-audit.json,public-http.json}. 로컬 근거: tmp/ui-c4-deployment-browser, tmp/r3-browser-deployed, tmp/comparison-browser-deployed, tmp/ui-c4-package-20261129. 백업/rollback 보존, 전송 /tmp/modelnaru-ui-deploy-c4-20261129는 검증 후 정리. 이번 배포에서 사용자 활동에 따른 hash 예외는 필요하지 않았다.
+
+한계: 실제 관리자 자격증명/TOTP 성공 로그인, 외부 유료 Provider의 응답/과거 Gateway 오류 해결, 실기기 Safari/Android 키보드·스크린리더는 검증하지 않았다. API 기능 검증은 실제 운영API와 별도 mock을 사용했고, 장문 템플릿 인수는 실제 배포Web+모의API였다. 운영 기존 템플릿/대화 내용은 변경하지 않았다. 제품 이후 문서만 동기화하며 새 제품 build는 하지 않는다.
+
 ## UI-C4 선택창·템플릿 검증 (2026-11-29, 로컬 완료)
 
 대상:82e9837 이후 composer-tools.tsx/chat-template-picker.tsx/styles.css와 기존 R3 harness 변경. UI-C3E 조사 문서4개는 시작 시 미커밋이었으며 보존했다. 기준은 COMPOSER_UX_SPEC C4. 폭 수정→Web typecheck 통과 후 템플릿 구현→Web42/타입/범위 ESLint/Prettier/build→브라우저 gate 순서로 진행했다. API/DB/의존성·실데이터·운영 배포 변경 없음.

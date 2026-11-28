@@ -1,6 +1,6 @@
 # ModelNaru 새 버전 실행 계획
 
-## UI-C4D 운영 배포 계약 (2026-11-29, 진행 중)
+## UI-C4D 운영 배포 계약 (2026-11-29, 배포·검증 완료)
 
 사용자가 UI-C4를 기존 데이터·설정 유지/사전 백업/사후 검증 조건으로 운영 배포하도록 승인했다. 메인이 baseline82e983795ad2b3ff4cdd665d13eac516385f6723에서 직접 수행한다. 기존 미커밋13파일과 UI-C3E 조사 기록을 보존한다. 선행 기준은 COMPOSER_UX_SPEC C4, TEST_PLAN UI-C4 및 DEPLOYMENT_RUNBOOK UI-C3D다. 로컬 Web42·타입/build/lint·R3 73/비교20 검증을 완료했다.
 
@@ -9,6 +9,8 @@
 순서: 계약/helper 검사→제품 commit·tracked source/bundle을 승인된 서버 /tmp/modelnaru-ui-deploy-c4-20261129로 직접 전송/hash 검증→제한 Linux Web build→유휴/lock/앱 정지→새 백업 checksum·격리 복구→기존32테이블·설정/키/첨부 보존 대조→ff-only/Web no-deps 교체·API/Gateway 재개→실제 API/UI24 및 배포 Web 모의API93상태→보존/HTTP/TLS/서비스/image 검증→임시 자원 정리·기록 동기화. 각 gate 성공 후 다음 단계로 진행한다. 실패 시 다음 gate를 중지하고 원인을 진단한다.
 
 private 증거 tmp/ui-c4-deploy-20261129/state.json, rollback modelnaru-ui-c4-rollback-web:20261129. 전환 실패는 기존 Web 이미지/서비스를 재개하고 운영 DB를 복원하지 않는다. DB28migration·계정/세션/Provider/템플릿/대화 설정/키/첨부를 보존한다. 사후 사용자 활동 차이가 있으면 근거를 먼저 확인하며 이전 배포의 hash 예외를 재사용하지 않는다. 실제 비밀값은 서버에만 보관하며 임시 시험 사용자/모의 Provider는 종료 시 제거하고 유료 호출은 하지 않는다. GitHub push 없이 승인된 운영 서버로 직접 bundle을 동기화한다. 실기기/실제 관리자 TOTP/외부 Provider 한계는 TEST_PLAN에 기록한다.
+
+완료: Web8cf035d 반영/API c978f24 유지, 새 backup-20261128T165101Z-90b87ff5/격리복구·보존/실제API mock5·실제UI24+배포자산93상태/HTTPS·4서비스 검증 통과. 원래32테이블·사후중요8테이블·보호파일/첨부/API·DB container/28migration 동일. 임시 source/fixture/container 정리, 백업/rollback/증거 보존. 제품 이후 문서만 직접 bundle로 동기화했다. 상세 결과/한계는 TEST_PLAN UI-C4D.
 
 ## UI-C4 선택창 폭·템플릿 요약 (2026-11-29, 로컬 구현·검증 완료)
 

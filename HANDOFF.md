@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-C4D 운영 배포 완료 (2026-11-29)
+
+사용자 요청한400px 통일/템플릿 제목·개요/기본접힘·고정버튼을 Web8cf035dc4215044fb3c72c45704b598a8a2cbc2e로 운영 반영했다. API c978f24 이미지·container 유지. 현재 원장은 IMPLEMENTATION_STATUS UI-C4D, 검증은 TEST_PLAN UI-C4D, 실행/복구는 DEPLOYMENT_RUNBOOK UI-C4D다. 다음은 사용자 피드백이며 추가 자동 재배포/실DB복원/유료Provider 재현은 하지 않는다.
+
+새 backup-20261128T165101Z-90b87ff5/격리복구33테이블·credential·첨부6 및 기존32테이블 전환 전 보존, 사후중요8테이블/보호파일6/첨부6/API·DB container/28migration 일치.4서비스healthy, 실제API mock5/유료0·실제UI24+배포자산93상태 위반0·HTTP/TLS 통과. source·시험자원은 정리했으며 서버 tmp/ui-c4-deploy-20261129/state.json 및 증거/백업/rollback 보존. deploy-ui-c4.py는 baseline82e9837·정리한 source를 전제로 하는 일회용 기록이므로 그대로 재실행하지 않는다. 제품 이후 문서만 bundle/ff-only 동기화했다.
+
+GitHub 전송 제한과 DevPass 오류 상세 증거 부재는 유지한다. Provider 원래2건의 SSE 오류/동일 설정 재생성 성공은 확인했지만 하위 원인은 미확정(PROVIDER_CONTRACT_TESTS UI-C3E). 외부 브라우저 제어 반환 대기는 이미 종료됐으며 로그인 재요청하지 않는다. 아래 미커밋/미배포/로그인 대기 표현은 당시 이력이다.
+
 ## 최신 UI-C4 완료·Provider 세부원인 미확정 (2026-11-29)
 
 사용자의 세 선택창400px/모바일12px 여백·템플릿 제목/개요+기본 접힘/버튼 접근 요청을 로컬 구현·검증했다. 기준은 COMPOSER_UX_SPEC C4, 범위/순서는 IMPLEMENTATION_PLAN UI-C4, 결과는 IMPLEMENTATION_STATUS/TEST_PLAN UI-C4다. 제품은 composer-tools.tsx/chat-template-picker.tsx/styles.css3개, 검증은 기존R3 harness만 수정. 원래 UI-C3E 조사 문서 변경을 보존했다. 아직 미커밋이며 운영API/Web c978f24·DB/설정/키/첨부는 그대로다.

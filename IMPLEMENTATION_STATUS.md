@@ -1,5 +1,13 @@
 # 구현 진행 현황
 
+## UI-C4D 운영 배포·검증 완료 (2026-11-29)
+
+Web 제품 `8cf035dc4215044fb3c72c45704b598a8a2cbc2e` 운영 반영 완료. 모델/추론/템플릿 최대400px·모바일 양옆 최소12px, 템플릿 제목/개요+기본 접힘 및 본문 스크롤/버튼 고정을 배포 화면에서 확인했다. API는 기존c978f24 이미지·container를 유지했다. 원장은 COMPOSER_UX_SPEC C4, 실행·복구는 DEPLOYMENT_RUNBOOK UI-C4D다.
+
+사전 `backup-20261128T165101Z-90b87ff5` checksum·격리복구33테이블/credential 복호화/첨부6 검증 통과. 전환 전32테이블 전체행, 사후 중요8테이블, 보호파일6·첨부6 hash/API·PostgreSQL container/28migration 동일.4서비스healthy, 외부HTTPS6/내부TLS6, API/Web 미처리·치명·framework 예외0. 실제 API mock5/유료0, 임시 계정/Provider·자격증명 제거. 실제UI24+배포자산R3 73/비교20=117상태 디자인 위반0/pageerror0, fixture 운영API요청0. 기존 로컬 Web42·타입/build/lint 결과도 유지했다.
+
+전송 source·builder/restore/smoke 임시 자원은 정리하고 백업/rollback/증거는 서버에 보존했다. 제품 이후 문서 기록만 직접 bundle/ff-only 동기화한다. Provider 과거 오류의 하위 원인은 이번 UI 배포와 별개로 미확정이며 PROVIDER_CONTRACT_TESTS UI-C3E의 근거/해결 방법을 따른다. 아래 로컬 미반영 문구는 이전 시점 기록이다.
+
 ## UI-C4 선택창400px·템플릿 요약 완료 (2026-11-29, 로컬 검증·운영 미반영)
 
 모델/일반 추론/템플릿 선택을 최대400px·모바일 양옆 최소12px로 통일했다. 템플릿은 제목/최대2줄 개요만 기본 표시하고 전체 설명·모델 선택·시스템 프롬프트·설정은 네이티브 details에 접었다. 헤더/취소·적용은 유지하고 본문만 스크롤해 장문이 버튼을 밀어내지 않는다. 원문/저장/previewToken·revision·미지원 동의·취소/초안 계약은 유지했다. 원장은 COMPOSER_UX_SPEC C4.
