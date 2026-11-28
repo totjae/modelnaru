@@ -1,5 +1,22 @@
 # ModelNaru 시험 계획·결과
 
+## UI-C2 작은 설정 패널 검증 (2026-11-28)
+
+로컬 baseline1a97c35 이후 UI 변경. 기존 설정/초안/요청 계약을 유지하며 실제 Next build와 Edge/loopback fixture로 검사했다. 운영 Web/API·실제 계정/DB·유료 Provider에 연결하지 않았다. 추론 단계 타입/build/R3 통과 후 템플릿, 템플릿 보완/재검증 후 비교 구현에 착수했다.
+
+| 검사 | 결과 | 주요 조건 |
+| --- | --- | --- |
+| Web 단위·정적 검사 | 10파일41시험·typecheck·Next build·변경 범위 ESLint/Prettier 통과 | 의존성/기대값/테스트 skip 변경 없음 |
+| R3 | 59캡처/디자인59상태 위반0 | 추론360px/초기 높이360px 이내·작성창 좌표 유지·외부 클릭 초안 보존·모델 메뉴 닫힘·추론 저장 실패; 템플릿 선택 전 빈 영역 없음/440px·320×420/1440×1000 두테마 경계 내 배치·상세 펼침·제외 동의·지연 미리보기 경합/409/적용 후 조회 실패 |
+| 비교 | 19캡처/디자인19상태 위반0 | 360×600 상세 높이240px 이상·입력창 좌표 유지·큰 화면 A/B 요약 위 배치/480px 이내·파라미터 접기/복원·A/B 격리·일반 기본값 보존·같은 key 응답 불명 복구·전송/결과 |
+| N10 | 56캡처/디자인56상태 위반0 | 기존 채팅·모델 선택/필터·양쪽 패널·긴 모델/제목/첨부·320~2560px·200% 확대 상당 reflow·키보드 viewport·전송/취소 회귀 |
+
+합계134캡처/디자인134상태, pageerror/외부요청0. 결과는 tmp/r3-browser, tmp/comparison-browser, tmp/ui-feedback/n10의 result.json·design-audit.json. 대표 추론/템플릿/비교 라이트·다크 화면을 육안 확인했다. 최종 비교 데스크톱 anchor 보완 후 같은19상태 검사를 다시 통과했고 변경과 무관한 N10/R3 성공 결과는 유지했다.
+
+검사 과정의 발견/보완: 첫 기본 권한 Web build는 Windows standalone symlink EPERM으로 실패했고 동일 명령을 허용 권한에서 재실행해 통과했다. 제품/설정/패키지 변경으로 우회하지 않았다. 시각 검토에서 템플릿 기본 입력 스타일과 sticky 하단 버튼 겹침을 발견해 공통 토큰·정상 흐름 하단으로 수정한 뒤 R3 재검증했다. 새 작은 패널과 모델 메뉴 동시 열림은 assertion 실패로 재현했고 모델 메뉴의 외부 pointerdown 닫기로 해결했다. 비교 화면 크기 변경 직후 기존1000px 높이의 좌표를 읽는 검사 경합은 visualViewport 반영과 두 frame 대기 후 측정하도록 보완했으며 레이아웃 기대값을 완화하지 않았다. 실패 캡처가 남아 있을 수 있으므로 최신 result/종료코드를 판정 기준으로 사용한다.
+
+미검증/추가 인수: 실제 iOS Safari·Android 키보드 열린 상태의 visualViewport offset/회전, NVDA/VoiceOver/TalkBack의 focus/읽기 순서, 수십 개 실제 템플릿과 매우 긴 프롬프트에서 검색/내부 스크롤 사용성. 자동 viewport/reflow 검사는 실기기 입력기 검증과 구분한다. 실제 모델별 Provider 수용값/유료 생성은 재실행하지 않았다. 운영 재배포는 별도 요청 시 사전 백업 및 배포된 자산으로 다시 검증한다.
+
 ## UI-CD 운영 배포·사후 검증 완료 (2026-11-28)
 
 대상은 mihoservice_server /home/totquf4171/modelnaru-git, 공개 https://chat.mihoservice.xyz. baseline72cbc2b→Web 제품b516bea38f9220675abb980eb995617e99127215. API/DB/migration/패키지·설정 변경 없음. 사전 로컬 Web41·타입·빌드·범위 lint/형식 및 UI-C/A2 회귀를 확인하고 서버 Linux Web build를 통과했다. build→백업/격리복구·deploy→smoke·브라우저→verify 순서로 진행했다.

@@ -1,5 +1,12 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { ChatIcon } from './chat-icons';
 
 export interface ToolDraft<T = unknown> {
   value: T;
@@ -87,14 +94,78 @@ export function ComposerPanel({
   onCollapse,
   children,
   disabled = false,
+  kind,
 }: {
   id: string;
   label: string;
   onCollapse: () => void;
   children: ReactNode;
   disabled?: boolean;
+  kind?: 'reasoning' | 'template' | 'comparison';
 }) {
   const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    const composer = panel?.closest('.chat-main')?.querySelector('.composer');
+    if (!kind || !panel || !composer) return;
+    const viewport = window.visualViewport;
+    const position = () => {
+      const rect = composer.getBoundingClientRect();
+      const top = (viewport?.offsetTop ?? 0) + 12;
+      const left = (viewport?.offsetLeft ?? 0) + 12;
+      const right = left + (viewport?.width ?? innerWidth) - 24;
+      const bottom = top + (viewport?.height ?? innerHeight) - 24;
+      const width = Math.min(
+        kind === 'reasoning' ? 360 : kind === 'template' ? 440 : 480,
+        rect.width,
+        right - left,
+      );
+      const comparisonTop =
+        kind === 'comparison'
+          ? composer
+              .closest('.chat-main')
+              ?.querySelector('.comparison-composer')
+              ?.getBoundingClientRect().top
+          : undefined;
+      const anchorTop =
+        comparisonTop !== undefined && comparisonTop - top >= 248
+          ? comparisonTop
+          : rect.top;
+      const edge = anchorTop - top >= 248 ? anchorTop - 8 : bottom;
+      panel.style.width = `${width}px`;
+      panel.style.left = `${Math.max(left, Math.min(kind === 'template' ? rect.left : rect.right - width, right - width))}px`;
+      panel.style.maxHeight = `${Math.min(560, edge - top)}px`;
+      panel.style.top = `${Math.max(top, edge - panel.getBoundingClientRect().height)}px`;
+    };
+    const observer = new ResizeObserver(position);
+    observer.observe(composer);
+    observer.observe(panel);
+    observer.observe(composer.closest('.chat-main')!);
+    window.addEventListener('resize', position);
+    viewport?.addEventListener('resize', position);
+    viewport?.addEventListener('scroll', position);
+    position();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', position);
+      viewport?.removeEventListener('resize', position);
+      viewport?.removeEventListener('scroll', position);
+    };
+  }, [kind]);
+  useEffect(() => {
+    if (!kind || disabled) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        !ref.current?.contains(target) &&
+        target.closest('[aria-controls]')?.getAttribute('aria-controls') !== id
+      )
+        onCollapse();
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [kind, disabled, id, onCollapse]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current
@@ -110,7 +181,7 @@ export function ComposerPanel({
     <section
       ref={ref}
       id={id}
-      className="composer-tool-panel"
+      className={`composer-tool-panel${kind ? ` composer-tool-floating composer-tool-${kind}` : ''}`}
       aria-label={label}
       onKeyDown={(event) => {
         if (
@@ -130,8 +201,10 @@ export function ComposerPanel({
           disabled={disabled}
           onClick={onCollapse}
           aria-label={`${label} 접기`}
+          title={`${label} 접기`}
+          className={kind ? 'composer-tool-close' : undefined}
         >
-          접기
+          {kind ? <ChatIcon name="close" /> : '접기'}
         </button>
       </header>
       {children}

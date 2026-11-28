@@ -1,5 +1,9 @@
 # ModelNaru 배포 실행서
 
+## UI-C2D 배포 준비 (2026-11-28)
+
+사용자 승인 범위·순차 gate·보존/중단 계약은 IMPLEMENTATION_PLAN UI-C2D를 따른다. 이번은 UI-C2 Web6파일만 교체하며 API/DB/28migration/계정/설정/키/첨부를 유지한다. 새 helper scripts/deploy-ui-c2.py의 build→deploy→smoke→verify를 사용하며 이전 one-off의 상태/경로를 재사용하지 않는다. 작업 source /tmp/modelnaru-ui-deploy-c2-20261128/release, private 기록 tmp/ui-c2-deploy-20261128, 롤백 modelnaru-ui-c2-rollback-web:20261128. 상세 실행 결과와 명령은 완료 후 이 절에 기록한다.
+
 ## UI-CD 운영 배포 완료 (2026-11-28)
 
 Web 제품b516bea38f9220675abb980eb995617e99127215를 배포·검증했다. 작업 범위와 중단/보존 계약은 IMPLEMENTATION_PLAN UI-CD, 시험 결과와 한계는 TEST_PLAN UI-CD를 따른다. 기존 API850263c·DB28migration·데이터·설정·키·첨부를 유지했으며 일반 설치/운영 명령 변경은 없다.

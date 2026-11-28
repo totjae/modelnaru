@@ -6562,6 +6562,136 @@ textarea {
 .composer-tool-panel .reasoning-panel > header[hidden] {
   display: none;
 }
+/* UI-C2: compact, non-modal tools above the composer. */
+.composer-tool-panel.composer-tool-floating {
+  position: fixed;
+  z-index: 40;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 16px;
+  overscroll-behavior: contain;
+  box-shadow: 0 8px 24px #0002;
+}
+.composer-tool-floating > header {
+  position: sticky;
+  top: -12px;
+  z-index: 1;
+  background: var(--surface);
+}
+.composer-tool-floating h2 {
+  font-size: 18px;
+}
+.composer-tool-floating .composer-tool-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+}
+.composer-tool-floating .reasoning-mode {
+  margin: 4px 0 8px;
+  padding: 0;
+}
+.composer-tool-floating .reasoning-description {
+  margin: 8px 0;
+  font-size: 12px;
+}
+.composer-tool-floating .reasoning-fields {
+  gap: 8px;
+}
+.composer-tool-floating .reasoning-value {
+  margin-top: 0;
+}
+.composer-tool-floating .reasoning-value output {
+  font-size: 20px;
+}
+.composer-tool-floating .dialog-actions {
+  margin-top: 12px;
+}
+.composer-tool-floating summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.composer-tool-floating details > fieldset {
+  border: 0;
+  padding: 0;
+  margin: 12px 0;
+  min-width: 0;
+}
+.composer-tool-floating .parameter-toggle {
+  flex-direction: row;
+  align-items: center;
+}
+.composer-tool-floating
+  :is(
+    input:not([type='radio']):not([type='checkbox']):not([type='range']),
+    select
+  ) {
+  min-width: 0;
+  padding: 8px 12px;
+  font-size: 14px;
+  color: var(--text);
+  background: var(--field);
+  border: 1px solid var(--control-line);
+  border-radius: 8px;
+}
+.composer-tool-template .template-inline-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.composer-tool-template .template-options {
+  display: grid;
+  gap: 4px;
+  max-height: 144px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.composer-tool-template .template-options button {
+  width: 100%;
+  padding: 8px 12px;
+  align-items: flex-start;
+}
+.composer-tool-template .template-options :is(strong, small) {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.composer-tool-template .template-inline-preview h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+.composer-tool-template .template-inline-preview p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.composer-tool-template .template-preview pre {
+  max-height: 80px;
+  margin: 8px 0;
+}
+.composer-tool-template summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+.composer-tool-panel.composer-tool-template .template-dialog-actions {
+  position: static;
+  display: grid;
+  grid-template-columns: 1fr 44px 1fr;
+  padding: 12px 0 0;
+}
+.composer-tool-panel.composer-tool-template
+  .template-dialog-actions:has(button:nth-child(2):last-child) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.composer-tool-template .template-refresh {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
 .template-inline-grid {
   display: grid;
   grid-template-columns: minmax(160px, 0.8fr) minmax(0, 1.2fr);

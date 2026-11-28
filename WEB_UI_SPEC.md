@@ -1,8 +1,8 @@
 # ModelNaru Web UI 명세
 
-## UI-C 작성창 개선 (2026-11-28, 구현·로컬 검증 완료)
+## UI-C2 작성창 설정 간소화 (2026-11-28, 구현·로컬 검증 완료)
 
-추론은 작성창 위 인라인 펼침, 템플릿은 검색 목록과 같은 영역의 미리보기, 비교는 대화별 작성 모드다. 상세 화면/초안 수명/접기·취소/키보드/기존 API 보존 계약은 [COMPOSER_UX_SPEC.md](COMPOSER_UX_SPEC.md) C-01~06에서 단일 관리한다. 실행·검증 원장은 IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN UI-C/A2. 아래 UI-R/R4 모달 서술은 과거 구현 기록이며 현재 세 기능에는 적용하지 않는다.
+추론은 게이지 중심의 작은 패널, 템플릿은 짧은 검색 목록과 선택 후 미리보기, 비교는 기존 작성 모드와 위쪽의 독립 A/B 상세다. 모델 메뉴와 설정 패널이 동시에 남지 않도록 외부 클릭으로 닫으며 미적용 초안은 유지한다. 상세 화면/배치/초안 수명/취소/키보드/기존 API 보존 계약은 [COMPOSER_UX_SPEC.md](COMPOSER_UX_SPEC.md) C2 및 C-02~06에서 단일 관리한다. 실행·검증 원장은 IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN UI-C2. UI-C2는 운영 미반영이며 아래 UI-R/R4 모달 서술과 UI-C 전체 폭 펼침은 과거 구현 기록이다.
 
 ## UI-A2 관리자·로그인·확인·필터 보완 (2026-11-28, 구현·로컬 검증 완료)
 

@@ -408,6 +408,19 @@ try {
     }
   }
   await page.setViewportSize({ width: 360, height: 600 });
+  await page.waitForFunction(
+    () =>
+      parseFloat(
+        document.documentElement.style.getPropertyValue('--chat-viewport'),
+      ) === (window.visualViewport?.height ?? innerHeight),
+  );
+  await page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+      ),
+  );
+  const composerBeforeSettings = await page.locator('.composer').boundingBox();
   await dialog.locator('.reasoning-trigger').first().click();
   const shortPanel = page.getByRole('region', {
     name: '모델 A 설정',
@@ -426,9 +439,15 @@ try {
     height: innerHeight,
   }));
   assert(
-    shortBounds.panel.height >= 44 &&
+    shortBounds.panel.height >= 240 &&
+      shortBounds.panel.width <= 480 &&
+      shortBounds.panel.top >= 12 &&
       shortBounds.composer.bottom <= shortBounds.height + 1,
     JSON.stringify(shortBounds),
+  );
+  assert.deepEqual(
+    await page.locator('.composer').boundingBox(),
+    composerBeforeSettings,
   );
   await page.screenshot({
     path: resolve(output, 'compare-short-viewport.png'),
@@ -449,6 +468,21 @@ try {
       exact: true,
     });
     if (i === 0) {
+      for (const theme of ['light', 'dark']) {
+        await page.evaluate((value) => {
+          document.documentElement.dataset.theme = value;
+        }, theme);
+        assert((await reasoningDialog.boundingBox()).width <= 480);
+        const settingsBox = await reasoningDialog.boundingBox();
+        assert(
+          settingsBox.y + settingsBox.height <=
+            (await dialog.boundingBox()).y - 7,
+        );
+        await page.screenshot({
+          path: resolve(output, `compare-settings-${theme}.png`),
+          fullPage: true,
+        });
+      }
       await reasoningDialog
         .getByText('이번 답변 설정', { exact: true })
         .click();
@@ -667,7 +701,7 @@ try {
         webOrigin: origin,
         productionRequests,
         starts,
-        screenshots: 17,
+        screenshots: 19,
         requests: requests.length,
         errors,
         external,

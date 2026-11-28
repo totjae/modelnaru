@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-C2 작은 설정 패널 완료 (2026-11-28, 운영 미반영)
+
+사용자 첨부의 작고 간결한 설정 방향으로 추론/템플릿을 작은 패널로, 비교 상세를 요약 위 독립 패널로 수정했다. 상세 계약은 COMPOSER_UX_SPEC C2, 실행 범위는 IMPLEMENTATION_PLAN UI-C2, 증거는 TEST_PLAN UI-C2를 읽는다. API/DB/설정/초안 수명은 보존하며 운영 Web b516bea는 그대로다.
+
+baseline1a97c35 clean에서 시작한 현재 미커밋 변경을 보존한다. 제품 파일은 composer-tools.tsx, chat-reasoning-control.tsx, chat-template-picker.tsx, chat-comparison.tsx, chat-model-picker.tsx, styles.css이며 시험 R3/비교 harness와 관련 문서를 함께 변경했다. Web41·타입/build·범위 lint/형식·R3 59/비교19/N10 56캡처, 디자인134상태 위반0 통과. 모델 메뉴 동시 열림을 재현해 외부 클릭 닫기로 수정했고, 비교 좌표 검사의 viewport 이벤트 경합도 기준 완화 없이 보완했다.
+
+다음은 사용자 운영 피드백/인수 또는 명시 배포 요청이다. 실기기 Safari/Android 키보드·보조기술 및 다수의 실제 템플릿/장문 프롬프트 인수는 별도로 확인한다. 배포 요청 시 기존 데이터/설정 보존·새 사전 백업·사후 검증 계약을 작성하고 과거 one-off 배포 도구를 그대로 재실행하지 않는다. GitHub 전송 권한 제한은 아래 UI-CD 기록 그대로이며 무단 push하지 않는다.
+
 ## 최신 UI-CD 운영 배포·검증 완료 (2026-11-28)
 
 운영 Web은 UI-C/A2 제품b516bea38f9220675abb980eb995617e99127215, API는 기존850263c다. 사용자 요청대로 사전 백업·격리 복구→Web만 교체→실제 API/UI 및 배포 Web 회귀→데이터/설정 재대조→임시 자원 정리를 순차 완료했다. 새 제품 변경은 없다. 현재 상태는 IMPLEMENTATION_STATUS UI-CD, 근거/한계는 TEST_PLAN UI-CD, 실행·복구 기록은 DEPLOYMENT_RUNBOOK UI-CD, 작업 범위는 IMPLEMENTATION_PLAN UI-CD를 읽는다.

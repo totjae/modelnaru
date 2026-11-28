@@ -1,8 +1,8 @@
 # ModelNaru Design System
 
-## UI-C/A2 현행 적용 안내 (2026-11-28, 로컬 검증 완료)
+## UI-C2/A2 현행 적용 안내 (2026-11-28, 로컬 검증 완료)
 
-추론·템플릿·비교는 COMPOSER_UX_SPEC C-01~06의 작성창 확장 영역/작성 모드다. 아래 일반 모달 규칙은 검색/내보내기/설정/공통 삭제·미저장 확인창에 계속 적용한다. 색·글꼴·44px 컨트롤·간격 토큰을 유지하며 오류는 alert, 성공은 status로 전달한다. 관리자/로그인/필터 동작 원장은 WEB_UI_SPEC UI-A2, 구현/운영 상태는 IMPLEMENTATION_STATUS가 원장이다.
+추론·템플릿·비교 상세는 COMPOSER_UX_SPEC C2의 작은 비모달 패널이며 비교 작성 요약은 그대로다. 폭/배치/좁은 화면 fallback 계약은 그 문서 한 곳에서 관리한다. 패널은 기존 surface/line·16px 모서리, 12px 세로/16px 가로 여백, 18px 제목·현재값20px, 최소44px 조작영역을 사용한다. 고급 정보는 점진적으로 펼치며 떠 있는 메뉴에 허용된 약한 그림자만 적용한다. 아래 일반 모달 규칙은 검색/내보내기/설정/공통 삭제·미저장 확인창에 계속 적용한다. 오류는 alert, 성공은 status로 전달한다. 관리자/로그인/필터 동작 원장은 WEB_UI_SPEC UI-A2, 구현/운영 상태는 IMPLEMENTATION_STATUS가 원장이다.
 
 적용 버전: R4 이후 UI/UX 정리. 본 문서는 시각·상호작용 토큰의 원장이다. WEB_UI_SPEC는 화면별 동작, AI_INTEGRATION_SPEC는 추론 요청 형식, CHAT_STATE_SPEC는 대화 상태를 소유한다. 기존 데이터·저장 설정·권한·Provider 연결은 보존한다. 코드 대응: apps/web/app/styles.css, chat-icons.tsx, chat-dialog.tsx.
 

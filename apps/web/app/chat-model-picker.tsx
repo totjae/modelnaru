@@ -1,5 +1,5 @@
 'use client';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChatIcon } from './chat-icons';
 
 export interface PickerModel {
@@ -27,6 +27,18 @@ export function ModelPicker({
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !trigger.current?.closest('.model-picker')?.contains(event.target)
+      )
+        setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [open]);
   useLayoutEffect(() => {
     if (!open || !menu.current) return;
     const element = menu.current;

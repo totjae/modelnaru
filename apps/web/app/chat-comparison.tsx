@@ -184,17 +184,8 @@ export function ComparisonSettings({
       label={`모델 ${slotIndex === 0 ? 'A' : 'B'} 설정`}
       onCollapse={onCollapse}
       disabled={busy}
+      kind="comparison"
     >
-      <details>
-        <summary>이번 답변 설정</summary>
-        <fieldset disabled={busy}>
-          <ProviderParameterFields
-            policy={model.parameterPolicy}
-            values={stored.value}
-            onChange={(v) => stored.update(v)}
-          />
-        </fieldset>
-      </details>
       {stored.stale && stored.dirty && (
         <p role="alert">
           대화 설정이 변경됐습니다.{' '}
@@ -232,7 +223,18 @@ export function ComparisonSettings({
           notify();
           onCollapse();
         }}
-      />
+      >
+        <details>
+          <summary>이번 답변 설정</summary>
+          <fieldset disabled={busy}>
+            <ProviderParameterFields
+              policy={model.parameterPolicy}
+              values={stored.value}
+              onChange={(v) => stored.update(v)}
+            />
+          </fieldset>
+        </details>
+      </ReasoningEditor>
     </ComposerPanel>
   );
 }

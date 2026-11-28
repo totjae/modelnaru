@@ -699,7 +699,18 @@ try {
     name: '추론 설정',
     exact: true,
   });
+  const composerBeforePanel = await page.locator('.composer').boundingBox();
+  await page.locator('.composer .model-picker-trigger').click();
   await trigger.click();
+  assert(
+    await page.getByRole('region', { name: '모델 검색과 즐겨찾기' }).isHidden(),
+  );
+  const compactBounds = await reasoningDialog.boundingBox();
+  assert(compactBounds.width <= 360 && compactBounds.height <= 360);
+  assert.deepEqual(
+    await page.locator('.composer').boundingBox(),
+    composerBeforePanel,
+  );
   const defaultGauge = reasoningDialog.getByRole('slider', { name: '추론량' });
   assert(
     await reasoningDialog.locator('.reasoning-mode label').evaluateAll(
@@ -714,6 +725,11 @@ try {
   );
   await defaultGauge.focus();
   await defaultGauge.press('End');
+  await page.getByRole('textbox', { name: '메시지', exact: true }).click();
+  await reasoningDialog.waitFor({ state: 'detached' });
+  assert.match(await trigger.getAttribute('aria-label'), /미적용/);
+  await trigger.click();
+  assert.equal(await defaultGauge.getAttribute('aria-valuetext'), '높음');
   assert.equal(
     await page.getByRole('dialog', { name: '추론 설정', exact: true }).count(),
     0,
@@ -945,7 +961,65 @@ try {
     releasePreview = resolve;
   });
   const beforePreview = previewCalls;
+  const composerBeforeTemplate = await page.locator('.composer').boundingBox();
   await page.getByRole('button', { name: '템플릿', exact: true }).click();
+  const templatePanel = page.getByRole('region', {
+    name: '템플릿 선택',
+    exact: true,
+  });
+  await templatePanel.locator('.template-options button').first().waitFor();
+  assert((await templatePanel.boundingBox()).width <= 440);
+  assert(await templatePanel.locator('.template-inline-preview').isHidden());
+  assert.deepEqual(
+    await page.locator('.composer').boundingBox(),
+    composerBeforeTemplate,
+  );
+  const checkTemplateSize = async (phase) => {
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((value) => {
+        document.documentElement.dataset.theme = value;
+      }, theme);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({
+          width,
+          height: width === 320 ? 420 : 1000,
+        });
+        await page.evaluate(
+          () =>
+            new Promise((done) =>
+              requestAnimationFrame(() => requestAnimationFrame(done)),
+            ),
+        );
+        await templatePanel
+          .getByRole('button', { name: '적용', exact: true })
+          .scrollIntoViewIfNeeded();
+        assert(
+          await templatePanel.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return (
+              r.width <= 440 &&
+              r.left >= 11 &&
+              r.top >= 11 &&
+              r.right <= innerWidth - 11 &&
+              r.bottom <= innerHeight - 11 &&
+              el.scrollWidth <= el.clientWidth
+            );
+          }),
+        );
+        await page.screenshot({
+          path: resolve(
+            output,
+            `template-compact-${phase}-${theme}-${width}.png`,
+          ),
+          fullPage: true,
+        });
+      }
+    }
+    await page.evaluate(() => {
+      document.documentElement.dataset.theme = 'light';
+    });
+  };
+  await checkTemplateSize('list');
   await page
     .locator('.template-inline-list button')
     .filter({ hasText: '권한 예외 템플릿' })
@@ -986,6 +1060,10 @@ try {
     .getByText('템플릿 프롬프트', { exact: true })
     .waitFor();
   templates = templates.filter((t) => t.id !== 'other-template');
+  await checkTemplateSize('preview');
+  await templatePanel.getByText('적용될 설정 상세', { exact: true }).click();
+  await templatePanel.locator('.template-preview dl').waitFor();
+  await templatePanel.getByText('적용될 설정 상세', { exact: true }).click();
 
   await page.screenshot({
     path: resolve(output, 'template-chooser.png'),
@@ -1012,7 +1090,7 @@ try {
     .locator('.template-dialog-actions button')
     .evaluateAll((nodes) =>
       nodes.map((n) => ({
-        text: n.textContent.trim(),
+        text: n.getAttribute('aria-label') || n.textContent.trim(),
         top: n.getBoundingClientRect().top,
         left: n.getBoundingClientRect().left,
       })),
@@ -1662,7 +1740,7 @@ try {
         applyCalls,
         errors,
         external,
-        screenshots: 51,
+        screenshots: 59,
         requests: requests.length,
       },
       null,

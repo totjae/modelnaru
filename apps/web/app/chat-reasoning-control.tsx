@@ -1,5 +1,5 @@
 'use client';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { ComposerPanel, useToolDraft, type ToolMemory } from './composer-tools';
 import { ChatIcon } from './chat-icons';
 import {
@@ -90,6 +90,7 @@ export function ReasoningEditor({
   inline = true,
   disabled = false,
   onWorking,
+  children,
 }: Props & {
   onClose: () => void;
   memory: ToolMemory;
@@ -98,6 +99,7 @@ export function ReasoningEditor({
   notify: () => void;
   inline?: boolean;
   onWorking?: (value: boolean) => void;
+  children?: ReactNode;
 }) {
   const id = useId();
   const modes = customReasoningModes(model),
@@ -230,9 +232,6 @@ export function ReasoningEditor({
   };
   const content = (
     <div className="reasoning-panel">
-      <header hidden={inline}>
-        <h2 id={`${id}-title`}>추론 설정</h2>
-      </header>
       {stored.stale && stored.dirty && (
         <p role="alert">
           대화 설정이 변경되었습니다. 입력값을 확인한 뒤 다시 적용하세요.{' '}
@@ -264,13 +263,11 @@ export function ReasoningEditor({
         ))}
       </fieldset>
       <p className="reasoning-description">
-        {mode === 'default'
-          ? scope === 'comparison'
-            ? '기존 모델 설정을 사용합니다. 여기서 바꾼 값은 이번 비교에만 적용됩니다.'
-            : '기존 모델 설정을 사용합니다. 여기서 바꾼 기본값은 대화에 저장됩니다.'
-          : scope === 'comparison'
-            ? '관리자 허용 없이 직접 시도합니다. 이번 비교에만 적용하며 대화의 기본 설정은 유지됩니다.'
-            : '관리자 허용 없이 직접 시도합니다. 이 탭의 대화·모델별로 적용되며 새로고침하면 디폴트로 돌아갑니다.'}
+        {scope === 'comparison'
+          ? '이번 비교에만 적용'
+          : mode === 'default'
+            ? '현재 대화의 기본값으로 저장'
+            : '이 탭에서만 적용 · 새로고침 시 초기화'}
       </p>
       <fieldset
         disabled={saving || disabled}
@@ -347,30 +344,33 @@ export function ReasoningEditor({
               <span>{reasoningValueLabel(steps.at(-1), field)}</span>
             </div>
             {!field.options && field.maximum !== 1 && (
-              <label>
-                추론 토큰 직접 입력
-                <input
-                  type="number"
-                  min={field.minimum}
-                  max={field.maximum}
-                  step={1}
-                  value={
-                    typeof selected === 'number' && Number.isFinite(selected)
-                      ? selected
-                      : ''
-                  }
-                  placeholder="자동"
-                  onChange={(e) =>
-                    change(
-                      e.target.value === ''
-                        ? mode === 'default'
-                          ? undefined
-                          : NaN
-                        : e.target.valueAsNumber,
-                    )
-                  }
-                />
-              </label>
+              <details>
+                <summary>추론 토큰 직접 입력</summary>
+                <label>
+                  추론 토큰 직접 입력
+                  <input
+                    type="number"
+                    min={field.minimum}
+                    max={field.maximum}
+                    step={1}
+                    value={
+                      typeof selected === 'number' && Number.isFinite(selected)
+                        ? selected
+                        : ''
+                    }
+                    placeholder="자동"
+                    onChange={(e) =>
+                      change(
+                        e.target.value === ''
+                          ? mode === 'default'
+                            ? undefined
+                            : NaN
+                          : e.target.valueAsNumber,
+                      )
+                    }
+                  />
+                </label>
+              </details>
             )}
           </>
         ) : (
@@ -379,38 +379,39 @@ export function ReasoningEditor({
             수 있습니다.
           </p>
         )}
-        {mode === 'custom' && custom.mode === 'openai-effort' && (
+        {mode === 'custom' && (
           <details>
             <summary>고급 설정</summary>
-            <label>
-              출력 한도 전송 방식
-              <select
-                value={custom.tokenParameter ?? 'auto'}
-                onChange={(e) =>
-                  setCustom({
-                    ...custom,
-                    tokenParameter: e.target.value as NonNullable<
-                      ChatReasoning['tokenParameter']
-                    >,
-                  })
-                }
-              >
-                <option value="auto">자동</option>
-                <option value="max_tokens">max_tokens</option>
-                <option value="max_completion_tokens">
-                  max_completion_tokens
-                </option>
-              </select>
-            </label>
+            <p className="reasoning-description">
+              지원하지 않는 값은 요청이 실패할 수 있습니다. 충돌하는 생성 설정은
+              이번 요청에서만 제외됩니다.
+            </p>
+            {custom.mode === 'openai-effort' && (
+              <label>
+                출력 한도 전송 방식
+                <select
+                  value={custom.tokenParameter ?? 'auto'}
+                  onChange={(e) =>
+                    setCustom({
+                      ...custom,
+                      tokenParameter: e.target.value as NonNullable<
+                        ChatReasoning['tokenParameter']
+                      >,
+                    })
+                  }
+                >
+                  <option value="auto">자동</option>
+                  <option value="max_tokens">max_tokens</option>
+                  <option value="max_completion_tokens">
+                    max_completion_tokens
+                  </option>
+                </select>
+              </label>
+            )}
           </details>
         )}
       </fieldset>
-      {mode === 'custom' && (
-        <p className="reasoning-description">
-          모델이 지원하지 않는 값은 요청이 실패할 수 있습니다. 추론과 충돌하는
-          기존 생성 설정은 이번 요청에서만 제외됩니다.
-        </p>
-      )}
+      {children}
       {error && (
         <p id={`${id}-error`} role="alert" className="form-error">
           {error}
@@ -437,6 +438,7 @@ export function ReasoningEditor({
       label="추론 설정"
       onCollapse={onClose}
       disabled={saving}
+      kind="reasoning"
     >
       {content}
     </ComposerPanel>

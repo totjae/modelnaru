@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { ComposerPanel, useToolDraft, type ToolMemory } from './composer-tools';
+import { ChatIcon } from './chat-icons';
 import { parameterLabels } from './provider-parameter-fields';
 import { chatApi, ChatApiError } from './chat-api';
 import type { ChatTemplate, TemplateSettings } from './chat-template-types';
@@ -253,9 +254,10 @@ export function ChatTemplatePicker({
       label="템플릿 선택"
       onCollapse={onClose}
       disabled={busy}
+      kind="template"
     >
-      <p>
-        현재 대화의 디폴트 설정에 적용합니다. 커스텀 추론 선택은 유지됩니다.
+      <p className="reasoning-description">
+        대화 기본값에 적용 · 커스텀 추론 유지
       </p>
       <div className="template-inline-grid">
         <div className="template-inline-list">
@@ -267,49 +269,51 @@ export function ChatTemplatePicker({
               onChange={(e) => change({ query: e.target.value })}
             />
           </label>
-          {loading ? (
-            <p role="status">템플릿 목록을 불러오는 중…</p>
-          ) : !templates.length ? (
-            <p>사용 가능한 템플릿이 없습니다.</p>
-          ) : !available.length ? (
-            <p>검색 조건에 맞는 템플릿이 없습니다.</p>
-          ) : (
-            available.map((t) => (
-              <button
-                type="button"
-                key={t.id}
-                disabled={busy || disabled || d.outcome !== 'none'}
-                aria-pressed={t.id === d.selected}
-                onClick={() => {
-                  if (t.id === d.selected) return;
-                  stored.rebase();
-                  change(
-                    {
-                      selected: t.id,
-                      model: t.providerModelId ?? currentModel,
-                      preview: null,
-                      signature: '',
-                      confirmed: false,
-                      message: '',
-                      outcome: 'none',
-                    },
-                    true,
-                  );
-                }}
-              >
-                <strong>{t.name}</strong>
-                <span>{t.description}</span>
-                <small>
-                  {t.modelUnavailable
-                    ? '지정 모델 사용 불가'
-                    : (models.find((m) => m.id === t.providerModelId)
-                        ?.modelId ?? '현재 모델')}
-                </small>
-              </button>
-            ))
-          )}
+          <div className="template-options">
+            {loading ? (
+              <p role="status">템플릿 목록을 불러오는 중…</p>
+            ) : !templates.length ? (
+              <p>사용 가능한 템플릿이 없습니다.</p>
+            ) : !available.length ? (
+              <p>검색 조건에 맞는 템플릿이 없습니다.</p>
+            ) : (
+              available.map((t) => (
+                <button
+                  type="button"
+                  key={t.id}
+                  disabled={busy || disabled || d.outcome !== 'none'}
+                  aria-pressed={t.id === d.selected}
+                  title={t.description}
+                  onClick={() => {
+                    if (t.id === d.selected) return;
+                    stored.rebase();
+                    change(
+                      {
+                        selected: t.id,
+                        model: t.providerModelId ?? currentModel,
+                        preview: null,
+                        signature: '',
+                        confirmed: false,
+                        message: '',
+                        outcome: 'none',
+                      },
+                      true,
+                    );
+                  }}
+                >
+                  <strong>{t.name}</strong>
+                  <small>
+                    {t.modelUnavailable
+                      ? '지정 모델 사용 불가'
+                      : (models.find((m) => m.id === t.providerModelId)
+                          ?.modelId ?? '현재 모델')}
+                  </small>
+                </button>
+              ))
+            )}
+          </div>
         </div>
-        <div className="template-inline-preview">
+        <div className="template-inline-preview" hidden={!template}>
           {!template ? (
             <p>목록에서 템플릿을 선택하면 적용 내용을 확인할 수 있습니다.</p>
           ) : (
@@ -347,43 +351,45 @@ export function ChatTemplatePicker({
               {preparing && <p role="status">적용 내용을 확인하는 중…</p>}
               {ready && d.preview && (
                 <div className="template-preview">
-                  <h3>적용될 설정</h3>
                   <pre>
                     {d.preview.settings.systemPrompt ||
                       '(시스템 프롬프트 없음)'}
                   </pre>
-                  <dl>
-                    {Object.entries({
-                      ...d.preview.settings,
-                      ...d.preview.settings.generationParameters,
-                    })
-                      .filter(
-                        ([key]) =>
-                          ![
-                            'systemPrompt',
-                            'defaultProviderModelId',
-                            'settingsRevision',
-                            'generationParameters',
-                          ].includes(key),
-                      )
-                      .map(([key, value]) => (
-                        <div key={key}>
-                          <dt>{labels[key] ?? key}</dt>
-                          <dd>
-                            {typeof value === 'boolean'
-                              ? value
-                                ? '사용'
-                                : '사용 안 함'
-                              : Array.isArray(value)
-                                ? value.join(', ')
-                                : typeof value === 'string' ||
-                                    typeof value === 'number'
-                                  ? String(value)
-                                  : ''}
-                          </dd>
-                        </div>
-                      ))}
-                  </dl>
+                  <details>
+                    <summary>적용될 설정 상세</summary>
+                    <dl>
+                      {Object.entries({
+                        ...d.preview.settings,
+                        ...d.preview.settings.generationParameters,
+                      })
+                        .filter(
+                          ([key]) =>
+                            ![
+                              'systemPrompt',
+                              'defaultProviderModelId',
+                              'settingsRevision',
+                              'generationParameters',
+                            ].includes(key),
+                        )
+                        .map(([key, value]) => (
+                          <div key={key}>
+                            <dt>{labels[key] ?? key}</dt>
+                            <dd>
+                              {typeof value === 'boolean'
+                                ? value
+                                  ? '사용'
+                                  : '사용 안 함'
+                                : Array.isArray(value)
+                                  ? value.join(', ')
+                                  : typeof value === 'string' ||
+                                      typeof value === 'number'
+                                    ? String(value)
+                                    : ''}
+                            </dd>
+                          </div>
+                        ))}
+                    </dl>
+                  </details>
                 </div>
               )}
               {ready && !!d.preview?.excluded.length && (
@@ -442,8 +448,11 @@ export function ChatTemplatePicker({
               type="button"
               disabled={busy || preparing}
               onClick={() => void refreshPreview()}
+              aria-label="목록·미리보기 새로고침"
+              title="목록·미리보기 새로고침"
+              className="template-refresh"
             >
-              목록·미리보기 새로고침
+              <ChatIcon name="retry" />
             </button>
             <button
               type="button"

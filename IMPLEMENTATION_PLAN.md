@@ -1,5 +1,25 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-C2D 운영 배포 계약 (2026-11-28, 승인·진행 중)
+
+사용자가 UI-C2를 기존 데이터/설정 유지·사전 백업·사후 정상 동작 검증과 함께 배포하도록 승인했다. 메인이 직접 진행한다. 서버 baseline1a97c3553e21cdc8219907e7b3af5ecd194ba93f clean,4서비스healthy·여유108GiB 확인. 기존 제품6파일·시험2파일·문서 변경을 전부 보존한다.
+
+허용 생성: scripts/deploy-ui-c2.py, scripts/ui-c2-deployment-browser.mjs(기존 검증된 UI-CD/backup/smoke helper 재사용). 허용 수정: README/DEPLOYMENT_RUNBOOK/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/HANDOFF/TEST_PLAN/COMPOSER_UX_SPEC/WEB_UI_SPEC의 배포 기록. 제품/API/DB/migration/의존성·배포환경·인증 정책 변경 금지. 문제가 있으면 다음 gate를 중단하고 원인·복구 결과를 기록한다.
+
+순서: 기존 로컬 검증/diff 확인→제품commit·tracked source와 bundle을 승인된 서버 /tmp/modelnaru-ui-deploy-c2-20261128/release로 직접 전송→제한 Linux Web build→유휴 확인/maintenance lock/앱중지→사전 백업 checksum·격리 복구→기존32테이블 전체행·설정/키/runtime/첨부 hash 검증→Git ff-only 및 Web만 no-deps 교체→원래 API/Gateway 재개→실제 HTTPS/API·임시 사용자UI/배포 Web R3·비교 모의API 검증→중요8테이블/파일/API·DB container/28migration 재대조→임시 자원 정리·기록 commit/서버 동기화. 각 gate 성공 후 다음 단계로 진행한다.
+
+private state는 tmp/ui-c2-deploy-20261128/state.json, rollback은 modelnaru-ui-c2-rollback-web:20261128. 실제 설정/키/데이터는 서버 밖으로 전송하지 않는다. 시험 데이터는 임시 사용자/모의 Provider에 한정하며 유료 호출0, 완료 후 제거·감사 로그 보존. Web 전환 실패는 기존 이미지/서비스를 재개하고 DB를 자동 복원하지 않는다. GitHub 전송 제한은 UI-CD 기록대로 유지하며 이번에도 승인된 운영 서버에 직접 bundle로 반영한다. 검증 결과·실기기/실제 관리자 TOTP·유료 Provider 한계는 TEST_PLAN에 기록한다.
+
+## UI-C2 작은 설정 패널 (2026-11-28, 구현·로컬 검증 완료)
+
+사용자 운영 피드백: 추론/템플릿의 전체 폭 설정을 작은 필수 조작 패널로 줄이고 비교 작성 모드는 유지하되 A/B 상세 높이를 확보한다. 메인이 직접 수행한다. baseline1a97c35 clean, 운영 Web b516bea 보존. 계약은 COMPOSER_UX_SPEC C2가 원장이며 기존 API/DB/설정/초안 수명은 유지한다.
+
+순서: ① 공통 위치/포커스 및 추론 간소화→타입/빌드/R3 검증 ② 템플릿 목록·점진적 미리보기→타입/빌드/R3 검증 ③ 비교 상세 분리→타입/빌드/비교 및 N10 회귀→문서·diff 검증. 각 gate 완료 후 다음 단계 착수. 허용 제품 파일은 apps/web/app/composer-tools.tsx, chat-reasoning-control.tsx, chat-template-picker.tsx, chat-comparison.tsx, styles.css; 필요 시 chat-workspace.tsx의 패널 연결만 변경 가능. 시험은 apps/web/test/r3-browser.mjs, comparison-browser.mjs, n10-browser.mjs만. 기록은 COMPOSER_UX_SPEC/DESIGN_SYSTEM/WEB_UI_SPEC/README/TEST_PLAN/IMPLEMENTATION_STATUS/HANDOFF와 이 문서. 신규 의존성/파일/API/DB/Provider 요청 계약/인증/운영 변경 금지. 동작 회귀·잘림·비밀값 노출 시 다음 gate를 중단한다. 이번 요청에는 새 운영 배포/GitHub 업로드가 포함되지 않는다.
+
+최종 경계 검사에서 모델 메뉴→추론 클릭 시 두 영역이 함께 남음을 실제 R3에서 재현했다. 메인 판단으로 apps/web/app/chat-model-picker.tsx의 외부 pointerdown 닫기만 추가 허용한다. 모델/검색/즐겨찾기/요청 변경 금지, 닫기는 필터 초안을 유지하고 클릭 대상의 포커스를 가로채지 않는다. 보완 후 R3/N10/비교를 다시 통과해야 완료한다.
+
+① 타입/build/R3 51→② 타입/build/R3 51(시각 검토 후 입력/하단 겹침 보완 포함)→③ 타입/build/비교17/N10 56 순차 통과. 최종 메뉴 겹침 보완 및 강화된 검사는 R3 59/비교19/N10 56·Web41·범위 lint/형식으로 완료했다. 비교 데스크톱 상단 정렬 보완 후 비교19를 다시 검증했다. 신규 파일/의존성/API/DB/운영 변경 없음. 증거와 실기기 미검증 한계는 TEST_PLAN UI-C2를 따른다.
+
 ## UI-CD 운영 배포 계약 (2026-11-28, 배포·검증 완료)
 
 사용자가 기존 데이터/설정 보존·사전 백업·사후 정상 동작 검증을 포함한 운영 배포를 승인했다. 서버 read-only 사전 점검: Git72cbc2b0534951b74a66281b7074c90def02b266 clean, API/Web/PostgreSQL/Gateway4 healthy, 여유108GiB. 메인이 직접 배포하며 기존 미커밋 UI-C/A2 제품/문서 전부를 보존한다.
