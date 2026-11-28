@@ -23,9 +23,47 @@ def container(service):
 
 
 def assert_unchanged(state, all_tables=True):
+    activity = state.get('observedConcurrentActivity') if not all_tables else None
+    if activity:
+        verify_concurrent_activity(activity)
+        # Keep strict whole-table hashes for the other protected tables.
+        state = {**state, 'original': {**state['original'], 'columns': {
+            key: value for key, value in state['original']['columns'].items()
+            if key not in ('conversations', 'conversation_branches', 'messages')
+        }}}
     d.assert_original(state, all_tables=all_tables)
     assert container('api') == state['apiContainer'], 'API container changed'
     assert d.backup.inventory()['migrations'] == state['migrationsBefore'], 'Migrations changed'
+
+
+def verify_concurrent_activity(activity):
+    """Check original rows against restored backup; allow only observed live chat."""
+    evidence = json.loads((d.WORK / 'preservation-diagnosis.json').read_text())
+    conversation = activity['conversationId']
+    assert re.fullmatch('[0-9a-f-]{36}', conversation)
+    created = evidence['backupCreatedAt']
+    assert re.fullmatch('[0-9T:+.Z-]+', created)
+    summary = {}
+    for table in ('conversations', 'conversation_branches', 'messages'):
+        before = evidence[table]['originalColumns']
+        query = "SELECT coalesce(json_agg(x),'[]'::json) FROM (SELECT id::text, (SELECT json_object_agg(key,md5(value::text)) FROM jsonb_each(to_jsonb(t))) AS columns FROM " + table + ' t) x'
+        after = {r['id']: r['columns'] for r in json.loads(d.backup.sql(query))}
+        assert before.keys() <= after.keys(), 'Original rows removed: ' + table
+        for key, columns in before.items():
+            allowed = {'updated_at', 'active_branch_id', 'settings_revision'} if table == 'conversations' and key == conversation else set()
+            assert columns.keys() == after[key].keys()
+            assert all(value == after[key][col] for col, value in columns.items() if col not in allowed), 'Original row modified: ' + table
+        added = after.keys() - before.keys()
+        if table == 'conversations':
+            assert not added, 'Unreviewed new conversation'
+            assert int(d.backup.sql("SELECT count(*) FROM conversations c JOIN conversation_branches b ON b.id=c.active_branch_id AND b.conversation_id=c.id WHERE c.id='" + conversation + "' AND c.updated_at>'" + created + "'::timestamptz")) == 1
+        elif added:
+            assert all(re.fullmatch('[0-9a-f-]{36}', key) for key in added)
+            ids = ','.join("'" + key + "'" for key in added)
+            count = int(d.backup.sql('SELECT count(*) FROM ' + table + ' WHERE id IN (' + ids + ") AND conversation_id='" + conversation + "' AND created_at>'" + created + "'::timestamptz"))
+            assert count == len(added), 'Unreviewed added rows: ' + table
+        summary[table] = {'originalRowsPreserved': len(before), 'newLiveRows': len(added)}
+    (d.WORK / 'concurrent-activity-verification.json').write_text(json.dumps(summary, indent=2))
 
 
 def build(release):
@@ -132,6 +170,7 @@ def smoke(release):
                   '--entrypoint', 'node', 'api', '--input-type=module'], data=source, timeout=900)
     state['smoke'] = json.loads(output)
     assert state['smoke']['passed'] and state['smoke']['fixtureRemoved'] and state['smoke']['paidCalls'] == 0
+    d.save(state)
     assert_unchanged(state, all_tables=False)
     assert d.healthy()
     d.save(state)

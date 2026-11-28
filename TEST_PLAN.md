@@ -1,5 +1,28 @@
 # ModelNaru 시험 계획·결과
 
+## UI-C2D 운영 검증 완료 (2026-11-29)
+
+요청/배포 준비는2026-11-28, 완료는KST2026-11-29다. 서버 baseline1a97c35→Web9713b45eb876890888224f3f649778d973cb19f4, API850263c/DB28migration 유지. 기존 로컬 UI-C2 41단위시험/134디자인 상태와 build/타입/lint 결과를 확인했으며 추가 제품 변경 없이 서버 Linux Web build를 통과했다.
+
+| 검증 | 실제 결과 |
+| --- | --- |
+| 사전 백업/복구 | backup-20261128T145654Z-04f4936c checksum·격리 PostgreSQL33테이블 복구·credential 복호화/첨부6 확인, 기존 백업 세트 보존 |
+| 전환 시 보존 | 원래32테이블 전체행 count/hash·보호파일6/첨부6 byte/hash 동일, 원래 API/PostgreSQL container·28migration 유지 |
+| 실제 API/UI | 일회용 사용자/무료 모의 Provider로 로그인·생성/출처/추론 override·비교/선택·검색/내보내기·수정/삭제·저장 기본값 유지 통과. 최종 실행mock4/유료0·fixture 제거. 실제 Web20캡처/디자인20상태 위반0 |
+| 배포 Web 회귀 | R3 59·비교19캡처/디자인 상태 위반0. 추론360/템플릿440/비교480px, 작은420~600px 높이, 모드/초안·제외 동의·실패/충돌/복구·A/B 격리 확인. 모두 loopback fixture API, 운영 API 요청0 |
+| HTTPS/최종 서비스 | 공개HTTPS와 내부TLS에서 메인·관리자 로그인·live/ready200, 미인증 Provider/대화401. 인증서 검증 유지. 최종4서비스healthy·실행 Web image 일치 |
+| 정리 | 임시 사용자/Provider/대화·자격증명·builder/복구/진단/smoke container·전송 폴더 정리. 백업/rollback image/private 증거 및 운영 감사 로그 보존 |
+
+최종 화면 합계98캡처/디자인98상태 위반0·pageerror0·외부요청0. 실제 UI는 공개TLS origin을 사용했고 원래 운영 템플릿을 적용/변경하지 않았다. R3는 배포 HTML/JS/CSS만 HTTPS로 프록시하고 API/SSE는 loopback에 직접 연결한다. 비교 harness는 공개origin에서 API만 mock으로 route한다. 증거는 서버 tmp/ui-c2-deploy-20261128/{state,browser-result,real-ui-design-audit,public-http,r3-result,r3-design-audit,comparison-result,comparison-design-audit}.json 및 로컬 tmp/ui-c2-deployment-browser, tmp/r3-browser-deployed, tmp/comparison-browser-deployed다.
+
+사후 보존 검사 경과: 첫 기능 smoke/UI는 성공했지만 기존 conversations/branches/messages의 전체 hash 대조가 실패했다. 운영을 멈추거나 데이터를 되돌리지 않고 사전 백업을 추가 격리 DB에 복원해 원래 행의 열별 hash와 추가/삭제를 조사했다. 기존 메시지209·분기57은 모두 그대로이고 기존 한 대화의 updated_at/active_branch_id만 변했으며 이후 settings_revision 변화도 관찰했다. 모든 실제 설정 열은 동일했다. API chats.repository의 분기 선택은 settings_revision을 증가시킨다. 진단 시점에 실제 사용자의 새 turn2회·regenerate2회와 시각/새 행이 일치했다. turn2회는 CHAT_PROVIDER_UPSTREAM_ERROR, 재생성2회는 completed였다. 해당 오류의 upstream 상세 원인/유료 Provider 계약은 이번 작업에서 확정하지 않았으며 배포로 해결했다고 주장하지 않는다.
+
+검증 helper를 보완해 **해당 한 대화ID의 상태 메타데이터3열과 백업 이후 그 대화에 추가된 행만 구분**했다. 원래 행 삭제·본문/설정 변경·다른 대화 변화는 여전히 실패한다. 다른 중요5테이블/파일/컨테이너/migration은 기존 strict hash 검사를 유지하고 전환 시 전체32테이블 비교도 유지했다. 새 fixture로 실제 기능/UI를 다시 통과했고 smoke 결과를 보존 검사보다 먼저 저장하도록 보완했다. 최종 검증 시 원래44대화/57분기/209메시지 보존, 새 운영 분기2·메시지8을 확인했다(사용자가 계속 사용하므로 이후 개수는 달라질 수 있음). private preservation-diagnosis.json/latest-conversation-changes.json/concurrent-activity-verification.json과 state에 근거를 남겼고 원본 hash를 현재 hash로 덮어쓰지 않았다.
+
+도구 검사: Python compile/Node syntax/Prettier 통과. 신규 mjs 경로는 기존 ESLint typed 규칙 적용 대상으로 오분류되어 최초 lint가 설정 오류로 중단됐다. 전역 설정/규칙을 바꾸지 않고 기존 scripts/ui-deployment-browser.mjs의 비타입 JS 프로필로 stdin lint해 통과했다. 배포 제품 이후 변경은 보존 검증 helper와 기록 문서뿐이며 재빌드/제품 수정 없음.
+
+한계: 실제 관리자 비밀번호/TOTP 성공 로그인·실기기 iOS/Android 키보드/스크린리더·유료 Provider 생성은 자동 재검증하지 않았다. 실제 사용자 활동에서 관찰한 Provider 오류와 자동 무료 fixture 성공을 구분한다. 기존 GitHub 전송 제한으로 운영 서버에 직접 bundle을 전달했으며 원격 브랜치 동기화는 미완료다.
+
 ## UI-C2 작은 설정 패널 검증 (2026-11-28)
 
 로컬 baseline1a97c35 이후 UI 변경. 기존 설정/초안/요청 계약을 유지하며 실제 Next build와 Edge/loopback fixture로 검사했다. 운영 Web/API·실제 계정/DB·유료 Provider에 연결하지 않았다. 추론 단계 타입/build/R3 통과 후 템플릿, 템플릿 보완/재검증 후 비교 구현에 착수했다.

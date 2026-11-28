@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-C2D 운영 배포 완료 (2026-11-29)
+
+현재 운영 Web9713b45eb876890888224f3f649778d973cb19f4/API850263c. 작은 추론/템플릿 및 비교 상세 패널을 기존 데이터·설정 유지 조건으로 배포·검증했다. IMPLEMENTATION_STATUS UI-C2D와 TEST_PLAN UI-C2D를 먼저 읽고 실행/복구는 DEPLOYMENT_RUNBOOK UI-C2D를 따른다. 다음 작업은 사용자 운영 피드백이며 새 재배포/데이터 복원/유료 호출을 자동 실행하지 않는다.
+
+사후 검증 중 운영 사용자 활동으로 대화 관련3테이블 hash가 변했다. private preservation-diagnosis.json의 복구 백업 열별 hash를 기준으로 원래 행·설정 보존을 입증했고, scripts/deploy-ui-c2.py는 특정 대화의 updated_at/active_branch_id/settings_revision 및 백업 이후 추가행만 구분한다. 원래 행 삭제/본문·설정 변경은 계속 실패한다. 실제 기능 smoke는 새 fixture로 재시험하고 최종 verify를 통과했다. 이 범위/증거를 일반적인 hash 무시 예외로 확대하지 않는다.
+
+서버 tmp/ui-c2-deploy-20261128/state.json 및 진단/검증 JSON, backup-20261128T145654Z-04f4936c, modelnaru-ui-c2-rollback-web:20261128을 보존한다. /tmp/modelnaru-ui-deploy-c2-20261128·시험 자격증명·임시 container는 정리됐다. 일회용 helper는 baseline1a97c35와 정리된 source 경로를 전제로 하므로 재실행하지 않는다. 제품 이후 기록 commit은 검증 helper/문서만 포함한다. GitHub 원격은674dfaf로 이전 전송 제한이 유지되며 승인된 서버에는 bundle/ff-only로 직접 동기화했다. 아래 로컬 미배포 기록은 이전 시점이다.
+
 ## 최신 UI-C2 작은 설정 패널 완료 (2026-11-28, 운영 미반영)
 
 사용자 첨부의 작고 간결한 설정 방향으로 추론/템플릿을 작은 패널로, 비교 상세를 요약 위 독립 패널로 수정했다. 상세 계약은 COMPOSER_UX_SPEC C2, 실행 범위는 IMPLEMENTATION_PLAN UI-C2, 증거는 TEST_PLAN UI-C2를 읽는다. API/DB/설정/초안 수명은 보존하며 운영 Web b516bea는 그대로다.

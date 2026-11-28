@@ -1,8 +1,36 @@
 # ModelNaru 배포 실행서
 
-## UI-C2D 배포 준비 (2026-11-28)
+## UI-C2D 운영 배포 완료 (2026-11-29)
 
-사용자 승인 범위·순차 gate·보존/중단 계약은 IMPLEMENTATION_PLAN UI-C2D를 따른다. 이번은 UI-C2 Web6파일만 교체하며 API/DB/28migration/계정/설정/키/첨부를 유지한다. 새 helper scripts/deploy-ui-c2.py의 build→deploy→smoke→verify를 사용하며 이전 one-off의 상태/경로를 재사용하지 않는다. 작업 source /tmp/modelnaru-ui-deploy-c2-20261128/release, private 기록 tmp/ui-c2-deploy-20261128, 롤백 modelnaru-ui-c2-rollback-web:20261128. 상세 실행 결과와 명령은 완료 후 이 절에 기록한다.
+사용자 승인 범위·순차 gate·보존/중단 계약은 IMPLEMENTATION_PLAN UI-C2D, 검증/운영 활동 대조·한계는 TEST_PLAN UI-C2D가 원장이다. Web 제품9713b45eb876890888224f3f649778d973cb19f4 배포 완료. API850263c·DB28migration·계정·설정·키·첨부를 유지했다. 일반 설치/운영 명령 변경은 없다.
+
+사전 백업은 `data/backups/backup-20261128T145654Z-04f4936c`, private 기록은 `tmp/ui-c2-deploy-20261128`, 이전 Web은 `modelnaru-ui-c2-rollback-web:20261128`, 새 Web은 `modelnaru-ui-c2-web:9713b45eb876`이다. 실행 태그는 `modelnaru-git-web`. 백업·증거는 서버에 보관하며 실제 값/전체 private state를 외부에 출력하지 않는다.
+
+아래는 완료한 one-off 실행 기록이며 재실행용 일반 명령이 아니다. baseline1a97c35 clean·4서비스healthy/여유공간과 기존 로컬 검증을 먼저 확인했다. tracked source/archive와 baseline 이후 Git bundle만 승인된 서버 `/tmp/modelnaru-ui-deploy-c2-20261128/`에 전송했고 sha256 일치 후 release 하위로 풀었다. 실제 설정/키는 전송하지 않았다. GitHub는 기존 권한 제한에 따라 전송하지 않았다.
+
+서버 실행 위치 `/home/totquf4171/modelnaru-git`, Docker/설정 파일 사용 권한 및 전송 파일 hash 검증이 사전 조건이었다. 각 단계 성공을 확인한 뒤 다음 단계로 진행했다. deploy는 유휴 확인/maintenance lock→앱 정지→백업 checksum/격리복구→전체행/파일 보존→Git ff-only/Web만 no-deps 교체→원래 API/Gateway 재개를 수행했다.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-c2-20261128/release/scripts/deploy-ui-c2.py build 9713b45eb876890888224f3f649778d973cb19f4
+python3 /tmp/modelnaru-ui-deploy-c2-20261128/release/scripts/deploy-ui-c2.py deploy 9713b45eb876890888224f3f649778d973cb19f4
+python3 /tmp/modelnaru-ui-deploy-c2-20261128/release/scripts/deploy-ui-c2.py smoke 9713b45eb876890888224f3f649778d973cb19f4
+```
+
+smoke가 private fixture를 준비하고 브라우저 결과를 기다릴 때 로컬 저장소 루트에서 다음을 실행했다. 설치된 Playwright/Edge·Node/pnpm·SSH 접속이 사전 조건이다. R3/비교는 배포 자산+모의API이며 실제 운영 데이터 쓰기가 없다.
+
+```powershell
+$env:MODELNARU_BROWSER_MODULE='C:/Users/Jae/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'
+node scripts/ui-c2-deployment-browser.mjs
+$env:MODELNARU_WEB_ORIGIN='https://chat.mihoservice.xyz'
+node apps/web/test/r3-browser.mjs
+node apps/web/test/comparison-browser.mjs
+```
+
+서비스 재개 후 실제 사용자의 대화 활동으로 전체 hash가 달라져 추가 격리 복구/원래 행의 열별 hash 진단을 수행했다. 상세 판정은 TEST_PLAN UI-C2D를 따른다. 특정 한 대화의 메타데이터3열 및 백업 후 추가행만 구분하고 원래 메시지/설정과 다른 보호 대상은 그대로 검사했다. 사용자 활동은 되돌리지 않았다. 임시 fixture로 실제 기능/UI를 재검사했으며 성공 결과·private 진단 증거·외부HTTPS6조건·R3/비교 JSON을 보관한 뒤 서버에서 `python3 /tmp/modelnaru-ui-deploy-c2-20261128/release/scripts/deploy-ui-c2.py verify 9713b45eb876890888224f3f649778d973cb19f4`를 통과했다.
+
+검증 후 위 /tmp 전송 폴더와 builder/복구/진단/smoke container·임시 자격증명을 정리했다. 보존 검증 helper/문서의 기록 commit은 별도 bundle로 서버에 ff-only 연결하고 Web 이미지는 유지한다. private state/백업/rollback은 보존한다. 다음 작업은 사용자 운영 피드백이며 새 배포에는 새 baseline/상태/전송 경로 계약이 필요하다.
+
+백업 재검증은 서버 저장소 루트에서 `./bin/modelnaru backup-verify backup-20261128T145654Z-04f4936c` 또는 `./bin/modelnaru restore-check backup-20261128T145654Z-04f4936c`를 사용한다. 후자는 별도 DB이며 운영을 덮어쓰지 않는다. Web 복귀가 필요하면 현재 데이터/설정을 유지하고 보관된 이전 Web만 교체하는 별도 작업으로 처리한다. 운영 사용자가 새로 만든 대화를 사전 백업으로 자동 되돌리지 않는다.
 
 ## UI-CD 운영 배포 완료 (2026-11-28)
 

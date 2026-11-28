@@ -1,6 +1,6 @@
 # ModelNaru 새 버전 실행 계획
 
-## UI-C2D 운영 배포 계약 (2026-11-28, 승인·진행 중)
+## UI-C2D 운영 배포 계약 (2026-11-28 승인, 2026-11-29 배포·검증 완료)
 
 사용자가 UI-C2를 기존 데이터/설정 유지·사전 백업·사후 정상 동작 검증과 함께 배포하도록 승인했다. 메인이 직접 진행한다. 서버 baseline1a97c3553e21cdc8219907e7b3af5ecd194ba93f clean,4서비스healthy·여유108GiB 확인. 기존 제품6파일·시험2파일·문서 변경을 전부 보존한다.
 
@@ -9,6 +9,10 @@
 순서: 기존 로컬 검증/diff 확인→제품commit·tracked source와 bundle을 승인된 서버 /tmp/modelnaru-ui-deploy-c2-20261128/release로 직접 전송→제한 Linux Web build→유휴 확인/maintenance lock/앱중지→사전 백업 checksum·격리 복구→기존32테이블 전체행·설정/키/runtime/첨부 hash 검증→Git ff-only 및 Web만 no-deps 교체→원래 API/Gateway 재개→실제 HTTPS/API·임시 사용자UI/배포 Web R3·비교 모의API 검증→중요8테이블/파일/API·DB container/28migration 재대조→임시 자원 정리·기록 commit/서버 동기화. 각 gate 성공 후 다음 단계로 진행한다.
 
 private state는 tmp/ui-c2-deploy-20261128/state.json, rollback은 modelnaru-ui-c2-rollback-web:20261128. 실제 설정/키/데이터는 서버 밖으로 전송하지 않는다. 시험 데이터는 임시 사용자/모의 Provider에 한정하며 유료 호출0, 완료 후 제거·감사 로그 보존. Web 전환 실패는 기존 이미지/서비스를 재개하고 DB를 자동 복원하지 않는다. GitHub 전송 제한은 UI-CD 기록대로 유지하며 이번에도 승인된 운영 서버에 직접 bundle로 반영한다. 검증 결과·실기기/실제 관리자 TOTP·유료 Provider 한계는 TEST_PLAN에 기록한다.
+
+2026-11-29 사후 보존 검사 보완: 재개된 운영에서 기존 한 대화의 새 요청/재생성으로3테이블 hash가 달라졌다. 별도 네트워크 없는 백업 복구 DB와 열별 hash를 비교해 기존 메시지209/분기57 및 모든 저장 설정 보존을 확인했다. 기존 대화1행의 updated_at/active_branch_id와 후속 settings_revision만 변화했으며 실제 설정 열은 모두 동일하다. settings_revision은 chats.repository의 분기 선택에서도 증가하는 상태 카운터다. scripts/deploy-ui-c2.py의 사후 검사에 서버 private 진단 증거 기준 원래 행·열 보존 검사를 추가한다. 해당 대화ID의 세 메타데이터 열과 백업 이후 그 대화에 추가된 행만 허용하며 원래 행 삭제/내용·설정 변경/다른 대화 변화는 계속 실패한다. 전환 시 전체32테이블 검사는 완화하지 않는다. 실제 사용자 활동을 삭제/롤백하지 않으며 새로운 fixture의 API/UI smoke 성공과 보완된 최종 verify를 모두 확인해야 완료한다.
+
+완료: Web9713b45 배포, backup-20261128T145654Z-04f4936c/격리복구·보존 검사·실제 API/UI20·배포 Web78상태·HTTPS·4서비스healthy 및 최종 verify 통과. 임시 자원 정리 완료, 백업/rollback/private 증거 보관. 사후 검증 helper와 문서만 기록 commit으로 서버에 연결하며 제품 이미지는 유지한다. 결과/한계는 TEST_PLAN UI-C2D를 따른다.
 
 ## UI-C2 작은 설정 패널 (2026-11-28, 구현·로컬 검증 완료)
 
