@@ -53,6 +53,17 @@ export function ModelPicker({
   const [favorite, setFavorite] = useState(false);
   const [image, setImage] = useState(false);
   const [web, setWeb] = useState(false);
+  const hasFilters = !!(query || provider || favorite || image || web);
+  const resetFilters = () => {
+    setQuery('');
+    setProvider('');
+    setFavorite(false);
+    setImage(false);
+    setWeb(false);
+    menu.current
+      ?.querySelector<HTMLInputElement>('input[aria-label="모델 검색"]')
+      ?.focus();
+  };
   const model = models.find((item) => item.id === selected);
   const label = model
     ? `${model.displayName || model.modelId} · ${model.connectionName}`
@@ -144,6 +155,14 @@ export function ModelPicker({
               />
               웹 검색
             </label>
+          </div>
+          <div className="model-filter-summary">
+            <span role="status">{visible.length}개 모델</span>
+            {hasFilters && (
+              <button type="button" onClick={resetFilters}>
+                필터 초기화
+              </button>
+            )}
           </div>
           <ul>
             {visible.map((item) => (

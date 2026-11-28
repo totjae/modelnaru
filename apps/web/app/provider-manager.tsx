@@ -1,4 +1,5 @@
 'use client';
+import { useConfirmAction } from './confirm-action';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
@@ -128,6 +129,7 @@ const modelNames = new Intl.Collator('ko', {
 });
 
 export function ProviderManager() {
+  const { confirm, confirmation } = useConfirmAction();
   const [templates, setTemplates] = useState<ProviderTemplate[]>([]);
   const [connections, setConnections] = useState<ProviderConnection[]>([]);
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -149,9 +151,9 @@ export function ProviderManager() {
 
   async function deleteModel(connectionId: string, model: ProviderModel) {
     if (
-      !window.confirm(
+      !(await confirm(
         `${model.displayName || model.modelId} 모델을 삭제할까요?\n기존 대화·사용량 기록은 유지됩니다. 이 모델의 요약·제목 및 템플릿 모델 선택은 해제됩니다. 기존 대화에서는 다른 모델을 선택해야 합니다. 모델 목록을 다시 조회해도 자동 복구되지 않습니다.`,
-      )
+      ))
     )
       return;
     setBusy(model.id);
@@ -244,9 +246,9 @@ export function ProviderManager() {
         usedForTitle: boolean;
       };
       if (
-        !window.confirm(
+        !(await confirm(
           `${impact.name} 연결을 삭제할까요?\n모델 ${impact.modelCount}개가 목록에서 제거되고 API 키가 폐기됩니다.\n선택한 대화 ${impact.conversationCount}개 · 추천 템플릿 ${impact.templateCount}개\n자동 요약 ${impact.usedForSummary ? '지정 해제' : '미사용'} · 자동 제목 ${impact.usedForTitle ? '지정 해제' : '미사용'}\n기존 대화와 사용량 기록은 보존됩니다. 대화 모델은 다시 선택해야 합니다.`,
-        )
+        ))
       )
         return;
       const deleted = await mutation(
@@ -464,8 +466,10 @@ export function ProviderManager() {
   return (
     <section
       className="provider-management"
+      aria-busy={!!busy}
       aria-labelledby="providers-heading"
     >
+      {confirmation}
       <div className="section-heading">
         <div>
           <p className="card-label">AI CONNECTIONS</p>
@@ -549,7 +553,8 @@ export function ProviderManager() {
       {(error || notice) && (
         <div
           className={error ? 'banner error-banner' : 'banner success-banner'}
-          role="status"
+          role={error ? 'alert' : 'status'}
+          aria-live={error ? 'assertive' : 'polite'}
         >
           {error || notice}
         </div>

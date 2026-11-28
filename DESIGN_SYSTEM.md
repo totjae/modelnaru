@@ -1,8 +1,11 @@
 # ModelNaru Design System
 
-적용 버전: R4 이후 UI/UX 정리, 2026-11-27. 상태: 현재 매트 콘셉트와 사용자 요구를 토대로 확정한 구현 기준; 구현·검증 여부는 IMPLEMENTATION_STATUS.md/TEST_PLAN.md가 원장이다. 목적은 기존 로그인·관리자·대화 화면의 시각 언어를 통일하고 새 기능을 같은 규칙으로 추가하는 것이다. 기존 데이터·저장 설정·권한·Provider 연결은 보존한다.
+## UI-C/A2 현행 적용 안내 (2026-11-28, 로컬 검증 완료)
 
-이 문서는 **시각·상호작용 토큰의 원장**이다. WEB_UI_SPEC.md는 화면별 동작, AI_INTEGRATION_SPEC.md는 추론 요청 형식, CHAT_STATE_SPEC.md는 대화 상태를 관리한다. 충돌 시 이 문서의 현행 시각 기준이 과거 시안/피드백의 색상·치수보다 우선한다. 코드 대응: `apps/web/app/styles.css`, `chat-icons.tsx`, `chat-dialog.tsx`.
+추론·템플릿·비교는 COMPOSER_UX_SPEC C-01~06의 작성창 확장 영역/작성 모드다. 아래 일반 모달 규칙은 검색/내보내기/설정/공통 삭제·미저장 확인창에 계속 적용한다. 색·글꼴·44px 컨트롤·간격 토큰을 유지하며 오류는 alert, 성공은 status로 전달한다. 관리자/로그인/필터 동작 원장은 WEB_UI_SPEC UI-A2, 구현/운영 상태는 IMPLEMENTATION_STATUS가 원장이다.
+
+적용 버전: R4 이후 UI/UX 정리. 본 문서는 시각·상호작용 토큰의 원장이다. WEB_UI_SPEC는 화면별 동작, AI_INTEGRATION_SPEC는 추론 요청 형식, CHAT_STATE_SPEC는 대화 상태를 소유한다. 기존 데이터·저장 설정·권한·Provider 연결은 보존한다. 코드 대응: apps/web/app/styles.css, chat-icons.tsx, chat-dialog.tsx.
+
 
 ## 1. Design Philosophy — 디자인 철학 및 콘셉트
 

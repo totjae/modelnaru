@@ -1,5 +1,89 @@
 # ModelNaru 시험 계획·결과
 
+## UI-C/A2 최종 회귀·한계 (2026-11-28)
+
+최종 Web41시험·typecheck·Next build·변경 범위eslint/prettier 통과. 브라우저는 실제 Next/Edge + loopback 모의 API, 운영 origin override 없이 실행했다. 제품/API/DB/계정/유료Provider 외부 호출 없음.
+
+| 검사 | 캡처 / 디자인 상태 | 결과 파일 | 핵심 추가 검증 |
+| --- | --- | --- | --- |
+| N10 | 56 / 56 | tmp/ui-feedback/n10/result.json, design-audit.json | 다섯필터 초기화/선택·즐겨찾기유지/추가HTTP0/기존채팅·모달 회귀 |
+| R3 | 51 / 51 | tmp/r3-browser/result.json, design-audit.json | 인라인추론/지연미리보기경합/템플릿409재조회·확인/적용후GET실패재조회/템플릿삭제취소·성공/메시지삭제 |
+| 비교 | 17 / 17 | tmp/comparison-browser/result.json, design-audit.json | A/B독립설정/접기미적용차단/모델변경초기화/Enter·동일key재시도/360×600/결과선택·중지 |
+| N11 | 192 / 191 | tmp/ui-feedback/n11/result.json, design-audit.json | 초안이동보호·실패보존/오류alert·성공status/로그인field연결·500구분/삭제영향·확인창4조건 |
+
+합계316캡처/315디자인상태, 위반0·pageerror0·외부요청0. N11의 추가 팝업 fixture 화면1개는 기존 감사 집계 제외 정책 그대로다. 과거 tmp/failure.json·png는 최신 성공 결과와 구분한다. 최종 비교 배치 보완 뒤 비교17을 다시 검사했고 나머지 검사 파일은 성공 결과를 유지했다.
+
+최종 검토에서 비교 상세 내부의 중복 접기 버튼을 제거해 공통 접기만 사용하도록 했다. 파라미터2048 입력→접기→재열기 유지 검사를 추가했다. 최종 점검에서 낮은 화면 상세가34px로 줄어드는 결함을 실제로 발견해 최소88px 및 비교 요약 내부 스크롤/모바일 A/B 우선 배치로 수정했다. 템플릿 충돌 후 오래된 revision으로 반복 적용되는 복구 한계를 최신 대화 재조회+명시 확인으로 보완하고 다시 통과했다. 적용 중 새 대화 이동도 차단한다. 실패 숨김·테스트skip·기대조건 완화는 없으며 새 인터랙션에 맞춰 native confirm/dialog locator만 갱신했다.
+
+미검증: 실기기 Safari/Android 키보드·OS글자 확대·NVDA/VoiceOver/TalkBack, 실제 Provider·운영 인증/데이터. 이번은 프런트엔드 변경이며 운영/실DB/API 테스트를 통과했다고 주장하지 않는다. 모든 브라우저/fixture 서버는 harness finally에서 종료했다.
+
+## UI-A2 A5 실제 검증 (2026-11-28)
+
+N10 56캡처/디자인위반0·pageerror0. 다섯필터를 동시에 걸어 결과0→초기화 후 검색어/Provider빈값·checkbox3해제·선택모델/저장즐겨찾기 유지·추가HTTP0·검색포커스복귀 확인. 기존 즐겨찾기검사의 검색어를 초기화 후 다시 입력해 별도 시나리오를 유지했다. 범위eslint·Next build(TypeScript 포함) 통과.
+
+## UI-A2 A4 실제 검증 (2026-11-28)
+
+N10 56·R3 51·N11 192(디자인191) 캡처/위반0·pageerror0. 대화삭제취소/메시지삭제취소·409·성공/커스텀모델삭제취소·409·성공/Provider 영향문구·Escape·실패·성공/재생성확인 회귀 통과. 추가 확인창 light/dark320/1440 네화면 감사. typecheck·Next build·범위eslint 통과. API와삭제정책 변경없음.
+
+## UI-A2 A3 실제 검증 (2026-11-28)
+
+N11 188캡처/디자인187위반0/HTTP542·pageerror0. 사용자 두필드→login-error, 잘못된TOTP→totp/login-error, 게스트→guest-error 및 로그인500일 때 두필드 aria-invalid 없음 확인. 관리자단계/만료/역할격리 회귀 통과. 범위eslint/Next build(TypeScript 포함) 통과. 실제스크린리더 사용검사는 미실행.
+
+## UI-A2 A2 실제 검증 (2026-11-28)
+
+범위eslint·Next build(TypeScript 포함)·N11 188캡처/디자인187위반0 통과. Provider 인증실패/사용량500의 alert, 제목저장실패 alert→성공 status를 DOM으로 확인했고 기존 저장/권한/반응형 회귀 통과. 실제 스크린리더 소리 출력을 시험하지는 않았다.
+
+## UI-A2 A1 실제 검증 (2026-11-28)
+
+N11 브라우저188캡처/디자인187위반0, HTTP541 모의요청·pageerror0. Provider 초안→메뉴이동 확인→계속편집 값보존→폐기 후 빈폼, 저장400→메뉴이동 확인→Escape 값보존, 성공한 제목/요약/보관/게스트 저장 후 확인 없는 이동 검사. Web41시험·범위eslint·typecheck/build 통과. 원래 값으로 직접 되돌리는 입력은 보수적으로 미저장 취급하며 저장 또는 명시폐기로 해제한다.
+
+## UI-C C5 실제 통합 검증 (2026-11-28)
+
+N10 56·N11 188(디자인187)·R3 51·비교16 캡처 통과(합311/디자인310, 위반0). N11 HTTP533 모의요청. R3 저장성공·후속GET500을 주입해 재조회 시 applyCalls가 늘지 않음을 확인했다. 비교B 모델변경은 B만 초기화하고 A 유지, 접힌 미적용 설정은 전송차단. 두모델 Enter/동일키 재확인 통과. Web41·eslint·Next빌드 통과. 실제 모바일OS 키보드/스크린리더·운영·유료Provider 시험은 미수행.
+
+## UI-C C4 실제 검증 (2026-11-28)
+
+Web41시험·범위eslint·Next build(TypeScript 포함)와 comparison-browser 16캡처/디자인위반0 통과. 빈 질문 진입/빈 전송 차단/중복모델 option disabled/일반복귀 입력보존/A·B 개별 추론/실패 후 Enter 재전송/응답불명 동일 key 재확인/일반 jobs 요청0/성공모드종료/재시작 결과복원/선택/중지 검증. tmp/comparison-browser/result.json. 실Provider·운영 호출0.
+
+## UI-C C3 실제 검증 (2026-11-28)
+
+Web41시험, typecheck, Next build, 범위eslint 통과. R3 실제 Next/Edge 모의API 51캡처/디자인위반0, pageerror/외부요청0. 이전 미리보기 응답을 지연하고 새 템플릿 선택·검색·접기/재열기·확인 후 적용을 검사했다. 결과 tmp/r3-browser/result.json (previewCalls4/applyCalls2). 실제 Provider·운영 검증은 이 단계 범위 밖이다.
+
+## UI-C C2 추론 펼침 검증 완료 (2026-11-28)
+
+일반 추론을 작성창 위 region으로 전환하고 대화/모델별 초안·접기/취소·revision 확인·미적용 전송 차단을 연결했다. Web41시험·타입/build·범위lint/형식 및 R3 51캡처/디자인위반0 통과. 새 region 이름 중복/JSX 닫힘 오류를 수정 후 재검증했다. 브라우저는 접기/재열기값 유지·API추가0·미적용전송차단·저장실패초안/디폴트PATCH/커스텀재시작복귀를 확인. 비교 내부는 C4까지 기존 대화창이며 C3 착수 가능. 운영/API/DB 변경0.
+
+## UI-C C1 검증 완료 (2026-11-28)
+
+공통 ComposerPanel/메모리 초안 helper·CSS 기반을 추가했다. 아직 실제 도구는 기존 UI이며 C2부터 통합한다. Web41시험·typecheck 포함 build·범위eslint/prettier·N10 56캡처/디자인위반0 통과. API/DB/의존성 변경0. C2 착수 가능.
+
+## UI-C 예정 인수 시험 (2026-11-28, 아직 실행하지 않음)
+
+아래는 시험 계획이며 이번 문서 작성에서 제품 시험/빌드를 재실행하지 않았다. 현행 UI-A2 통과 결과를 새 UI의 검증 근거로 재사용하지 않는다. 기준은 COMPOSER_UX_SPEC C-01~06, 순서와 파일 범위는 IMPLEMENTATION_PLAN UI-C.
+
+| ID | gate | 필수 시험/기대 |
+| --- | --- | --- |
+| C-T01 | C1 | 패널이 본문을 덮지 않음/단일 상세/중첩 form 없음/본문 읽기 위치·하단 추적 유지 |
+| C-T02 | C1~4 | 접기는 초안 유지·API0, 취소만 해당 초안 폐기, 대화/모델별 격리, revision 변경은 적용 무효화, settingsDirty 안내 |
+| C-T03 | C2 | 디폴트 PATCH와 커스텀 메모리 분리; 재시작 기본 복귀; 유효범위/예산한도·409/실패 초안 보존 |
+| C-T04 | C3 | 이름/설명 검색·빈목록/빈결과/실패/재시도·사용불가 모델·빠른 A→B 선택의 늦은 A preview 폐기 |
+| C-T05 | C3 | 최신 version/revision/token/모델 일치 전 apply불가·excluded 동의·충돌 후 재확인·접기만으로 재적용0·적용성공/재조회실패 구분 |
+| C-T06 | C4 | 빈초안 비교진입 가능/전송불가; A/B초기값·동일모델거부·슬롯별 모델변경초기화·비교추론 적용시 대화PATCH0 |
+| C-T07 | C4 | 일반/비교의 Enter 및 버튼이 각각 정확한 경로1회 호출; IME/Shift+Enter 전송0; 이중클릭중복0 |
+| C-T08 | C4 | 성공/4xx/5xx·네트워크불명·늦은응답·같은key/body 재확인·모드종료와서버취소 구별·새로고침 결과복원/선택대기 |
+| C-T09 | C2~4 | 사용자·게스트의 허용모델/기존첨부·대화설정·템플릿/모델레코드 변경범위 보존·유료호출0 |
+| C-T10 | 매단계/C5 | light/dark·320/390/767/768/1023/1024/1440·가상키보드/확대reflow/reduced-motion·긴값·44px·가로넘침/작성/닫기/전송잘림0 |
+| C-T11 | 매단계/C5 | region/expanded-controls/포커스복귀/자연스러운Tab/IME/Escape접기·필드연결오류·패널간전환시초안유지 |
+| C-T12 | C5 | 기존 N10/N11/R3/비교 회귀와 Web전체시험/typecheck/build/변경범위lint·diffcheck. 다른 모달/로그인·관리자 회귀 |
+
+실제 모바일/보조기술/운영 네트워크 검증은 viewport 모의시험과 분리 기록한다. 각 gate 실패 시 다음 단계 중단, 관련 소스 범위 내 수정 후 영향 검증. 결과는 구현 시 새 절로 덧붙이고 이 예정 표의 미실행 상태를 과거 통과 수치로 덮어쓰지 않는다.
+
+
+## UI-A2 전체 UI/UX 검사 완료 (2026-11-28, 제품 변경 없음)
+
+현행72cbc2b/UI-L3D를 기준으로 Web build·40단위시험·N11/N10/R3/비교311캡처/디자인310상태 위반0을 확인했다. 추가 모의 실패 재현에서 관리자 메뉴 전환의 미저장 Provider 초안 소실, 관리자 오류 알림 의미 불일치, 로그인 오류-입력 연결 누락3건을 확정했다. 선택 제안2건과 상세 우선순위·코드/재현/인수·미검증 한계는 [UI_UX_AUDIT.md](UI_UX_AUDIT.md)가 검사 결과 원장이다. 원장 시각정책은 DESIGN_SYSTEM을 유지한다. 제품 소스·DB/API/설정·운영 서버는 변경하지 않았고 발견 사항은 아직 미수정. 다음 작업은 결과 검토와 개선 범위 확정이다.
+
+
 ## UI-L3D 운영 반영·검증 완료 (2026-11-27)
 
 Web 제품b78c7bfa91d1966da4910f3b1157d735d240dd26 배포 완료. 사전 backup-20261127T005949Z-38f93d37 및33테이블 격리 복구/credential·첨부6 검증 통과. 기존32테이블·보호파일/첨부 hash·API/DB container·28migration 보존,4서비스healthy. 실제 운영Web을 대상으로 light/dark·8폭·게스트 링크 유무·오류 상태64조건에서 양쪽 top/bottom/height 차이1px 이내와 모바일 세로배치·가로 넘침 없음/pageerror0 확인. 이 브라우저 검사는 모의 인증API이며 운영API 요청0; 별도 공개HTTPS4조건과 내부TLS 검증 통과. API 기능 변경이 없어 실제계정 로그인/유료 호출은 재실행하지 않았다.

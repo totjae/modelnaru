@@ -1,4 +1,5 @@
 'use client';
+import { markAdminFormSaved } from './admin-form-state';
 import { useEffect, useState, type FormEvent } from 'react';
 import { chatApi } from './chat-api';
 type Settings = { providerModelId: string | null; version: string };
@@ -20,6 +21,7 @@ export function TitleSettings() {
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -47,25 +49,31 @@ export function TitleSettings() {
         );
         setLoaded(true);
         setMessage('');
+        setFailed(false);
       })
       .catch(() => {
+        setFailed(true);
         if (!controller.signal.aborted)
           setMessage('제목 설정을 불러오지 못했습니다.');
       });
     return () => controller.abort();
   }, [retry]);
-  async function save(event: FormEvent) {
+  async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const savedForm = event.currentTarget;
     setBusy(true);
     setMessage('');
+    setFailed(false);
     try {
       const result = await chatApi<Settings>('/api/admin/title-generation', {
         method: 'PUT',
         body: { providerModelId: value || null },
       });
       setValue(result.providerModelId ?? '');
+      markAdminFormSaved(savedForm);
       setMessage('자동 제목 설정을 저장했습니다.');
     } catch {
+      setFailed(true);
       setMessage(
         '저장하지 못했습니다. 모델 권한·연결과 세션을 확인하세요. 초안은 유지됩니다.',
       );
@@ -74,7 +82,7 @@ export function TitleSettings() {
     }
   }
   return (
-    <section className="title-settings">
+    <section className="title-settings" aria-busy={busy}>
       <h2>자동 제목</h2>
       <p>
         첫 정상 답변 후 지정 모델로 제목을 만듭니다. 보조 호출 비용이 발생할 수
@@ -111,7 +119,15 @@ export function TitleSettings() {
           다시 불러오기
         </button>
       )}
-      <p role="status">{message}</p>
+      {message && (
+        <p
+          className={failed ? 'error-banner' : 'success-banner'}
+          role={failed ? 'alert' : 'status'}
+          aria-live={failed ? 'assertive' : 'polite'}
+        >
+          {message}
+        </p>
+      )}
     </section>
   );
 }

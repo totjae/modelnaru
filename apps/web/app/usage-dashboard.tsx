@@ -171,7 +171,11 @@ export function UsageDashboard() {
         ))}
       </div>
 
-      {error && <div className="banner error-banner">{error}</div>}
+      {error && (
+        <div className="banner error-banner" role="alert" aria-live="assertive">
+          {error}
+        </div>
+      )}
       {loading && !state ? (
         <p className="empty-state">사용량을 집계하는 중…</p>
       ) : state ? (

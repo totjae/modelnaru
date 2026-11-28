@@ -1,4 +1,5 @@
 'use client';
+import { useConfirmAction } from './confirm-action';
 
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -45,6 +46,7 @@ async function mutation(
 }
 
 export function UserManager() {
+  const { confirm, confirmation } = useConfirmAction();
   const [users, setUsers] = useState<UserRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -210,7 +212,7 @@ export function UserManager() {
   }
 
   async function deleteUser(user: UserRecord) {
-    if (!window.confirm(`${user.username} 계정과 관련 데이터를 삭제할까요?`)) {
+    if (!(await confirm(`${user.username} 계정과 관련 데이터를 삭제할까요?`))) {
       return;
     }
     setBusyId(user.id);
@@ -232,7 +234,12 @@ export function UserManager() {
   }
 
   return (
-    <section className="user-management" aria-labelledby="users-heading">
+    <section
+      className="user-management"
+      aria-busy={!!busyId}
+      aria-labelledby="users-heading"
+    >
+      {confirmation}
       <div className="section-heading">
         <div>
           <p className="card-label">ACCOUNT CONTROL</p>
@@ -291,7 +298,8 @@ export function UserManager() {
       {(error || notice) && (
         <div
           className={error ? 'banner error-banner' : 'banner success-banner'}
-          role="status"
+          role={error ? 'alert' : 'status'}
+          aria-live={error ? 'assertive' : 'polite'}
         >
           {error || notice}
         </div>

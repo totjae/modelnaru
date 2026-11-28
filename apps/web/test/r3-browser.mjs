@@ -9,33 +9,41 @@ import { pathToFileURL } from 'node:url';
 const { chromium } = await import(
   pathToFileURL(process.env.MODELNARU_BROWSER_MODULE).href
 );
+const deployedOrigin = process.env.MODELNARU_WEB_ORIGIN;
+assert(!deployedOrigin || deployedOrigin === 'https://chat.mihoservice.xyz');
+const productionRequests = [];
 const root = resolve(import.meta.dirname, '../../..'),
-  output = resolve(root, 'tmp/r3-browser');
+  output = resolve(
+    root,
+    deployedOrigin ? 'tmp/r3-browser-deployed' : 'tmp/r3-browser',
+  );
 await mkdir(output, { recursive: true });
 const listen = (s) =>
   new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 const spare = createServer(),
   nextPort = await listen(spare);
 await new Promise((r) => spare.close(r));
-const next = spawn(
-  process.execPath,
-  [
-    resolve(root, 'apps/web/node_modules/next/dist/bin/next'),
-    'start',
-    '--hostname',
-    '127.0.0.1',
-    '--port',
-    String(nextPort),
-  ],
-  {
-    cwd: resolve(root, 'apps/web'),
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  },
-);
+const next = deployedOrigin
+  ? null
+  : spawn(
+      process.execPath,
+      [
+        resolve(root, 'apps/web/node_modules/next/dist/bin/next'),
+        'start',
+        '--hostname',
+        '127.0.0.1',
+        '--port',
+        String(nextPort),
+      ],
+      {
+        cwd: resolve(root, 'apps/web'),
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
 let log = '';
-next.stdout.on('data', (p) => (log += p));
-next.stderr.on('data', (p) => (log += p));
+next?.stdout.on('data', (p) => (log += p));
+next?.stderr.on('data', (p) => (log += p));
 const fields = [
   {
     key: 'maxOutputTokens',
@@ -121,6 +129,9 @@ const conv = {
 let editFail = false,
   deleteFail = false;
 let reasoningSaveFail = false;
+let previewGate = null;
+let failAppliedRead = false;
+let templateConflict = false;
 let role = 'user',
   starts = 0,
   job,
@@ -182,6 +193,7 @@ function terminal(status) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (!url.pathname.startsWith('/api/')) {
+    if (deployedOrigin) return json(res, {}, 404);
     const upstream = httpRequest(
       {
         hostname: '127.0.0.1',
@@ -355,9 +367,15 @@ const server = createServer(async (req, res) => {
   }
   if (url.pathname.endsWith('/template-preview')) {
     previewCalls++;
+    const gate = previewGate;
+    previewGate = null;
+    if (gate) await gate;
     return json(res, {
       settings: {
-        systemPrompt: '템플릿 프롬프트',
+        systemPrompt:
+          body.templateId === 'other-template'
+            ? '두 번째 미리보기'
+            : '템플릿 프롬프트',
         historyMessageLimit: 0,
         contextTokenLimit: 100000,
         responseTimeoutSeconds: 120,
@@ -371,6 +389,11 @@ const server = createServer(async (req, res) => {
     });
   }
   if (url.pathname.endsWith('/template-apply')) {
+    if (templateConflict) {
+      templateConflict = false;
+      conv.settingsRevision = String(Number(conv.settingsRevision) + 1);
+      return json(res, { error: { code: 'SETTINGS_CONFLICT' } }, 409);
+    }
     applyCalls++;
     conv.systemPrompt = '템플릿 프롬프트';
     conv.generationParameters = { maxOutputTokens: 16384 };
@@ -378,6 +401,10 @@ const server = createServer(async (req, res) => {
     return json(res, conv);
   }
   if (url.pathname === '/api/conversations/chat') {
+    if (req.method === 'GET' && failAppliedRead) {
+      failAppliedRead = false;
+      return json(res, { error: { code: 'TEST_READ_FAILED' } }, 500);
+    }
     if (req.method === 'PATCH') {
       if (reasoningSaveFail)
         return json(res, { error: { code: 'CHAT_INPUT_INVALID' } }, 400);
@@ -504,7 +531,7 @@ const server = createServer(async (req, res) => {
 });
 let browser, page;
 try {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; !deployedOrigin && i < 100; i++) {
     if (
       await fetch(`http://127.0.0.1:${nextPort}`).then(
         (r) => r.ok,
@@ -514,11 +541,36 @@ try {
       break;
     await new Promise((r) => setTimeout(r, 100));
   }
-  const origin = `http://127.0.0.1:${await listen(server)}`;
+  const fixtureOrigin = `http://127.0.0.1:${await listen(server)}`;
+  const origin = deployedOrigin || fixtureOrigin;
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
+    serviceWorkers: 'block',
   });
+  if (deployedOrigin) {
+    await context.route('**/*', async (route) => {
+      const request = route.request(),
+        url = new URL(request.url());
+      if (url.origin !== deployedOrigin) {
+        external.push(url.origin);
+        return route.abort();
+      }
+      if (url.pathname.startsWith('/api/')) {
+        const response = await route.fetch({
+          url: fixtureOrigin + url.pathname + url.search,
+          maxRedirects: 0,
+        });
+        return route.fulfill({ response });
+      }
+      assert(
+        ['GET', 'HEAD'].includes(request.method()),
+        'Production writes are forbidden',
+      );
+      productionRequests.push({ path: url.pathname, method: request.method() });
+      return route.continue();
+    });
+  }
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await context.addCookies([
     { name: 'modelnaru_csrf', value: 'fixture', url: origin },
@@ -645,7 +697,7 @@ try {
   assert.equal(await compareButton.locator('svg').count(), 1);
   assert.equal(await compareButton.innerText(), '');
   const trigger = page.locator('.composer .reasoning-trigger');
-  const reasoningDialog = page.getByRole('dialog', {
+  const reasoningDialog = page.getByRole('region', {
     name: '추론 설정',
     exact: true,
   });
@@ -664,6 +716,22 @@ try {
   );
   await defaultGauge.focus();
   await defaultGauge.press('End');
+  assert.equal(
+    await page.getByRole('dialog', { name: '추론 설정', exact: true }).count(),
+    0,
+  );
+  const beforeFold = requests.length;
+  await reasoningDialog.press('Escape');
+  await reasoningDialog.waitFor({ state: 'detached' });
+  assert.match(await trigger.getAttribute('aria-label'), /미적용/);
+  await trigger.click();
+  assert.equal(await defaultGauge.getAttribute('aria-valuetext'), '높음');
+  assert.equal(requests.length, beforeFold);
+  assert(
+    await page
+      .getByRole('button', { name: '보내기', exact: true })
+      .isDisabled(),
+  );
   reasoningSaveFail = true;
   await reasoningDialog
     .getByRole('button', { name: '적용', exact: true })
@@ -869,31 +937,78 @@ try {
     .waitFor();
   await page.reload();
   await page.getByText('기존 답변입니다.', { exact: true }).waitFor();
+  templates.push({
+    ...templates[0],
+    id: 'other-template',
+    name: '두 번째 템플릿',
+  });
+  let releasePreview;
+  previewGate = new Promise((resolve) => {
+    releasePreview = resolve;
+  });
+  const beforePreview = previewCalls;
   await page.getByRole('button', { name: '템플릿', exact: true }).click();
   await page
-    .getByRole('combobox', { name: '템플릿', exact: true })
-    .selectOption('template');
+    .locator('.template-inline-list button')
+    .filter({ hasText: '권한 예외 템플릿' })
+    .click();
   await page.getByText(/지정 모델을 사용할 수 없습니다/).waitFor();
+  await page.waitForFunction(() =>
+    document
+      .querySelector('.composer-tool-panel')
+      ?.textContent.includes('적용 내용을 확인하는 중'),
+  );
+  while (previewCalls === beforePreview)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  await page
+    .locator('.template-inline-list button')
+    .filter({ hasText: '두 번째 템플릿' })
+    .click();
+  await page
+    .locator('.template-preview')
+    .getByText('두 번째 미리보기', { exact: true })
+    .waitFor();
+  releasePreview();
+  assert.equal(
+    await page
+      .locator('.template-inline-list button[aria-pressed="true"]')
+      .innerText()
+      .then((t) => t.includes('두 번째 템플릿')),
+    true,
+  );
+  await page.getByLabel('템플릿 검색').fill('unmatched');
+  await page.getByText('검색 조건에 맞는 템플릿이 없습니다.').waitFor();
+  await page.getByLabel('템플릿 검색').fill('');
+  await page
+    .locator('.template-inline-list button')
+    .filter({ hasText: '권한 예외 템플릿' })
+    .click();
+  await page
+    .locator('.template-preview')
+    .getByText('템플릿 프롬프트', { exact: true })
+    .waitFor();
+  templates = templates.filter((t) => t.id !== 'other-template');
+
   await page.screenshot({
     path: resolve(output, 'template-chooser.png'),
     fullPage: true,
   });
-  await page.getByRole('button', { name: '적용', exact: true }).click();
-  await page
-    .getByText('이 모델에서 지원하지 않는 설정을 제외할지 확인해 주세요.')
-    .waitFor();
+  await page.locator('.template-preview').waitFor();
   assert.equal(applyCalls, 0);
-  assert.equal(await page.locator('.template-preview').count(), 0);
-  await page.getByRole('button', { name: '적용 내용 미리보기' }).click();
-  await page.getByRole('button', { name: '미리보기 닫기' }).waitFor();
-  assert.equal(await page.locator('.template-preview').count(), 1);
-  await page.getByRole('button', { name: '미리보기 닫기' }).click();
-  assert.equal(await page.locator('.template-preview').count(), 0);
-  await page.getByRole('button', { name: '적용 내용 미리보기' }).waitFor();
   assert.equal(
-    await page.getByRole('button', { name: '적용', exact: true }).isDisabled(),
-    true,
+    await page.getByRole('dialog', { name: '템플릿 선택' }).count(),
+    0,
   );
+  assert(
+    await page.getByRole('button', { name: '적용', exact: true }).isDisabled(),
+  );
+  const previewCount = previewCalls;
+  await page.getByRole('button', { name: '템플릿 선택 접기' }).click();
+  await page
+    .getByRole('button', { name: '템플릿 · 미적용', exact: true })
+    .click();
+  await page.locator('.template-preview').waitFor();
+  assert.equal(previewCalls, previewCount);
   await page.getByRole('checkbox').check();
   const footerButtons = await page
     .locator('.template-dialog-actions button')
@@ -906,13 +1021,38 @@ try {
     );
   assert.deepEqual(
     footerButtons.map((b) => b.text),
-    ['닫기', '적용'],
+    ['취소', '목록·미리보기 새로고침', '적용'],
   );
   assert(Math.abs(footerButtons[0].top - footerButtons[1].top) < 1);
   assert(footerButtons[1].left > footerButtons[0].left);
+  templateConflict = true;
   await page.getByRole('button', { name: '적용', exact: true }).click();
   await page
-    .getByRole('dialog', { name: '템플릿 선택' })
+    .getByRole('region', { name: '템플릿 선택' })
+    .getByRole('alert')
+    .waitFor();
+  assert.equal(applyCalls, 0);
+  await page
+    .getByRole('button', { name: '목록·미리보기 새로고침', exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: '최신 설정 확인', exact: true })
+    .click();
+  await page.locator('.template-preview').waitFor();
+  await page.locator('.template-exclusions input').check();
+  failAppliedRead = true;
+  await page.getByRole('button', { name: '적용', exact: true }).click();
+  await page
+    .getByText('템플릿은 적용됐지만 최신 설정을 불러오지 못했습니다.', {
+      exact: false,
+    })
+    .waitFor();
+  assert.equal(applyCalls, 1);
+  await page
+    .getByRole('button', { name: '대화 설정 다시 불러오기', exact: true })
+    .click();
+  await page
+    .getByRole('region', { name: '템플릿 선택' })
     .waitFor({ state: 'detached' });
   assert.equal(applyCalls, 1);
   assert.equal(conv.generationParameters.maxOutputTokens, 16384);
@@ -972,8 +1112,11 @@ try {
     .getByRole('button', { name: '적용', exact: true })
     .click();
   await reasoningDialog.waitFor({ state: 'detached' });
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: '답변 재생성', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: '재생성 확인', exact: true })
+    .getByRole('button', { name: '재생성', exact: true })
+    .click();
   await page.getByRole('button', { name: '답변 중지' }).waitFor();
   assert.deepEqual(
     requests.findLast((r) => r.path.endsWith('/regeneration-jobs')).body
@@ -1027,8 +1170,11 @@ try {
   await page.getByRole('button', { name: '이전 답변', exact: true }).click();
   await page.getByText('기존 답변입니다.', { exact: true }).waitFor();
   assert.equal(await card.count(), 1);
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: '답변 재생성', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: '재생성 확인', exact: true })
+    .getByRole('button', { name: '재생성', exact: true })
+    .click();
   await page.getByRole('button', { name: '답변 중지' }).waitFor();
   await page.getByRole('button', { name: '답변 중지' }).click();
   await page.getByText('부분 답변', { exact: true }).waitFor();
@@ -1227,9 +1373,12 @@ try {
   const deletesBefore = requests.filter(
     (r) => r.method === 'DELETE' && r.path.includes('/messages/'),
   ).length;
-  page.once('dialog', (d) => d.dismiss());
   await questionCard
     .getByRole('button', { name: '메시지 삭제', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: '삭제 확인', exact: true })
+    .getByRole('button', { name: '취소', exact: true })
     .click();
   assert.equal(
     requests.filter(
@@ -1238,9 +1387,12 @@ try {
     deletesBefore,
   );
   deleteFail = true;
-  page.once('dialog', (d) => d.accept());
   await questionCard
     .getByRole('button', { name: '메시지 삭제', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: '삭제 확인', exact: true })
+    .getByRole('button', { name: '삭제', exact: true })
     .click();
   await page
     .getByRole('alert')
@@ -1248,9 +1400,12 @@ try {
     .waitFor();
   assert.equal(await questionCard.count(), 1);
   deleteFail = false;
-  page.once('dialog', (d) => d.accept());
   await questionCard
     .getByRole('button', { name: '메시지 삭제', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: '삭제 확인', exact: true })
+    .getByRole('button', { name: '삭제', exact: true })
     .click();
   await page
     .getByText('첫 메시지를 입력해 대화를 시작하세요.', { exact: true })
@@ -1339,12 +1494,13 @@ try {
   await page.reload();
   await page.getByRole('button', { name: '템플릿', exact: true }).click();
   await page
-    .getByRole('combobox', { name: '템플릿', exact: true })
-    .selectOption('template');
-  assert.equal(await page.locator('.template-preview').count(), 0);
+    .locator('.template-inline-list button')
+    .filter({ hasText: '권한 예외 템플릿' })
+    .click();
+  await page.locator('.template-preview').waitFor();
   await page.getByRole('button', { name: '적용', exact: true }).click();
   await page
-    .getByRole('dialog', { name: '템플릿 선택' })
+    .getByRole('region', { name: '템플릿 선택' })
     .waitFor({ state: 'detached' });
   assert.equal(applyCalls, 2);
   role = 'admin';
@@ -1468,6 +1624,27 @@ try {
   });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.screenshot({ path: resolve(output, 'admin.png'), fullPage: true });
+  const defaultsBeforeDelete = structuredClone(conv.generationParameters);
+  await templateRow.getByRole('button', { name: '삭제', exact: true }).click();
+  const templateConfirm = page.getByRole('dialog', {
+    name: '삭제 확인',
+    exact: true,
+  });
+  await templateConfirm.waitFor();
+  assert.equal(
+    await templateConfirm
+      .getByRole('button', { name: '취소', exact: true })
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await templateConfirm.press('Escape');
+  assert.equal(await templateRow.count(), 1);
+  await templateRow.getByRole('button', { name: '삭제', exact: true }).click();
+  await templateConfirm
+    .getByRole('button', { name: '삭제', exact: true })
+    .click();
+  await templateRow.waitFor({ state: 'detached' });
+  assert.deepEqual(conv.generationParameters, defaultsBeforeDelete);
   designAudit.finish();
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);
@@ -1475,6 +1652,12 @@ try {
     resolve(output, 'result.json'),
     JSON.stringify(
       {
+        apiMode: 'loopback-fixture',
+        productionApiRequests: productionRequests.filter((r) =>
+          r.path.startsWith('/api/'),
+        ).length,
+        webOrigin: origin,
+        productionRequests,
         starts,
         previewCalls,
         applyCalls,
@@ -1506,6 +1689,6 @@ try {
   await browser?.close();
   server.closeAllConnections();
   await new Promise((r) => server.close(r));
-  next.kill();
+  next?.kill();
   await writeFile(resolve(output, 'next.log'), log);
 }

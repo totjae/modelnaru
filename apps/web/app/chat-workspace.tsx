@@ -1,4 +1,5 @@
 'use client';
+import { useConfirmAction } from './confirm-action';
 
 import {
   useCallback,
@@ -14,7 +15,9 @@ import {
 import { ChatSearch } from './chat-search';
 import { ChatExport } from './chat-export';
 import {
-  ComparisonDialog,
+  ComparisonComposer,
+  ComparisonSettings,
+  type ComparisonDraft,
   ComparisonResults,
   comparisonRunning,
   type ComparisonView,
@@ -35,7 +38,13 @@ import { ThemeToggle } from './theme-toggle';
 import { ChatDialog } from './chat-dialog';
 import { ChatTemplatePicker } from './chat-template-picker';
 import { ChatIcon } from './chat-icons';
-import { ReasoningControl } from './chat-reasoning-control';
+import { ReasoningButton, ReasoningEditor } from './chat-reasoning-control';
+import {
+  hasToolDraft,
+  hasToolError,
+  clearToolDrafts,
+  type ToolMemory,
+} from './composer-tools';
 import type { ChatReasoning, ReasoningModel } from './chat-reasoning';
 import { mergeOlderMessagePage } from './chat-message-pagination';
 import { MessageCopyButton } from './message-copy-button';
@@ -362,6 +371,7 @@ function rememberResponse(messageId: string | null) {
 }
 
 export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
+  const { confirm, confirmation } = useConfirmAction();
   const [models, setModels] = useState<AllowedModel[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -380,6 +390,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   const reasoningForModel = (modelId: string) =>
     reasoningChoices[`${selectedId}:${modelId}`] ?? null;
   const [mutating, setBusy] = useState(false);
+  const [toolBusy, setToolBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [messageEdit, setMessageEdit] = useState<{
@@ -389,9 +400,25 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   } | null>(null);
   const [notice, setNotice] = useState('');
   const [comparison, setComparison] = useState<ComparisonView | null>(null);
-  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [comparisonDrafts, setComparisonDrafts] = useState<
+    Record<string, ComparisonDraft>
+  >({});
+  const comparisonDraft = selectedId ? comparisonDrafts[selectedId] : undefined;
   const [comparisonPollKey, setComparisonPollKey] = useState(0);
-  const [templateOpen, setTemplateOpen] = useState(false);
+  const [recentTemplates, setRecentTemplates] = useState<
+    Record<string, string>
+  >({});
+  const [toolMemory] = useState<ToolMemory>(() => new Map());
+  const [, redrawTools] = useState(0);
+  const notifyTools = useCallback(() => redrawTools((v) => v + 1), []);
+  const [activeTool, setActiveTool] = useState<
+    'reasoning' | 'template' | 'compare-a' | 'compare-b' | null
+  >(null);
+  const toolsDirty = !!selectedId && hasToolDraft(toolMemory, selectedId);
+  const reasoningDraftKey = `${selectedId}:reasoning:${selectedModel}`;
+  useEffect(() => {
+    setActiveTool(null);
+  }, [selectedId]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [unknownStarts, setUnknownStarts] = useState<
     Record<string, { path: string; body: Record<string, unknown>; key: string }>
@@ -419,6 +446,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   const settingsForm = useRef<HTMLFormElement>(null);
   const busy =
     mutating ||
+    toolBusy ||
     !!detail?.activeJob ||
     !!(selectedId && unknownStarts[selectedId]) ||
     detail?.id !== selectedId;
@@ -507,6 +535,10 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   );
 
   function openSettings() {
+    if (comparisonDraft) {
+      setNotice('일반 작성으로 돌아간 뒤 대화 설정을 변경하세요.');
+      return;
+    }
     if (!detail) return;
     settingsSnapshotRef.current = {
       parameterValues: { ...parameterValues },
@@ -546,7 +578,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   }
 
   async function clearTraces() {
-    if (!selectedId || !window.confirm('현재 세션의 전송 기록을 지울까요?')) {
+    if (!selectedId || !(await confirm('현재 세션의 전송 기록을 지울까요?'))) {
       return;
     }
     const response = await mutation(
@@ -914,6 +946,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   }, [closeSettings, settingsOpen, traceOpen, pendingAction]);
 
   async function createConversation(discard = false) {
+    if (mutating || toolBusy) return;
     if (settingsDirty && !discard) {
       setPendingAction(() => () => {
         setSettingsDirty(false);
@@ -953,7 +986,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   }
 
   async function selectConversation(id: string, discard = false) {
-    if (mutating) return;
+    if (mutating || toolBusy) return;
     if (settingsDirty && !discard) {
       setPendingAction(() => () => {
         setSettingsDirty(false);
@@ -1064,6 +1097,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       setSettingsDirty(false);
       setSettingsOpen(false);
       setSettingsConflict(null);
+      setRecentTemplates((current) => ({ ...current, [updated.id]: '' }));
       setNotice('대화 설정을 저장했습니다.');
       const action = pendingAction;
       setPendingAction(null);
@@ -1082,7 +1116,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
   async function deleteConversation(
     conversationId: string | null = selectedId,
   ) {
-    if (!conversationId || !window.confirm('이 대화와 메시지를 삭제할까요?'))
+    if (!conversationId || !(await confirm('이 대화와 메시지를 삭제할까요?')))
       return;
     setBusy(true);
     setError('');
@@ -1096,6 +1130,20 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
         (conversation) => conversation.id !== conversationId,
       );
       setConversations(remaining);
+      clearToolDrafts(toolMemory, conversationId);
+      setRecentTemplates((current) => {
+        const next = { ...current };
+        delete next[conversationId];
+        return next;
+      });
+      setReasoningChoices((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(
+            ([key]) => !key.startsWith(`${conversationId}:`),
+          ),
+        ),
+      );
+      leaveComparison(conversationId);
       setPendingAttachments((current) =>
         current.filter(
           (attachment) => attachment.conversationId !== conversationId,
@@ -1168,10 +1216,19 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       }
     });
     return () => window.cancelAnimationFrame(animationFrame);
-  }, [messages]);
+  }, [messages, activeTool]);
 
   useEffect(() => {
-    setComparisonOpen(false);
+    const list = messageListRef.current;
+    if (!list) return;
+    const observer = new ResizeObserver(() => {
+      if (followLatestRef.current) list.scrollTop = list.scrollHeight;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [selectedId, loading]);
+
+  useEffect(() => {
     if (!selectedId) {
       setComparison(null);
       return;
@@ -1313,6 +1370,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
           body: { ...changes, settingsRevision: current.settingsRevision },
         },
       );
+      setRecentTemplates((current) => ({ ...current, [id]: '' }));
       setDetail((value) =>
         value?.id === id ? { ...value, ...updated } : value,
       );
@@ -1361,6 +1419,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
     setBusy(true);
     try {
       if (defaults) {
+        setRecentTemplates((current) => ({ ...current, [id]: '' }));
         const updated = await chatApi<ConversationSummary>(
           `/api/conversations/${id}`,
           {
@@ -1593,6 +1652,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
         delete next[id];
         return next;
       });
+      if (request.path.endsWith('/comparisons')) leaveComparison(id);
       if (request.path.endsWith('/edit-jobs')) setMessageEdit(null);
       else setDrafts((current) => ({ ...current, [id]: '' }));
       if (selectedRef.current === id) {
@@ -1641,11 +1701,74 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       setBusy(false);
     }
   }
+  function leaveComparison(id: string) {
+    setComparisonDrafts((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+    for (const key of toolMemory.keys())
+      if (key.startsWith(`${id}:comparison:`)) toolMemory.delete(key);
+    notifyTools();
+    if (selectedRef.current === id) setActiveTool(null);
+  }
+  function enterComparison() {
+    if (
+      !selectedId ||
+      !detail ||
+      busy ||
+      toolsDirty ||
+      settingsDirty ||
+      models.length < 2
+    )
+      return;
+    const first = models.find((m) => m.id === selectedModel) ?? models[0]!;
+    const second = models.find((m) => m.id !== first.id)!;
+    setComparisonDrafts((current) => ({
+      ...current,
+      [selectedId]: {
+        revision: detail.settingsRevision,
+        models: [first, second].map((m, i) => ({
+          providerModelId: m.id,
+          parameters: i === 0 ? detail.generationParameters : {},
+          ...(reasoningForModel(m.id)
+            ? { reasoning: reasoningForModel(m.id)! }
+            : {}),
+        })),
+      },
+    }));
+    setActiveTool(null);
+    closeSettings(true);
+    setError('');
+  }
+  function updateComparison(slot: number, value: ComparisonModels[number]) {
+    if (!selectedId) return;
+    setComparisonDrafts((current) => {
+      const draft = current[selectedId];
+      return draft
+        ? {
+            ...current,
+            [selectedId]: {
+              ...draft,
+              models: draft.models.map((v, i) => (i === slot ? value : v)),
+            },
+          }
+        : current;
+    });
+  }
   async function startComparison(modelsToCompare: ComparisonModels) {
-    if (!detail || !selectedId || busy || uploading || comparisonNeedsChoice)
+    if (
+      !detail ||
+      !selectedId ||
+      busy ||
+      uploading ||
+      comparisonNeedsChoice ||
+      toolsDirty ||
+      settingsDirty
+    )
       return;
     const id = selectedId;
-    const result = await startJob(
+    await startJob(
       {
         path: `/api/conversations/${id}/comparisons`,
         key: crypto.randomUUID(),
@@ -1658,7 +1781,6 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       },
       id,
     );
-    if (result !== false) setComparisonOpen(false);
   }
   async function chooseComparison(messageId: string) {
     if (!visibleComparison || !selectedId || !detail) return;
@@ -1692,12 +1814,42 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       !selectedModel ||
       busy ||
       comparisonNeedsChoice ||
+      toolsDirty ||
+      settingsDirty ||
       uploading ||
       currentPendingAttachments.some((item) => item.status !== 'ready')
     )
       return;
     const content = (drafts[selectedId] ?? '').trim();
     if (!content && !currentPendingAttachments.length) return;
+    if (comparisonDraft) {
+      if (
+        !content ||
+        comparisonDraft.revision !== detail.settingsRevision ||
+        comparisonDraft.models.length !== 2 ||
+        new Set(comparisonDraft.models.map((m) => m.providerModelId)).size !==
+          2 ||
+        comparisonDraft.models.some(
+          (m) =>
+            !models.some((available) => available.id === m.providerModelId),
+        )
+      )
+        return;
+      if (
+        currentPendingAttachments.some((a) => a.fileKind === 'image') &&
+        comparisonDraft.models.some(
+          (m) =>
+            !models.find((available) => available.id === m.providerModelId)
+              ?.supportsImageInput,
+        )
+      ) {
+        setError('비교할 두 모델 모두 이미지 입력을 지원해야 합니다.');
+        return;
+      }
+      followLatestRef.current = true;
+      await startComparison(comparisonDraft.models);
+      return;
+    }
     if (
       currentPendingAttachments.some((item) => item.fileKind === 'image') &&
       !models.find((item) => item.id === selectedModel)?.supportsImageInput
@@ -1762,9 +1914,9 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       !selectedId ||
       !detail ||
       busy ||
-      !window.confirm(
+      !(await confirm(
         '이 질문과 이후 메시지를 현재 대화 경로에서 제거합니다. 원본 이력·다른 답변 경로·첨부 원본은 유지됩니다. 계속할까요?',
-      )
+      ))
     )
       return;
     const id = selectedId;
@@ -1798,9 +1950,10 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       !selectedId ||
       !selectedModel ||
       busy ||
-      !window.confirm(
+      !(await confirm(
         '새 답변을 생성하면 호출 횟수와 사용량이 추가될 수 있습니다. 계속할까요?',
-      )
+        '재생성',
+      ))
     )
       return;
     await startJob(
@@ -1861,12 +2014,13 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
       className={`chat-workspace${conversationListOpen ? '' : ' sidebar-collapsed'}${settingsOpen ? ' settings-open' : ''}`}
       aria-label="AI 대화 공간"
     >
+      {confirmation}
       <aside className="chat-sidebar" hidden={!conversationListOpen}>
         <button
           className="new-chat-button"
           type="button"
           onClick={() => void createConversation()}
-          disabled={mutating}
+          disabled={mutating || toolBusy}
         >
           <ChatIcon name="plus" /> 새 대화
         </button>
@@ -2148,6 +2302,17 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                                 disabled={
                                   busy ||
                                   !selectedModel ||
+                                  (!!comparisonDraft &&
+                                    (!draft.trim() ||
+                                      comparisonDraft.revision !==
+                                        detail.settingsRevision ||
+                                      comparisonDraft.models.some(
+                                        (slot) =>
+                                          !models.some(
+                                            (m) =>
+                                              m.id === slot.providerModelId,
+                                          ),
+                                      ))) ||
                                   messageEdit.content.trim() ===
                                     message.content.trim() ||
                                   (!messageEdit.content.trim() &&
@@ -2359,7 +2524,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                 </p>
                 <button
                   type="button"
-                  disabled={mutating}
+                  disabled={mutating || toolBusy}
                   onClick={() =>
                     void startJob(unknownStarts[selectedId]!, selectedId)
                   }
@@ -2367,6 +2532,156 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                   같은 요청 확인
                 </button>
               </div>
+            )}
+            {comparisonDraft &&
+              selectedId &&
+              (activeTool === 'compare-a' || activeTool === 'compare-b') &&
+              (() => {
+                const i = activeTool === 'compare-a' ? 0 : 1;
+                const slot = comparisonDraft.models[i]!;
+                const model = models.find((m) => m.id === slot.providerModelId);
+                return model ? (
+                  <ComparisonSettings
+                    key={`${selectedId}:${i}:${model.id}`}
+                    model={model}
+                    slot={slot}
+                    slotIndex={i}
+                    memory={toolMemory}
+                    conversationId={selectedId}
+                    revision={detail.settingsRevision}
+                    notify={notifyTools}
+                    busy={busy}
+                    onApply={(value) => updateComparison(i, value)}
+                    onCollapse={() => setActiveTool(null)}
+                  />
+                ) : null;
+              })()}
+            {comparisonDraft && selectedId && (
+              <>
+                <ComparisonComposer
+                  models={models}
+                  draft={comparisonDraft}
+                  error={error}
+                  busy={busy}
+                  activeSlot={
+                    activeTool === 'compare-a'
+                      ? 0
+                      : activeTool === 'compare-b'
+                        ? 1
+                        : null
+                  }
+                  memory={toolMemory}
+                  conversationId={selectedId}
+                  onChange={(i, modelId) => {
+                    for (const key of toolMemory.keys())
+                      if (key.startsWith(`${selectedId}:comparison:${i}:`))
+                        toolMemory.delete(key);
+                    notifyTools();
+                    setActiveTool(null);
+                    updateComparison(i, {
+                      providerModelId: modelId,
+                      parameters: {},
+                      ...(reasoningForModel(modelId)
+                        ? { reasoning: reasoningForModel(modelId)! }
+                        : {}),
+                    });
+                  }}
+                  onToggle={(i) =>
+                    setActiveTool((current) =>
+                      current === (i === 0 ? 'compare-a' : 'compare-b')
+                        ? null
+                        : i === 0
+                          ? 'compare-a'
+                          : 'compare-b',
+                    )
+                  }
+                  onLeave={() => leaveComparison(selectedId)}
+                />
+                {comparisonDraft.revision !== detail.settingsRevision && (
+                  <p className="composer-tool-hint" role="alert">
+                    대화 설정이 변경됐습니다. 비교할 설정을 확인하세요.{' '}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        setComparisonDrafts((current) => ({
+                          ...current,
+                          [selectedId]: {
+                            ...comparisonDraft,
+                            revision: detail.settingsRevision,
+                          },
+                        }))
+                      }
+                    >
+                      최신 설정 확인
+                    </button>
+                  </p>
+                )}
+              </>
+            )}
+            {activeTool === 'template' && selectedId && (
+              <ChatTemplatePicker
+                key={selectedId}
+                conversationId={selectedId}
+                revision={detail.settingsRevision}
+                currentModel={selectedModel}
+                models={models}
+                memory={toolMemory}
+                notify={notifyTools}
+                disabled={busy || settingsDirty}
+                onClose={() => setActiveTool(null)}
+                onWorking={setToolBusy}
+                onRefresh={async () => {
+                  if (!(await loadDetail(selectedId)))
+                    throw new Error('대화가 변경됐습니다.');
+                }}
+                onApplied={async (name) => {
+                  const id = selectedId;
+                  if (!(await loadDetail(id)))
+                    throw new Error('대화가 변경됐습니다.');
+                  await refreshConversations();
+                  setRecentTemplates((current) => ({
+                    ...current,
+                    [id]: name ?? '',
+                  }));
+                  setNotice('템플릿 설정을 불러왔습니다.');
+                }}
+              />
+            )}
+            {selectedId && recentTemplates[selectedId] && (
+              <p className="composer-tool-hint">
+                최근 적용: {recentTemplates[selectedId]}
+              </p>
+            )}
+            {activeTool === 'reasoning' && (
+              <ReasoningEditor
+                key={reasoningDraftKey}
+                model={models.find((model) => model.id === selectedModel) ?? {}}
+                parameters={detail.generationParameters}
+                value={reasoningForModel(selectedModel)}
+                disabled={busy || settingsDirty}
+                memory={toolMemory}
+                draftKey={reasoningDraftKey}
+                revision={detail.settingsRevision}
+                notify={notifyTools}
+                onWorking={setToolBusy}
+                onApply={(reasoning, defaults) =>
+                  applyReasoning(selectedModel, reasoning, defaults)
+                }
+                onClose={() => setActiveTool(null)}
+              />
+            )}
+            {selectedId && hasToolError(toolMemory, `${selectedId}:`) && (
+              <p className="composer-tool-hint" role="status">
+                설정 오류가 있습니다. 추론 또는 템플릿을 펼쳐서 확인해 주세요.
+              </p>
+            )}
+            {(toolsDirty || settingsDirty) && (
+              <p className="composer-tool-hint" role="status">
+                {settingsDirty
+                  ? '대화 설정을 먼저 저장하거나 취소해 주세요.'
+                  : '미적용 설정이 있습니다. 펼친 설정에서 적용하거나 취소해 주세요.'}
+              </p>
             )}
             <form className="composer" onSubmit={sendMessage}>
               <input
@@ -2493,43 +2808,52 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                     ? '파일 처리 중…'
                     : `파일 추가 ${currentPendingAttachments.length}/10`}
                 </button>
-                <div className="composer-model-controls">
-                  <ModelPicker
-                    models={models}
-                    selected={selectedModel}
-                    disabled={busy}
-                    onSelect={(id) => void selectModel(id)}
-                    onFavorite={(model) => void favoriteModel(model)}
-                  />
-                  <ReasoningControl
-                    key={`${selectedId}:${selectedModel}`}
-                    model={
-                      models.find((model) => model.id === selectedModel) ?? {}
-                    }
-                    parameters={detail.generationParameters}
-                    value={reasoningForModel(selectedModel)}
-                    disabled={busy || !selectedModel || settingsDirty}
-                    onApply={(reasoning, defaults) =>
-                      applyReasoning(selectedModel, reasoning, defaults)
-                    }
-                  />
-                </div>
+                {!comparisonDraft && (
+                  <div className="composer-model-controls">
+                    <ModelPicker
+                      models={models}
+                      selected={selectedModel}
+                      disabled={busy || toolsDirty}
+                      onSelect={(id) => void selectModel(id)}
+                      onFavorite={(model) => void favoriteModel(model)}
+                    />
+                    <ReasoningButton
+                      value={reasoningForModel(selectedModel)}
+                      disabled={busy || !selectedModel || settingsDirty}
+                      expanded={activeTool === 'reasoning'}
+                      dirty={!!toolMemory.get(reasoningDraftKey)?.dirty}
+                      failed={hasToolError(toolMemory, reasoningDraftKey)}
+                      onToggle={() => {
+                        setActiveTool((current) =>
+                          current === 'reasoning' ? null : 'reasoning',
+                        );
+                      }}
+                    />
+                  </div>
+                )}
                 <button
                   type="button"
                   className="composer-template-button"
-                  aria-label="템플릿"
-                  title="템플릿 선택"
-                  disabled={busy}
+                  aria-label={`템플릿${toolMemory.get(`${selectedId}:template`)?.dirty ? ' · 미적용' : ''}`}
+                  title={
+                    hasToolError(toolMemory, `${selectedId}:template`)
+                      ? '템플릿 오류 · 펼쳐서 확인'
+                      : '템플릿 선택'
+                  }
+                  disabled={busy || settingsDirty || !!comparisonDraft}
+                  aria-expanded={activeTool === 'template'}
+                  aria-controls="composer-template"
                   onClick={() => {
-                    const open = () => {
-                      closeSettings(true);
-                      setTemplateOpen(true);
-                    };
-                    if (settingsDirty) setPendingAction(() => open);
-                    else open();
+                    closeSettings(true);
+                    setActiveTool((current) =>
+                      current === 'template' ? null : 'template',
+                    );
                   }}
                 >
                   <ChatIcon name="template" />
+                  {toolMemory.get(`${selectedId}:template`)?.dirty && (
+                    <span className="tool-draft-mark" aria-hidden="true" />
+                  )}
                 </button>
                 <button
                   type="button"
@@ -2539,15 +2863,14 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                   disabled={
                     busy ||
                     comparisonNeedsChoice ||
+                    toolsDirty ||
+                    settingsDirty ||
                     uploading ||
                     models.length < 2 ||
-                    (!draft.trim() && !currentPendingAttachments.length) ||
+                    !!comparisonDraft ||
                     currentPendingAttachments.some((a) => a.status !== 'ready')
                   }
-                  onClick={() => {
-                    setError('');
-                    setComparisonOpen(true);
-                  }}
+                  onClick={enterComparison}
                 >
                   <ChatIcon name="compare" />
                 </button>
@@ -2573,13 +2896,25 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                 ) : (
                   <button
                     type="submit"
-                    className="composer-send"
-                    aria-label="보내기"
-                    title="보내기"
+                    className={`composer-send${comparisonDraft ? ' comparison-send' : ''}`}
+                    aria-label={comparisonDraft ? '두 모델로 전송' : '보내기'}
+                    title={comparisonDraft ? '두 모델로 전송' : '보내기'}
                     disabled={
                       busy ||
                       comparisonNeedsChoice ||
+                      toolsDirty ||
+                      settingsDirty ||
                       !selectedModel ||
+                      (!!comparisonDraft &&
+                        (!draft.trim() ||
+                          comparisonDraft.revision !==
+                            detail.settingsRevision ||
+                          comparisonDraft.models.some(
+                            (slot) =>
+                              !models.some(
+                                (m) => m.id === slot.providerModelId,
+                              ),
+                          ))) ||
                       (!draft.trim() &&
                         currentPendingAttachments.length === 0) ||
                       uploading ||
@@ -2588,6 +2923,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                       )
                     }
                   >
+                    {comparisonDraft && <span>두 모델로 전송</span>}
                     <svg
                       viewBox="0 0 24 24"
                       aria-hidden="true"
@@ -2607,18 +2943,6 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
         )}
       </div>
 
-      {comparisonOpen && detail && (
-        <ComparisonDialog
-          models={models}
-          selectedModel={selectedModel}
-          parameters={detail.generationParameters}
-          reasoningForModel={reasoningForModel}
-          busy={mutating}
-          error={error}
-          onStart={(models) => void startComparison(models)}
-          onClose={() => setComparisonOpen(false)}
-        />
-      )}
       {searchOpen && (
         <ChatSearch
           onClose={() => setSearchOpen(false)}
@@ -2853,23 +3177,6 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
             </form>
           </section>
         </ChatDialog>
-      )}
-      {templateOpen && detail && selectedId && (
-        <ChatTemplatePicker
-          key={selectedId}
-          conversationId={selectedId}
-          revision={detail.settingsRevision}
-          currentModel={selectedModel}
-          models={models}
-          onClose={() => setTemplateOpen(false)}
-          onApplied={async () => {
-            await loadDetail(selectedId);
-            await refreshConversations();
-            setNotice(
-              '템플릿을 적용했습니다. 설정은 자유롭게 수정할 수 있습니다.',
-            );
-          }}
-        />
       )}
       {pendingAction && (
         <ChatDialog label="미적용 설정" onClose={() => setPendingAction(null)}>

@@ -1,4 +1,5 @@
 'use client';
+import { useConfirmAction } from './confirm-action';
 import { useEffect, useState, type FormEvent } from 'react';
 import { chatApi } from './chat-api';
 import {
@@ -21,6 +22,7 @@ const defaults: TemplateSettings = {
   generationParameters: {},
 };
 export function ChatTemplateManager() {
+  const { confirm, confirmation } = useConfirmAction();
   const [templates, setTemplates] = useState<ChatTemplate[]>([]);
   const [fields, setFields] = useState<ParameterField[]>([]);
   const [models, setModels] = useState<{ id: string; label: string }[]>([]);
@@ -30,6 +32,7 @@ export function ChatTemplateManager() {
   const [values, setValues] = useState<ParameterValues>({});
   const [resetKeys, setResetKeys] = useState<string[]>([]);
   const [message, setMessage] = useState('');
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [reload, setReload] = useState(0);
@@ -71,6 +74,7 @@ export function ChatTemplateManager() {
         setLoaded(true);
       })
       .catch((e) => {
+        setFailed(true);
         if (!abort.signal.aborted)
           setMessage(e instanceof Error ? e.message : '불러오지 못했습니다.');
       });
@@ -85,12 +89,14 @@ export function ChatTemplateManager() {
       parameterValuesFromRequest(template?.settings.generationParameters ?? {}),
     );
     setMessage('');
+    setFailed(false);
   }
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     setBusy(true);
     setMessage('');
+    setFailed(false);
     const settings: TemplateSettings = {
       systemPrompt: data.get('systemPrompt') as string,
       generationParameters: providerParameterRequest(values),
@@ -130,6 +136,7 @@ export function ChatTemplateManager() {
       edit(saved);
       setMessage('템플릿을 저장했습니다. 기존 대화의 적용값은 유지됩니다.');
     } catch (e) {
+      setFailed(true);
       setMessage(e instanceof Error ? e.message : '저장하지 못했습니다.');
     } finally {
       setBusy(false);
@@ -138,6 +145,7 @@ export function ChatTemplateManager() {
   async function toggle(t: ChatTemplate) {
     setBusy(true);
     setMessage('');
+    setFailed(false);
     try {
       const { id, ...body } = t;
       const saved = await chatApi<ChatTemplate>(
@@ -162,6 +170,7 @@ export function ChatTemplateManager() {
         `템플릿을 ${saved.isEnabled ? '활성화' : '비활성화'}했습니다. 기존 대화의 적용값은 유지됩니다.`,
       );
     } catch (e) {
+      setFailed(true);
       setMessage(
         e instanceof Error ? e.message : '상태를 변경하지 못했습니다.',
       );
@@ -171,9 +180,9 @@ export function ChatTemplateManager() {
   }
   async function remove(t: ChatTemplate) {
     if (
-      !window.confirm(
+      !(await confirm(
         `“${t.name}” 템플릿을 삭제할까요? 기존 대화는 유지됩니다.`,
-      )
+      ))
     )
       return;
     setBusy(true);
@@ -186,6 +195,7 @@ export function ChatTemplateManager() {
       if (editing?.id === t.id) edit(null);
       setMessage('템플릿을 삭제했습니다.');
     } catch (e) {
+      setFailed(true);
       setMessage(e instanceof Error ? e.message : '삭제하지 못했습니다.');
     } finally {
       setBusy(false);
@@ -193,7 +203,12 @@ export function ChatTemplateManager() {
   }
   const settings = editing?.settings ?? defaults;
   return (
-    <section className="template-manager" aria-labelledby="templates-heading">
+    <section
+      className="template-manager"
+      aria-busy={busy}
+      aria-labelledby="templates-heading"
+    >
+      {confirmation}
       <div className="section-heading">
         <div>
           <p className="card-label">CHAT PRESETS</p>
@@ -221,7 +236,15 @@ export function ChatTemplateManager() {
       <p>
         사용자와 게스트가 현재 대화에 적용한 뒤 자유롭게 수정할 수 있습니다.
       </p>
-      <p role="status">{message}</p>
+      {message && (
+        <p
+          className={failed ? 'error-banner' : 'success-banner'}
+          role={failed ? 'alert' : 'status'}
+          aria-live={failed ? 'assertive' : 'polite'}
+        >
+          {message}
+        </p>
+      )}
       <div className="template-list user-list">
         {templates.map((t) => (
           <article className="user-row" key={t.id}>

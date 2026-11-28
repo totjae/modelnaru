@@ -730,6 +730,21 @@ try {
   await page.getByRole('button', { name: '로그인', exact: true }).click();
   await page.getByRole('alert').filter({ hasText: '확인하세요' }).waitFor();
   assert.ok(!(await page.locator('body').innerText()).includes('NEVER_RENDER'));
+  for (const id of ['username', 'password']) {
+    assert.equal(
+      await page.locator('#' + id).getAttribute('aria-invalid'),
+      'true',
+    );
+    assert.equal(
+      await page.locator('#' + id).getAttribute('aria-describedby'),
+      'login-error',
+    );
+  }
+  assert.equal(
+    await page.evaluate(() => document.activeElement.id),
+    'username',
+  );
+
   for (const theme of ['light', 'dark'])
     for (const width of [320, 390, 768, 1023, 1024, 1280, 1440, 1920, 2560]) {
       await page.evaluate(
@@ -753,6 +768,24 @@ try {
   const faviconResponse = await page.request.get(origin + faviconUrl);
   assert(faviconResponse.ok());
   assert((await faviconResponse.text()).includes('M3 17V7l6 10V7l6 10V7l6 10'));
+  await page.route('**/api/auth/login', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+  );
+  await page.getByRole('button', { name: '로그인', exact: true }).click();
+  await page
+    .getByText('로그인 처리 중 오류가 발생했습니다. 다시 시도하세요.', {
+      exact: true,
+    })
+    .waitFor();
+  assert.equal(
+    await page.locator('#username').getAttribute('aria-invalid'),
+    null,
+  );
+  assert.equal(
+    await page.locator('#password').getAttribute('aria-invalid'),
+    null,
+  );
+  await page.unroute('**/api/auth/login');
   const authLayouts = [];
   loginFail = false;
   const beginAdminTotp = async () => {
@@ -902,6 +935,14 @@ try {
       exact: true,
     })
     .waitFor();
+  assert.equal(
+    await page.locator('#totp').getAttribute('aria-invalid'),
+    'true',
+  );
+  assert.equal(
+    await page.locator('#totp').getAttribute('aria-describedby'),
+    'login-error',
+  );
   await shot('admin-login-invalid-totp');
   assert.equal(await page.getByLabel('인증 앱 코드').inputValue(), '');
   await page
@@ -972,7 +1013,74 @@ try {
     page
       .getByRole('navigation', { name: '관리자 메뉴' })
       .getByRole('button', { name, exact: true });
+  await page.route('**/api/admin/usage?*', (route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }),
+  );
+  await nav('로그').click();
+  await nav('사용량').click();
+  await page.locator('.usage-dashboard .error-banner').waitFor();
+  assert.equal(
+    await page.locator('.usage-dashboard .error-banner').getAttribute('role'),
+    'alert',
+  );
+  await page.unroute('**/api/admin/usage?*');
   await nav('Provider').click();
+  await page.locator('#provider-name').fill('미저장 초안 보존');
+  await nav('사용량').click();
+  const unsaved = page.getByRole('dialog', {
+    name: '미저장 변경사항',
+    exact: true,
+  });
+  await unsaved.waitFor();
+  assert.equal(
+    await unsaved
+      .getByRole('button', { name: '계속 편집' })
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await unsaved.getByRole('button', { name: '계속 편집' }).click();
+  assert.equal(
+    await page.locator('#provider-name').inputValue(),
+    '미저장 초안 보존',
+  );
+  await nav('사용량').click();
+  await unsaved.getByRole('button', { name: '변경사항 버리고 이동' }).click();
+  await nav('Provider').click();
+  assert.equal(await page.locator('#provider-name').inputValue(), '');
+  await page.route('**/api/admin/provider-connections', (route) =>
+    route.request().method() === 'POST'
+      ? route.fulfill({
+          status: 400,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { code: 'PROVIDER_AUTH_FAILED' } }),
+        })
+      : route.continue(),
+  );
+  await page
+    .getByLabel('서비스 제공자', { exact: true })
+    .selectOption('openai');
+  await page.locator('#provider-name').fill('저장 실패 초안');
+  await page.locator('#provider-key').fill('fixture-only');
+  await page.getByRole('button', { name: '연결 시험 및 등록' }).click();
+  await page.locator('.provider-management .error-banner').waitFor();
+  assert.equal(
+    await page
+      .locator('.provider-management .error-banner')
+      .getAttribute('role'),
+    'alert',
+  );
+  await nav('사용량').click();
+  await unsaved.waitFor();
+  await unsaved.press('Escape');
+  assert.equal(
+    await page.locator('#provider-name').inputValue(),
+    '저장 실패 초안',
+  );
+  await nav('사용량').click();
+  await unsaved.getByRole('button', { name: '변경사항 버리고 이동' }).click();
+  await page.unroute('**/api/admin/provider-connections');
+  await nav('Provider').click();
+
   await page.getByText('로컬 시험 연결', { exact: true }).waitFor();
   const order = await page
     .locator('.provider-management')
@@ -1286,27 +1394,36 @@ try {
     .locator('.provider-model')
     .filter({ hasText: 'GP-manual' });
   const beforeDelete = requests.filter((r) => r.method === 'DELETE').length;
-  page.once('dialog', (dialog) => dialog.dismiss());
   await editedRow
     .getByRole('button', { name: '모델 삭제', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: '삭제 확인', exact: true })
+    .getByRole('button', { name: '취소', exact: true })
     .click();
   assert.equal(
     requests.filter((r) => r.method === 'DELETE').length,
     beforeDelete,
   );
   providerMutationBusy = true;
-  page.once('dialog', (dialog) => dialog.accept());
   await editedRow
     .getByRole('button', { name: '모델 삭제', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: '삭제 확인', exact: true })
+    .getByRole('button', { name: '삭제', exact: true })
     .click();
   await page
     .getByText('활성 작업이 끝난 뒤 연결을 변경하세요.', { exact: true })
     .waitFor();
   assert.equal(await editedRow.count(), 1);
   providerMutationBusy = false;
-  page.once('dialog', (dialog) => dialog.accept());
   await editedRow
     .getByRole('button', { name: '모델 삭제', exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: '삭제 확인', exact: true })
+    .getByRole('button', { name: '삭제', exact: true })
     .click();
   await customCard
     .getByText('일치하는 모델이 없습니다.', { exact: true })
@@ -1425,24 +1542,37 @@ try {
   const addedCard = page.locator('.provider-card').filter({
     has: page.getByRole('heading', { name: '추가 연결', exact: true }),
   });
-  page.once('dialog', async (dialog) => {
-    assert(dialog.message().includes('기존 대화와 사용량 기록은 보존'));
-    await dialog.dismiss();
-  });
   await addedCard.getByRole('button', { name: '삭제', exact: true }).click();
+  const impactConfirm = page.getByRole('dialog', {
+    name: '삭제 확인',
+    exact: true,
+  });
+  assert(
+    (await impactConfirm.innerText()).includes(
+      '기존 대화와 사용량 기록은 보존',
+    ),
+  );
+  await inspectDialog('delete-confirm');
+  await impactConfirm.press('Escape');
   await page.waitForFunction(
     () =>
       !document.querySelector('.provider-list button.danger-button').disabled,
   );
   assert.equal(await addedCard.count(), 1);
   providerMutationBusy = true;
-  page.once('dialog', (dialog) => dialog.accept());
   await addedCard.getByRole('button', { name: '삭제', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: '삭제 확인', exact: true })
+    .getByRole('button', { name: '삭제', exact: true })
+    .click();
   await page.getByText('활성 작업이 끝난 뒤 연결을 변경하세요.').waitFor();
   assert.equal(await addedCard.count(), 1);
   providerMutationBusy = false;
-  page.once('dialog', (dialog) => dialog.accept());
   await addedCard.getByRole('button', { name: '삭제', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: '삭제 확인', exact: true })
+    .getByRole('button', { name: '삭제', exact: true })
+    .click();
   await addedCard.waitFor({ state: 'detached' });
   assert(
     !(await page.locator('body').innerText()).includes(
@@ -1454,10 +1584,18 @@ try {
   titleFail = true;
   await page.getByRole('button', { name: '제목 설정 저장' }).click();
   await page.getByText(/초안은 유지됩니다/).waitFor();
+  assert.equal(
+    await page.getByText(/초안은 유지됩니다/).getAttribute('role'),
+    'alert',
+  );
   assert.equal(await page.getByLabel('제목 생성 모델').inputValue(), model.id);
   titleFail = false;
   await page.getByRole('button', { name: '제목 설정 저장' }).click();
   await page.getByText('자동 제목 설정을 저장했습니다.').waitFor();
+  assert.equal(
+    await page.getByText('자동 제목 설정을 저장했습니다.').getAttribute('role'),
+    'status',
+  );
   assert.equal(title.providerModelId, model.id);
   await page.getByLabel('요약 모델', { exact: true }).selectOption(model.id);
   await page
@@ -1655,6 +1793,14 @@ try {
   await page.getByLabel('게스트 코드').fill('invalid-code');
   await page.getByRole('button', { name: '게스트로 체험하기' }).click();
   await page.getByText('게스트 코드를 확인하세요.', { exact: true }).waitFor();
+  assert.equal(
+    await page.locator('#guest-code').getAttribute('aria-invalid'),
+    'true',
+  );
+  assert.equal(
+    await page.locator('#guest-code').getAttribute('aria-describedby'),
+    'guest-error',
+  );
   assert.equal(
     await page.getByLabel('게스트 코드').inputValue(),
     'invalid-code',

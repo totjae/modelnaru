@@ -38,6 +38,10 @@ export function EntryWorkspace({
   const [guestEnabled, setGuestEnabled] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [invalidLogin, setInvalidLogin] = useState<
+    'credentials' | 'totp' | null
+  >(null);
+  const [invalidGuest, setInvalidGuest] = useState(false);
   const [guestError, setGuestError] = useState('');
   const [adminStep, setAdminStep] = useState<'credentials' | 'totp'>(
     'credentials',
@@ -48,6 +52,15 @@ export function EntryWorkspace({
   useEffect(() => {
     if (totpStep && !submitting) totpInput.current?.focus();
   }, [totpStep, submitting]);
+
+  useEffect(() => {
+    if (!submitting && error && invalidLogin)
+      document
+        .getElementById(invalidLogin === 'totp' ? 'totp' : 'username')
+        ?.focus();
+    if (!submitting && guestError && invalidGuest)
+      document.getElementById('guest-code')?.focus();
+  }, [submitting, error, invalidLogin, guestError, invalidGuest]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -105,6 +118,7 @@ export function EntryWorkspace({
     if (submitting) return;
     setSubmitting(true);
     setError('');
+    setInvalidLogin(null);
     const form = event.currentTarget;
     const data = new FormData(form);
     try {
@@ -130,6 +144,11 @@ export function EntryWorkspace({
         const detail = (await response.json().catch(() => null)) as {
           error?: { code?: string };
         } | null;
+        if (
+          [400, 401].includes(response.status) &&
+          detail?.error?.code !== 'AUTH_CHALLENGE_REQUIRED'
+        )
+          setInvalidLogin(totpStep ? 'totp' : 'credentials');
         if (totpStep) {
           form.reset();
           if (
@@ -180,6 +199,7 @@ export function EntryWorkspace({
   async function restartAdminLogin() {
     setSubmitting(true);
     setError('');
+    setInvalidLogin(null);
     try {
       const response = await fetch('/api/auth/admin-login/cancel', {
         method: 'POST',
@@ -200,6 +220,7 @@ export function EntryWorkspace({
     event.preventDefault();
     setSubmitting(true);
     setGuestError('');
+    setInvalidGuest(false);
     const form = event.currentTarget;
     const data = new FormData(form);
     try {
@@ -210,10 +231,15 @@ export function EntryWorkspace({
         body: JSON.stringify({ accessCode: data.get('accessCode') }),
       });
       if (!response.ok) {
+        setInvalidGuest([400, 401].includes(response.status));
         setGuestError(
           response.status === 429
             ? '현재 게스트 참가가 많거나 시도 횟수를 초과했습니다.'
-            : '게스트 코드를 확인하세요.',
+            : response.status >= 500
+              ? '게스트 접속 처리 중 오류가 발생했습니다. 다시 시도하세요.'
+              : response.status === 403
+                ? '현재 게스트 접속을 허용하지 않습니다.'
+                : '게스트 코드를 확인하세요.',
         );
         return;
       }
@@ -230,6 +256,7 @@ export function EntryWorkspace({
   async function logout() {
     setSubmitting(true);
     setError('');
+    setInvalidLogin(null);
     try {
       const response = await fetch('/api/auth/logout', {
         method: 'POST',
@@ -239,6 +266,7 @@ export function EntryWorkspace({
       if (!response.ok) throw new Error('logout failed');
       setPrincipal(null);
       setGuestError('');
+      setInvalidGuest(false);
       if (loginMode === 'admin') return;
       const guestResponse = await fetch('/api/auth/guest/status', {
         cache: 'no-store',
@@ -365,6 +393,14 @@ export function EntryWorkspace({
               <label htmlFor="guest-code">게스트 코드</label>
               <input
                 id="guest-code"
+                aria-invalid={invalidGuest || undefined}
+                aria-describedby={
+                  invalidGuest && guestError ? 'guest-error' : undefined
+                }
+                onChange={() => {
+                  setGuestError('');
+                  setInvalidGuest(false);
+                }}
                 name="accessCode"
                 type="password"
                 autoComplete="off"
@@ -374,7 +410,7 @@ export function EntryWorkspace({
                 required
               />
               {guestError && (
-                <p className="form-error" role="alert">
+                <p id="guest-error" className="form-error" role="alert">
                   {guestError}
                 </p>
               )}
@@ -472,7 +508,19 @@ export function EntryWorkspace({
                   </label>
                   <input
                     id="username"
+                    aria-invalid={
+                      (!!error && invalidLogin === 'credentials') || undefined
+                    }
+                    aria-describedby={
+                      !!error && invalidLogin === 'credentials'
+                        ? 'login-error'
+                        : undefined
+                    }
                     name="username"
+                    onChange={() => {
+                      setError('');
+                      setInvalidLogin(null);
+                    }}
                     type="text"
                     autoComplete="username"
                     disabled={submitting}
@@ -485,7 +533,19 @@ export function EntryWorkspace({
                   <label htmlFor="password">비밀번호</label>
                   <input
                     id="password"
+                    aria-invalid={
+                      (!!error && invalidLogin === 'credentials') || undefined
+                    }
+                    aria-describedby={
+                      !!error && invalidLogin === 'credentials'
+                        ? 'login-error'
+                        : undefined
+                    }
                     name="password"
+                    onChange={() => {
+                      setError('');
+                      setInvalidLogin(null);
+                    }}
                     type="password"
                     autoComplete="current-password"
                     disabled={submitting}
@@ -500,8 +560,20 @@ export function EntryWorkspace({
                   <label htmlFor="totp">인증 앱 코드</label>
                   <input
                     id="totp"
+                    aria-invalid={
+                      (!!error && invalidLogin === 'totp') || undefined
+                    }
+                    aria-describedby={
+                      !!error && invalidLogin === 'totp'
+                        ? 'login-error'
+                        : undefined
+                    }
                     ref={totpInput}
                     name="totp"
+                    onChange={() => {
+                      setError('');
+                      setInvalidLogin(null);
+                    }}
                     className="totp-input"
                     type="text"
                     autoComplete="one-time-code"
@@ -517,7 +589,7 @@ export function EntryWorkspace({
               )}
               <div className="auth-error-slot">
                 {error && (
-                  <p className="form-error" role="alert">
+                  <p id="login-error" className="form-error" role="alert">
                     {error}
                   </p>
                 )}

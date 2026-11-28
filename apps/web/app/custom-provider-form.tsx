@@ -70,7 +70,7 @@ export function CustomProviderForm({
         OpenAI 호환 주소를 사용합니다. 저장만으로 연결 성공을 보장하지 않습니다.
         저장 후 각 단계를 시험하세요.
       </p>
-      <form className="n11-form" onSubmit={save}>
+      <form aria-busy={busy} className="n11-form" onSubmit={save}>
         <fieldset disabled={busy}>
           <label>
             연결 이름
@@ -167,7 +167,11 @@ export function CustomProviderForm({
           )}
         </fieldset>
       </form>
-      <p role="alert">{error}</p>
+      {error && (
+        <p className="error-banner" role="alert" aria-live="assertive">
+          {error}
+        </p>
+      )}
     </details>
   );
 }

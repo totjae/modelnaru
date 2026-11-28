@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
-import { ChatDialog } from './chat-dialog';
-import { ReasoningControl } from './chat-reasoning-control';
+import { ReasoningButton, ReasoningEditor } from './chat-reasoning-control';
+import { ComposerPanel, useToolDraft, type ToolMemory } from './composer-tools';
 import type { ChatReasoning, ReasoningModel } from './chat-reasoning';
 import { ChatCitations, type CitationData } from './chat-citations';
 import { SafeMarkdown } from './safe-markdown';
@@ -53,143 +53,187 @@ export type ComparisonModels = {
   providerModelId: string;
   parameters: Record<string, unknown>;
 }[];
-export function ComparisonDialog({
+export interface ComparisonDraft {
+  models: ComparisonModels;
+  revision: string;
+}
+export function ComparisonComposer({
   models,
-  selectedModel,
-  parameters,
-  reasoningForModel,
+  draft,
   busy,
+  activeSlot,
+  memory,
+  conversationId,
+  onChange,
+  onToggle,
+  onLeave,
   error,
-  onStart,
-  onClose,
 }: {
   models: Model[];
-  selectedModel: string;
-  parameters: Record<string, unknown>;
-  reasoningForModel: (modelId: string) => ChatReasoning | null;
+  draft: ComparisonDraft;
   busy: boolean;
+  activeSlot: number | null;
+  memory: ToolMemory;
+  conversationId: string;
+  onChange: (slot: number, modelId: string) => void;
+  onToggle: (slot: number) => void;
+  onLeave: () => void;
   error: string;
-  onStart: (models: ComparisonModels) => void;
-  onClose: () => void;
 }) {
-  const first = models.some((m) => m.id === selectedModel)
-    ? selectedModel
-    : (models[0]?.id ?? '');
-  const [ids, setIds] = useState([
-    first,
-    models.find((m) => m.id !== first)?.id ?? '',
-  ]);
-  const [reasoning, setReasoning] = useState<Array<ChatReasoning | null>>([
-    reasoningForModel(first),
-    reasoningForModel(models.find((m) => m.id !== first)?.id ?? ''),
-  ]);
-  const [values, setValues] = useState<ParameterValues[]>([
-    parameterValuesFromRequest(parameters),
-    {},
-  ]);
   return (
-    <ChatDialog label="두 모델 비교" onClose={onClose}>
-      <form
-        className="comparison-dialog"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onStart(
-            ids.map((id, i) => ({
-              providerModelId: id,
-              ...(reasoning[i] ? { reasoning: reasoning[i] } : {}),
-              parameters: providerParameterRequest(
-                values[i] ?? {},
-                models.find((m) => m.id === id)?.parameterPolicy,
-              ),
-            })),
-          );
-        }}
-      >
-        <h2>두 모델 비교</h2>
-        <p>
-          같은 질문과 문맥으로 두 모델을 순서대로 호출합니다. 두 답변의 사용량이
-          발생하며, 필요한 자동 요약은 별도로 호출됩니다.
+    <section className="comparison-composer" aria-label="비교 작성 모드">
+      <header>
+        <strong>두 모델 비교</strong>
+        <button type="button" disabled={busy} onClick={onLeave}>
+          일반 작성으로
+        </button>
+      </header>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
         </p>
-        <p>
-          설정은 이번 비교에 적용됩니다. 모델을 바꾸면 해당 비교 설정이
-          자동값으로 초기화됩니다.
-        </p>
-        {ids.map((id, i) => (
-          <fieldset key={i} disabled={busy}>
-            <legend>모델 {i === 0 ? 'A' : 'B'}</legend>
+      )}
+      <div className="comparison-slots">
+        {draft.models.map((slot, i) => (
+          <div key={i} className="comparison-slot">
             <label>
-              모델 선택
+              <span>모델 {i === 0 ? 'A' : 'B'}</span>
               <select
                 aria-label={`비교 모델 ${i === 0 ? 'A' : 'B'}`}
-                value={id}
-                onChange={(e) => {
-                  setIds((list) =>
-                    list.map((v, n) => (n === i ? e.target.value : v)),
-                  );
-                  setValues((list) => list.map((v, n) => (n === i ? {} : v)));
-                  setReasoning((list) =>
-                    list.map((v, n) =>
-                      n === i ? reasoningForModel(e.target.value) : v,
-                    ),
-                  );
-                }}
+                value={slot.providerModelId}
+                disabled={busy}
+                onChange={(e) => onChange(i, e.target.value)}
               >
+                {!models.some((m) => m.id === slot.providerModelId) && (
+                  <option value={slot.providerModelId}>
+                    사용할 수 없는 모델
+                  </option>
+                )}
                 {models.map((m) => (
-                  <option key={m.id} value={m.id}>
+                  <option
+                    key={m.id}
+                    value={m.id}
+                    disabled={draft.models.some(
+                      (s, n) => n !== i && s.providerModelId === m.id,
+                    )}
+                  >
                     {m.displayName || m.modelId} · {m.connectionName}
                   </option>
                 ))}
               </select>
             </label>
-            <ReasoningControl
-              key={id}
-              scope="comparison"
-              model={models.find((m) => m.id === id) ?? {}}
-              parameters={providerParameterRequest(
-                values[i] ?? {},
-                models.find((m) => m.id === id)?.parameterPolicy,
-              )}
-              value={reasoning[i] ?? null}
+            <ReasoningButton
+              value={slot.reasoning ?? null}
               disabled={busy}
-              onApply={(choice, defaults) => {
-                setReasoning((list) =>
-                  list.map((v, n) => (n === i ? choice : v)),
-                );
-                if (defaults)
-                  setValues((list) =>
-                    list.map((v, n) =>
-                      n === i ? parameterValuesFromRequest(defaults) : v,
-                    ),
-                  );
-                return Promise.resolve();
-              }}
+              expanded={activeSlot === i}
+              controls="composer-comparison-settings"
+              dirty={[...memory].some(
+                ([k, v]) =>
+                  k.startsWith(`${conversationId}:comparison:${i}:`) && v.dirty,
+              )}
+              onToggle={() => onToggle(i)}
             />
-            <details>
-              <summary>이번 답변 설정</summary>
-              <ProviderParameterFields
-                policy={models.find((m) => m.id === id)?.parameterPolicy}
-                values={values[i] ?? {}}
-                onChange={(next) =>
-                  setValues((list) => list.map((v, n) => (n === i ? next : v)))
-                }
-              />
-            </details>
-          </fieldset>
+          </div>
         ))}
-        {error && <p role="alert">{error}</p>}
-        <div className="dialog-actions">
-          <button type="button" onClick={onClose} disabled={busy}>
-            취소
+      </div>
+      <p>
+        두 모델을 순서대로 호출하며 각 답변의 사용량이 발생합니다. 자동 요약은
+        별도 호출입니다.
+      </p>
+      <p>
+        모델을 바꾸면 해당 모델의 이번 답변 설정이 초기화됩니다. 템플릿과 대화
+        설정은 일반 작성에서 변경하세요.
+      </p>
+    </section>
+  );
+}
+export function ComparisonSettings({
+  model,
+  slot,
+  slotIndex,
+  memory,
+  conversationId,
+  revision,
+  notify,
+  busy,
+  onApply,
+  onCollapse,
+}: {
+  model: Model;
+  slot: ComparisonModels[number];
+  slotIndex: number;
+  memory: ToolMemory;
+  conversationId: string;
+  revision: string;
+  notify: () => void;
+  busy: boolean;
+  onApply: (value: ComparisonModels[number]) => void;
+  onCollapse: () => void;
+}) {
+  const key = `${conversationId}:comparison:${slotIndex}:${model.id}`;
+  const stored = useToolDraft<ParameterValues>(
+    memory,
+    `${key}:parameters`,
+    revision,
+    () => parameterValuesFromRequest(slot.parameters),
+    notify,
+  );
+  return (
+    <ComposerPanel
+      id="composer-comparison-settings"
+      label={`모델 ${slotIndex === 0 ? 'A' : 'B'} 설정`}
+      onCollapse={onCollapse}
+      disabled={busy}
+    >
+      <details>
+        <summary>이번 답변 설정</summary>
+        <fieldset disabled={busy}>
+          <ProviderParameterFields
+            policy={model.parameterPolicy}
+            values={stored.value}
+            onChange={(v) => stored.update(v)}
+          />
+        </fieldset>
+      </details>
+      {stored.stale && stored.dirty && (
+        <p role="alert">
+          대화 설정이 변경됐습니다.{' '}
+          <button type="button" onClick={stored.rebase}>
+            최신 설정 확인
           </button>
-          <button
-            type="submit"
-            disabled={busy || !ids[0] || !ids[1] || ids[0] === ids[1]}
-          >
-            {busy ? '접수 중…' : '비교 시작'}
-          </button>
-        </div>
-      </form>
-    </ChatDialog>
+        </p>
+      )}
+      <ReasoningEditor
+        scope="comparison"
+        model={model}
+        parameters={providerParameterRequest(
+          stored.value,
+          model.parameterPolicy,
+        )}
+        value={slot.reasoning ?? null}
+        disabled={busy || (stored.stale && stored.dirty)}
+        memory={memory}
+        draftKey={`${key}:reasoning`}
+        revision={revision}
+        notify={notify}
+        inline={false}
+        onApply={(reasoning, defaults) => {
+          onApply({
+            providerModelId: model.id,
+            parameters:
+              defaults ??
+              providerParameterRequest(stored.value, model.parameterPolicy),
+            ...(reasoning ? { reasoning } : {}),
+          });
+          return Promise.resolve();
+        }}
+        onClose={() => {
+          memory.delete(`${key}:parameters`);
+          notify();
+          onCollapse();
+        }}
+      />
+    </ComposerPanel>
   );
 }
 const statusLabels: Record<string, string> = {

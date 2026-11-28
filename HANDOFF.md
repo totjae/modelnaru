@@ -1,5 +1,19 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-C/A2 구현·로컬 검증 완료 (2026-11-28)
+
+사용자 승인한 세 작성창 개선과 관리자 개선5건을 C1~C5→A1~A5 순차 gate로 모두 완료했다. 먼저 COMPOSER_UX_SPEC 현행 계약, WEB_UI_SPEC UI-A2, IMPLEMENTATION_STATUS/TEST_PLAN 최신 절을 읽는다. 비교는 작성 모드, 추론/템플릿은 인라인이다. 관리자 미저장 보호·오류 의미·로그인필드 연결·공통확인·모델필터초기화도 구현했다.
+
+최종 Web41·typecheck/build·범위lint/형식·브라우저316캡처/디자인315상태 위반0 통과. 테스트는 모의 API이며 실제 Provider·운영 계정/DB·실기기 보조기술 검증이 아니다. 새 코드 composer-tools.tsx/admin-form-state.tsx/confirm-action.tsx 및 composer-tools.test.ts, 이전 미커밋 COMPOSER_UX_SPEC/UI_UX_AUDIT 문서가 포함된다. 변경 트리를 초기화하지 않는다.
+
+시작 HEAD72cbc2b이며 미커밋 상태. 이번 작업은 소스/문서의 로컬 변경만 했고 운영 Web b78c7bf/API850263c·DB28migration·설정·키·첨부는 그대로다. 다음은 사용자 인수 또는 별도 배포 요청이다. 배포 승인 시 먼저 최종 diff/저장소 상태를 확인하고 새 배포 계약으로 백업/보존/사후검증을 진행하며 과거 one-off 배포 스크립트를 그대로 재사용하지 않는다. 추가 구현/배포를 임의 시작하지 않는다. 아래 계획/미수정 표현은 당시 이력이다.
+
+
+## UI-A2 전체 UI/UX 검사 완료 (2026-11-28, 제품 변경 없음)
+
+현행72cbc2b/UI-L3D를 기준으로 Web build·40단위시험·N11/N10/R3/비교311캡처/디자인310상태 위반0을 확인했다. 추가 모의 실패 재현에서 관리자 메뉴 전환의 미저장 Provider 초안 소실, 관리자 오류 알림 의미 불일치, 로그인 오류-입력 연결 누락3건을 확정했다. 선택 제안2건과 상세 우선순위·코드/재현/인수·미검증 한계는 [UI_UX_AUDIT.md](UI_UX_AUDIT.md)가 검사 결과 원장이다. 원장 시각정책은 DESIGN_SYSTEM을 유지한다. 제품 소스·DB/API/설정·운영 서버는 변경하지 않았고 발견 사항은 아직 미수정. 다음 작업은 결과 검토와 개선 범위 확정이다.
+
+
 ## UI-L3D 운영 반영·검증 완료 (2026-11-27)
 
 Web 제품b78c7bfa91d1966da4910f3b1157d735d240dd26 배포 완료. 사전 backup-20261127T005949Z-38f93d37 및33테이블 격리 복구/credential·첨부6 검증 통과. 기존32테이블·보호파일/첨부 hash·API/DB container·28migration 보존,4서비스healthy. 실제 운영Web을 대상으로 light/dark·8폭·게스트 링크 유무·오류 상태64조건에서 양쪽 top/bottom/height 차이1px 이내와 모바일 세로배치·가로 넘침 없음/pageerror0 확인. 이 브라우저 검사는 모의 인증API이며 운영API 요청0; 별도 공개HTTPS4조건과 내부TLS 검증 통과. API 기능 변경이 없어 실제계정 로그인/유료 호출은 재실행하지 않았다.
@@ -338,6 +352,7 @@ TEST_PLAN.md 최상단이 최신 근거다. 서버 공인 CA HTTPS·실제 로�
 | [FILE_PROCESSING_SPEC.md](./FILE_PROCESSING_SPEC.md) | 파일 제한·추출·OCR·상태·TTL·삭제 | N01, N04, N09~N10. 실행 중 첨부와 cleanup 경합 보완 |
 | [ADMIN_LOGGING_SPEC.md](./ADMIN_LOGGING_SPEC.md) | 감사·사용량·마스킹·보관·내보내기 | N01, N08, N11~N13. 보조 호출 실패·취소 usage 계약 보완 |
 | [WEB_UI_SPEC.md](./WEB_UI_SPEC.md) | 시각 기준·화면 구성·조작·반응형 | N03 시안, N10 공통·채팅 구현/브라우저 검증 완료, N11 관리자·진입 UI 구현/브라우저 fixture 검증 완료 |
+| [COMPOSER_UX_SPEC.md](./COMPOSER_UX_SPEC.md) | UI-C 추론 펼침·템플릿 목록/미리보기·비교 모드 예정 계약 | 계획·미구현; IMPLEMENTATION_PLAN UI-C 순차 gate와 함께 읽음 |
 | [design/n03-preview.html](./design/n03-preview.html) | N03 기본 6종+필수 상태 2종 정적 화면 시안 | 최종 매트 기준의 8종 시각 검토 완료. 실제 동작·접근성 인수 자료는 아님 |
 | [SERVER_CONFIG_SPEC.md](./SERVER_CONFIG_SPEC.md) | config schema·시작 검증·관리자 CLI | N02, N04, N12. 예제/실제 적용/복구 약속 정렬 필요 |
 | [DEPLOYMENT_PROFILE.md](./DEPLOYMENT_PROFILE.md) | 운영 자원·네트워크·단일 서버 전제 | N00, N02, N12~N14. 용량 등 수치는 시점별 관측값 |

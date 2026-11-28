@@ -1,4 +1,5 @@
 'use client';
+import { markAdminFormSaved } from './admin-form-state';
 
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -62,6 +63,7 @@ export function ServerSettings() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const savedForm = event.currentTarget;
     const value = Number(retentionDays);
     if (!Number.isInteger(value) || value < 1 || value > 3_650) {
       setError('보관 기간은 1일부터 3650일 사이의 정수여야 합니다.');
@@ -84,6 +86,7 @@ export function ServerSettings() {
       const updated = (await response.json()) as FileSettings;
       setSettings(updated);
       setRetentionDays(String(updated.retentionDays));
+      markAdminFormSaved(savedForm);
       setNotice(
         '보관 기간을 저장했습니다. 기존 첨부파일에도 새 기간이 적용됩니다.',
       );
@@ -129,6 +132,7 @@ export function ServerSettings() {
   return (
     <section
       className="server-settings"
+      aria-busy={busy}
       aria-labelledby="server-settings-title"
     >
       <div className="section-heading">
@@ -141,8 +145,16 @@ export function ServerSettings() {
         </button>
       </div>
 
-      {error && <p className="error-banner">{error}</p>}
-      {notice && <p className="success-banner">{notice}</p>}
+      {error && (
+        <p className="error-banner" role="alert" aria-live="assertive">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="success-banner" role="status" aria-live="polite">
+          {notice}
+        </p>
+      )}
 
       {!settings ? (
         <p role="status">

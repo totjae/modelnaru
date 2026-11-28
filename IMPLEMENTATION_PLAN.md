@@ -1,5 +1,51 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-CD 운영 배포 계약 (2026-11-28, 승인·진행 중)
+
+사용자가 기존 데이터/설정 보존·사전 백업·사후 정상 동작 검증을 포함한 운영 배포를 승인했다. 서버 read-only 사전 점검: Git72cbc2b0534951b74a66281b7074c90def02b266 clean, API/Web/PostgreSQL/Gateway4 healthy, 여유108GiB. 메인이 직접 배포하며 기존 미커밋 UI-C/A2 제품/문서 전부를 보존한다.
+
+허용: scripts/deploy-ui-c.py(기존 deploy-ui/backup helper 재사용), scripts/ui-c-deployment-browser.mjs(임시 사용자 실제UI), apps/web/test/r3-browser.mjs 및 comparison-browser.mjs의 기존N11 방식 운영Web+모의API 선택 지원, README/DEPLOYMENT_RUNBOOK/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/HANDOFF/TEST_PLAN 배포 기록. 제품 코드/API/DB/migration/패키지·lockfile/인증/배포환경은 변경하지 않는다.
+
+순서: 로컬 검사/제품 commit·push → tracked source만 /tmp/modelnaru-ui-deploy-c-20261128/release에 전송 → 제한 Linux Web build(운영계속) → 작업유휴 확인/maintenance lock/앱중지 → 사전백업 checksum·격리복구 → 기존32테이블 전체행·config/secrets/runtime·첨부 hash 확인 → Git ff-only/Web만 no-deps 교체/API·Gateway 원래컨테이너 재개 → HTTPS/health·실제API 무료fixture+실제UI·운영Web 모의API UI검사 → 원래데이터/컨테이너/28migration 재대조 → 임시자원정리/기록 commit·서버동기화. 각 gate 성공 후 다음 단계로 진행한다.
+
+서버 private state는 tmp/ui-c-deploy-20261128/state.json, rollback Web tag는 modelnaru-ui-c-rollback-web:20261128. 백업·복구/보존 불일치나 health 실패 시 전환을 중단하며 Web 전환 실패는 기존image를 복구하고 상태를 기록한다. 임시 smoke 사용자·Provider·대화만 생성/삭제하고 실제 계정·설정·키를 변경하거나 유료Provider를 호출하지 않는다. 검증용 자격증명은 private 임시파일/메모리만 사용하고 결과에 출력하지 않는다. 서버code 전송은 이 배포 승인에 포함되며 실제 데이터/설정은 서버 밖으로 옮기지 않는다. 사후 source/image와검증/잔여한계는 TEST_PLAN에 기록한다.
+
+## UI-C/A2 실행 승인 (2026-11-28, 전체 구현·로컬 검증 완료)
+
+사용자가 UI-C 구현과 UI-A2 개선5건 전체를 승인했다. 기존 문서 변경 보존. C0 확인 뒤 C1→C2→C3→C4→C5→A1~A5를 순차 구현·검증 완료했다. 최종 근거는 TEST_PLAN UI-C/A2이며 아래 계약/표는 실행 시 사용한 기준으로 보존한다. 메인이 직접 수행하며 제품 API/DB/의존성/운영 배포는 변경하지 않는다. 완료 문서에는 README 사용자 조작법 및 DEVELOPMENT_WORKFLOW gate 종료 기록을 포함한다. 최종 검토 보완은 기존 허용 파일에서 템플릿 충돌 복구·적용 중 이동·낮은 화면 조작·최근 적용 표시 수명을 검증한 뒤 종료했다. C1의 공통 초안 저장 hook은 apps/web/app/composer-tools.tsx, 순수 상태 helper는 같은 파일에서 export 가능. 각 기능에서 실제 초안 통합 후 해당 gate로 검증하며 C1은 공통 기반과 기존 화면 회귀를 검사한다.
+
+추가 승인 범위/계약: A1 관리자 폼의 미저장 상태는 admin-workspace의 form 변경/실제 저장성공 통지·reset 기준으로 추적하고 메뉴 전환 시 ChatDialog에서 계속 편집/버리기를 선택한다. 민감값 디스크 저장 금지, 실제 저장 성공 또는 명시 취소 때 해제하고 실패 때 유지한다. 실제 구현은 admin-form-state의 form 식별자 Set과 성공 통지, section/form aria-busy를 사용하며 값은 복사하지 않는다. A2 오류 alert/성공 status 및 필드 연계는 기존 API 문구 유지. A3 로그인 credential 오류만 해당 필드 invalid로 연결하고 서버/네트워크 오류는 설명만 연결. A4 기존 window.confirm 호출을 비동기 공통 ChatDialog로 교체, 기본 focus 취소/Escape/Tab/복귀 및 원래 확인문구·삭제API 횟수 유지. A5 모델 필터 초기화는 검색/Provider/즐겨찾기/이미지/웹 조건만 비우고 모델 선택·저장된 즐겨찾기는 유지한다.
+
+A1~4 허용 파일: apps/web/app/admin-workspace.tsx, user-manager.tsx, provider-manager.tsx, custom-provider-form.tsx, custom-model-form.tsx, access-manager.tsx, server-settings.tsx, title-settings.tsx, summarization-manager.tsx, usage-dashboard.tsx, admin-log-viewer.tsx, chat-template-manager.tsx, entry-workspace.tsx, chat-workspace.tsx, chat-dialog.tsx, styles.css; 필요 생성 admin-form-state.tsx 및 confirm-action.tsx. A5는 chat-model-picker.tsx/styles.css. 관련 시험 n10/n11/r3/comparison-browser.mjs·단위시험 생성 허용. C1~4에서 구조변경에 영향받는 이 네 브라우저 harness 선택자/인수 갱신도 허용(동작 기대 완화 금지). 모든 단계 공통 원장문서 갱신, 실패 시 다음 단계 금지. 최종 전체시험·타입/build/lint/4브라우저/문서 정합성 확인.
+
+## UI-C 작성창 인라인 개선 계획 (2026-11-28, 계획 완료·구현 미착수)
+
+사용자가 승인한 방향: 추론 펼침, 템플릿 목록/미리보기, 비교 작성 모드. 이번 요청은 **계획 작성만**이다. 예정 화면/초안/요청 경계의 원장은 [COMPOSER_UX_SPEC.md](COMPOSER_UX_SPEC.md) C-01~06이고, 이 절은 작업 순서/파일 범위/검증 gate의 원장이다. 기존 UI-A2 미커밋 문서와 운영UI-L3D를 유지한다. UI-A2의 발견3건/제안2건은 이 계획에 자동 편입하지 않는다.
+
+역할: 설계/상태/API 연계·검증·최종 판단은 메인. 현재 하위 에이전트 배정 없음. 수정 허용은 각 단계의 정확한 파일과 공통 기록 문서(COMPOSER_UX_SPEC.md, WEB_UI_SPEC.md, IMPLEMENTATION_PLAN.md, IMPLEMENTATION_STATUS.md, TEST_PLAN.md, HANDOFF.md, 필요한 DESIGN_SYSTEM.md·DECISIONS.md)다. 신규 영구 문서는 AGENTS 등록. API_SPEC/DB/인증/Provider 저장/패키지/lockfile/배포환경 변경은 금지, 계약 확대 필요 시 중단하고 메인이 재설계한다. 유료 호출과 운영 배포 금지. ignored `tmp/ui-c/`는 임시 fixture·결과·캡처 전용이며 실제 비밀값 기록 금지.
+
+| 단계 | 선행 | 작업/수정 허용 파일 | 생성 허용 파일 | 완료 검증 |
+| --- | --- | --- | --- | --- |
+| C0 계약 확인 | 이번 계획 이후 구현 요청 | 위 공통 문서만; 작업 트리·기준 빌드/최근 검증 확인 | 없음 | 원장/보존 조건·현행 UI-A2 변경 확인, 실제 착수 승인 범위 확인 |
+| C1 작성창 확장 영역·초안 수명 | C0 | apps/web/app/chat-workspace.tsx, apps/web/app/styles.css, apps/web/app/chat-scroll.ts, apps/web/test/chat-scroll.test.ts, apps/web/test/n10-browser.mjs | 필요할 때만 apps/web/app/composer-tools.tsx(영역/최소 상태), apps/web/test/composer-tools.test.ts | C-01~03: 위치/한 영역/접기·취소·대화 격리/낮은 화면·스크롤·포커스, 기존 전송·패널 회귀 |
+| C2 추론 펼침 | C1 검증 완료 | apps/web/app/chat-reasoning-control.tsx, apps/web/app/chat-workspace.tsx, apps/web/app/composer-tools.tsx(생성됐다면), apps/web/app/styles.css, apps/web/test/r3-browser.mjs, apps/web/test/chat-reasoning.test.ts, apps/web/test/composer-tools.test.ts(생성됐다면) | 없음 | C-04: 디폴트 PATCH/커스텀 메모리/허용값/적용실패·취소·접기, dialog 생성0 |
+| C3 템플릿 목록·미리보기 | C2 검증 완료 | apps/web/app/chat-template-picker.tsx, apps/web/app/chat-workspace.tsx, apps/web/app/composer-tools.tsx(존재시), apps/web/app/styles.css, apps/web/test/r3-browser.mjs, apps/web/test/composer-tools.test.ts(존재시) | 없음 | C-06: 검색/선택/최신 preview/excluded 동의/apply·409/응답역전/접기/재조회실패, dialog 생성0 |
+| C4 비교 작성 모드 | C3 검증 완료 | apps/web/app/chat-comparison.tsx, apps/web/app/chat-reasoning-control.tsx, apps/web/app/chat-workspace.tsx, apps/web/app/composer-tools.tsx(존재시), apps/web/app/styles.css, apps/web/test/comparison-browser.mjs, apps/web/test/composer-tools.test.ts(존재시), apps/web/test/n10-browser.mjs | 없음 | C-05: A/B 분리/진입·종료/두 모델로 전송·Enter/IME/정확히1POST/4xx/응답불명 같은key·payload/기존결과복원 |
+| C5 통합 디자인·회귀·인계 | C4 검증 완료 | apps/web/test/n10-browser.mjs, apps/web/test/n11-browser.mjs, apps/web/test/r3-browser.mjs, apps/web/test/comparison-browser.mjs, apps/web/test/design-system-audit.mjs | 없음 | 최종 두 테마·경계 폭/viewport/키보드/4개브라우저·Web전체시험·타입/build/범위lint·문서/인계 |
+
+파일 생성 허용은 의무가 아니다. 기존 컴포넌트를 우선 재사용하며 범용 상태 머신/새 모달 라이브러리/상태 패키지는 추가하지 않는다. chat-reasoning의 값 계산·API/DB 저장 계약은 유지한다. C5에서 제품 결함을 찾으면 해당 C1~C4의 파일 범위로 돌아가 수정한 뒤 영향 검증을 재수행하고 최종 gate로 복귀한다.
+
+각 단계는 **구현 → 해당 시험 → diff/보존 대조 → TEST_PLAN·STATUS 기록 → 통과 확인**이 끝나야 다음 단계를 시작한다. 선행 구현만 끝났거나 검증 도구가 실패한 상태에서 다음 기능을 만들지 않는다. 테스트를 삭제/skip하거나 기준을 낮추지 않는다. 새 비동기 상태에 의미 있는 단위시험은 추가하되 단순 CSS 선언을 복제하는 시험은 만들지 않는다. 모달 제거로 인한 접근 가능한 이름/region 선택자 갱신은 실제 새 UI 계약과 함께 수행한다.
+
+단계 공통 정적 검사는 변경 TS/TSX lint·형식·Web typecheck. 각 단계의 관련 브라우저 실행 전 Web build, C1/C2/C3/C4 관련 상태 시험과 C5 Web 전체시험/브라우저군을 실행한다. API wire계약이 그대로면 UI 변경만으로 전체 운영/DB 시험을 반복하지 않는다. 각 완료의 정확한 명령·결과·미검증은 TEST_PLAN 원장에 기록한다. 실행은 로컬 모의 API/fixture만 사용한다.
+
+중단 조건: 초안/기존 설정 손실, 다른 대화로 상태 누출, 모드 전환만으로 API 저장/유료 요청, 중복 전송·응답불명 새key 재호출, previewToken 검증 우회, 작성/전송/접기 잘림, 새 의존성/DB/API 변경 필요. 해당 원인을 해결하기 전 후속 단계 불가. 최종 완료는 구현·검증·문서 일치이며 배포는 별도 사용자 요청 시 사전 백업·보존·운영 인수 계약으로 진행한다.
+
+
+## UI-A2 전체 UI/UX 검사 (2026-11-28, 검사 완료·개선 미구현)
+
+사용자 요청은 전체 검사다. 메인이 현행72cbc2b clean 기준 DESIGN_SYSTEM/WEB_UI_SPEC와 구현을 대조한다. 허용 수정은 이 계획·UI_UX_AUDIT.md(신규)·AGENTS 문서등록·HANDOFF/IMPLEMENTATION_STATUS/TEST_PLAN이며 재현 도구/캡처는 ignored tmp/ui-a2. 제품 코드/DB/API/설정/의존성/운영 배포는 검사 단계에서 변경하지 않는다. 기존 N10/N11/R3/비교 브라우저·Web build/test 및 추가 키보드/오류·확대 검사로 범위와 한계를 기록한다. 완료 조건은 재현 근거와 우선순위·개선안 및 통과/미검증 구분; 실패를 통과로 바꾸지 않고 제품 결함과 검증 도구 문제를 분리한다.
+
 ## UI-L3D 운영 반영·검증 완료 (2026-11-27)
 
 Web 제품b78c7bfa91d1966da4910f3b1157d735d240dd26 배포 완료. 사전 backup-20261127T005949Z-38f93d37 및33테이블 격리 복구/credential·첨부6 검증 통과. 기존32테이블·보호파일/첨부 hash·API/DB container·28migration 보존,4서비스healthy. 실제 운영Web을 대상으로 light/dark·8폭·게스트 링크 유무·오류 상태64조건에서 양쪽 top/bottom/height 차이1px 이내와 모바일 세로배치·가로 넘침 없음/pageerror0 확인. 이 브라우저 검사는 모의 인증API이며 운영API 요청0; 별도 공개HTTPS4조건과 내부TLS 검증 통과. API 기능 변경이 없어 실제계정 로그인/유료 호출은 재실행하지 않았다.

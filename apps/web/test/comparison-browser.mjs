@@ -9,33 +9,43 @@ import { pathToFileURL } from 'node:url';
 const { chromium } = await import(
   pathToFileURL(process.env.MODELNARU_BROWSER_MODULE).href
 );
+const deployedOrigin = process.env.MODELNARU_WEB_ORIGIN;
+assert(!deployedOrigin || deployedOrigin === 'https://chat.mihoservice.xyz');
+const productionRequests = [];
 const root = resolve(import.meta.dirname, '../../..'),
-  output = resolve(root, 'tmp/comparison-browser');
+  output = resolve(
+    root,
+    deployedOrigin
+      ? 'tmp/comparison-browser-deployed'
+      : 'tmp/comparison-browser',
+  );
 await mkdir(output, { recursive: true });
 const listen = (s) =>
   new Promise((r) => s.listen(0, '127.0.0.1', () => r(s.address().port)));
 const spare = createServer(),
   nextPort = await listen(spare);
 await new Promise((r) => spare.close(r));
-const next = spawn(
-  process.execPath,
-  [
-    resolve(root, 'apps/web/node_modules/next/dist/bin/next'),
-    'start',
-    '--hostname',
-    '127.0.0.1',
-    '--port',
-    String(nextPort),
-  ],
-  {
-    cwd: resolve(root, 'apps/web'),
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  },
-);
+const next = deployedOrigin
+  ? null
+  : spawn(
+      process.execPath,
+      [
+        resolve(root, 'apps/web/node_modules/next/dist/bin/next'),
+        'start',
+        '--hostname',
+        '127.0.0.1',
+        '--port',
+        String(nextPort),
+      ],
+      {
+        cwd: resolve(root, 'apps/web'),
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
 let log = '';
-next.stdout.on('data', (p) => (log += p));
-next.stderr.on('data', (p) => (log += p));
+next?.stdout.on('data', (p) => (log += p));
+next?.stderr.on('data', (p) => (log += p));
 const fields = [
   {
     key: 'maxOutputTokens',
@@ -119,6 +129,7 @@ const conv = {
   ],
 };
 models.push({ ...models[0], id: 'model-b', modelId: 'fixture-b' });
+models.push({ ...models[0], id: 'model-c', modelId: 'fixture-c' });
 conv.title = '두 모델 비교 검증';
 conv.messages = [];
 conv.messageCount = 0;
@@ -197,6 +208,7 @@ function begin(body) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (!url.pathname.startsWith('/api/')) {
+    if (deployedOrigin) return json(res, {}, 404);
     const upstream = httpRequest(
       {
         hostname: '127.0.0.1',
@@ -306,7 +318,7 @@ const server = createServer(async (req, res) => {
 });
 let browser, page;
 try {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; !deployedOrigin && i < 100; i++) {
     if (
       await fetch(`http://127.0.0.1:${nextPort}`).then(
         (r) => r.ok,
@@ -316,11 +328,36 @@ try {
       break;
     await new Promise((r) => setTimeout(r, 100));
   }
-  const origin = `http://127.0.0.1:${await listen(server)}`;
+  const fixtureOrigin = `http://127.0.0.1:${await listen(server)}`;
+  const origin = deployedOrigin || fixtureOrigin;
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
+    serviceWorkers: 'block',
   });
+  if (deployedOrigin) {
+    await context.route('**/*', async (route) => {
+      const request = route.request(),
+        url = new URL(request.url());
+      if (url.origin !== deployedOrigin) {
+        external.push(url.origin);
+        return route.abort();
+      }
+      if (url.pathname.startsWith('/api/')) {
+        const response = await route.fetch({
+          url: fixtureOrigin + url.pathname + url.search,
+          maxRedirects: 0,
+        });
+        return route.fulfill({ response });
+      }
+      assert(
+        ['GET', 'HEAD'].includes(request.method()),
+        'Production writes are forbidden',
+      );
+      productionRequests.push({ path: url.pathname, method: request.method() });
+      return route.continue();
+    });
+  }
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await context.addCookies([
     { name: 'modelnaru_csrf', value: 'fixture', url: origin },
@@ -335,21 +372,26 @@ try {
   });
   await page.goto(origin);
   const draft = page.getByRole('textbox', { name: '메시지', exact: true });
-  await draft.fill('공통 질문 한글');
   const open = page.getByRole('button', { name: '두 모델 비교', exact: true });
   await open.click();
-  const dialog = page.getByRole('dialog', {
-    name: '두 모델 비교',
+  const dialog = page.getByRole('region', {
+    name: '비교 작성 모드',
     exact: true,
   });
   await dialog.waitFor();
-  await page.getByLabel('비교 모델 B').selectOption('model');
+  assert.equal(await page.getByRole('dialog').count(), 0);
   assert(
-    await dialog
-      .getByRole('button', { name: '비교 시작', exact: true })
+    await page
+      .getByRole('button', { name: '두 모델로 전송', exact: true })
       .isDisabled(),
   );
-  await page.getByLabel('비교 모델 B').selectOption('model-b');
+  assert(
+    await page
+      .getByLabel('비교 모델 B')
+      .locator('option[value="model"]')
+      .evaluate((el) => el.disabled),
+  );
+  await draft.fill('공통 질문 한글');
   for (const theme of ['light', 'dark']) {
     await page.evaluate((value) => {
       document.documentElement.dataset.theme = value;
@@ -365,16 +407,67 @@ try {
       });
     }
   }
-  await dialog.getByRole('button', { name: '취소', exact: true }).click();
+  await page.setViewportSize({ width: 360, height: 600 });
+  await dialog.locator('.reasoning-trigger').first().click();
+  const shortPanel = page.getByRole('region', {
+    name: '모델 A 설정',
+    exact: true,
+  });
+  await shortPanel.waitFor();
+  const shortBounds = await page.evaluate(() => ({
+    panel: document
+      .querySelector('#composer-comparison-settings')
+      .getBoundingClientRect()
+      .toJSON(),
+    composer: document
+      .querySelector('.composer')
+      .getBoundingClientRect()
+      .toJSON(),
+    height: innerHeight,
+  }));
+  assert(
+    shortBounds.panel.height >= 44 &&
+      shortBounds.composer.bottom <= shortBounds.height + 1,
+    JSON.stringify(shortBounds),
+  );
+  await page.screenshot({
+    path: resolve(output, 'compare-short-viewport.png'),
+    fullPage: true,
+  });
+  await shortPanel.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await dialog
+    .getByRole('button', { name: '일반 작성으로', exact: true })
+    .click();
   assert.equal(await draft.inputValue(), '공통 질문 한글');
   assert.equal(starts, 0);
   await open.click();
   for (const [i, key] of ['Home', 'End'].entries()) {
     await dialog.locator('.reasoning-trigger').nth(i).click();
-    const reasoningDialog = page.getByRole('dialog', {
-      name: '추론 설정',
+    const reasoningDialog = page.getByRole('region', {
+      name: `모델 ${i === 0 ? 'A' : 'B'} 설정`,
       exact: true,
     });
+    if (i === 0) {
+      await reasoningDialog
+        .getByText('이번 답변 설정', { exact: true })
+        .click();
+      const parameter = reasoningDialog.locator('.parameter-item').first();
+      await parameter.getByRole('checkbox').check();
+      await parameter.getByRole('spinbutton').fill('2048');
+      await reasoningDialog
+        .getByRole('button', { name: '모델 A 설정 접기', exact: true })
+        .click();
+      await dialog.locator('.reasoning-trigger').nth(i).click();
+      await reasoningDialog
+        .getByText('이번 답변 설정', { exact: true })
+        .click();
+      assert.equal(
+        await parameter.getByRole('spinbutton').inputValue(),
+        '2048',
+      );
+      await parameter.getByRole('checkbox').uncheck();
+    }
     await reasoningDialog
       .getByRole('radio', { name: '커스텀', exact: true })
       .check();
@@ -387,14 +480,46 @@ try {
     await reasoningDialog.waitFor({ state: 'detached' });
     assert.equal(await dialog.isVisible(), true);
   }
+  await page.getByLabel('비교 모델 B').selectOption('model-c');
+  assert.match(
+    await dialog
+      .locator('.reasoning-trigger')
+      .nth(0)
+      .getAttribute('aria-label'),
+    /끄기/,
+  );
+  assert.match(
+    await dialog
+      .locator('.reasoning-trigger')
+      .nth(1)
+      .getAttribute('aria-label'),
+    /디폴트/,
+  );
+  await page.getByLabel('비교 모델 B').selectOption('model-b');
+  await dialog.locator('.reasoning-trigger').nth(1).click();
+  const slotSettings = page.getByRole('region', { name: '모델 B 설정' });
+  await slotSettings
+    .getByRole('radio', { name: '커스텀', exact: true })
+    .check();
+  await slotSettings.getByRole('slider', { name: '추론량' }).press('End');
+  await slotSettings.press('Escape');
+  assert(
+    await page
+      .getByRole('button', { name: '두 모델로 전송', exact: true })
+      .isDisabled(),
+  );
+  await dialog.locator('.reasoning-trigger').nth(1).click();
+  await slotSettings.getByRole('button', { name: '적용', exact: true }).click();
   startFailure = true;
-  await dialog.getByRole('button', { name: '비교 시작', exact: true }).click();
+  await page
+    .getByRole('button', { name: '두 모델로 전송', exact: true })
+    .click();
   await dialog.getByRole('alert').waitFor();
   assert.equal(await draft.inputValue(), '공통 질문 한글');
   assert.equal(starts, 0);
   startFailure = false;
   unknown = true;
-  await dialog.getByRole('button', { name: '비교 시작', exact: true }).click();
+  await draft.press('Enter');
   await page
     .getByRole('button', { name: '같은 요청 확인', exact: true })
     .click();
@@ -413,6 +538,12 @@ try {
   assert.deepEqual(conv.generationParameters, {});
 
   assert.equal(keys.at(-1), keys.at(-2));
+  await dialog.waitFor({ state: 'detached' });
+  assert.equal(
+    requests.filter((r) => r.path.endsWith('/jobs') && r.method === 'POST')
+      .length,
+    0,
+  );
   await results.getByText('대기 중', { exact: true }).waitFor();
   assert.equal(await draft.inputValue(), '');
   await page.reload();
@@ -515,7 +646,9 @@ try {
   assert.equal(starts, 1);
   await draft.fill('중지할 질문');
   await open.click();
-  await dialog.getByRole('button', { name: '비교 시작', exact: true }).click();
+  await page
+    .getByRole('button', { name: '두 모델로 전송', exact: true })
+    .click();
   await results.getByRole('button', { name: '비교 중지', exact: true }).click();
   await results.getByText('중지됨', { exact: true }).first().waitFor();
   assert.equal(starts, 2);
@@ -526,7 +659,19 @@ try {
   await writeFile(
     resolve(output, 'result.json'),
     JSON.stringify(
-      { starts, screenshots: 16, requests: requests.length, errors, external },
+      {
+        apiMode: 'loopback-fixture',
+        productionApiRequests: productionRequests.filter((r) =>
+          r.path.startsWith('/api/'),
+        ).length,
+        webOrigin: origin,
+        productionRequests,
+        starts,
+        screenshots: 17,
+        requests: requests.length,
+        errors,
+        external,
+      },
       null,
       2,
     ),
@@ -550,6 +695,6 @@ try {
   await browser?.close();
   server.closeAllConnections();
   await new Promise((r) => server.close(r));
-  next.kill();
+  next?.kill();
   await writeFile(resolve(output, 'next.log'), log);
 }

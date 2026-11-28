@@ -1,4 +1,5 @@
 'use client';
+import { markAdminFormSaved } from './admin-form-state';
 
 import { useEffect, useState, type FormEvent } from 'react';
 
@@ -86,6 +87,7 @@ export function SummarizationManager() {
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const savedForm = event.currentTarget;
     const data = new FormData(event.currentTarget);
     const selectedPolicy = state?.models.find(
       (model) => model.id === selectedModel,
@@ -132,6 +134,7 @@ export function SummarizationManager() {
         current ? { ...current, settings: result.settings } : current,
       );
       setParameterValues(settingValues(result.settings));
+      markAdminFormSaved(savedForm);
       setNotice('자동 요약 설정을 저장했습니다.');
     } catch {
       setError(
@@ -145,6 +148,7 @@ export function SummarizationManager() {
   return (
     <section
       className="summarization-management"
+      aria-busy={busy}
       aria-labelledby="summary-heading"
     >
       <div className="section-heading">
@@ -164,6 +168,8 @@ export function SummarizationManager() {
       {(error || notice) && (
         <div
           className={error ? 'banner error-banner' : 'banner success-banner'}
+          role={error ? 'alert' : 'status'}
+          aria-live={error ? 'assertive' : 'polite'}
         >
           {error || notice}
         </div>

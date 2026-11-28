@@ -254,7 +254,11 @@ export function AdminLogViewer() {
       </div>
 
       {(error || notice) && (
-        <p className={error ? 'error-banner' : 'success-banner'}>
+        <p
+          className={error ? 'error-banner' : 'success-banner'}
+          role={error ? 'alert' : 'status'}
+          aria-live={error ? 'assertive' : 'polite'}
+        >
           {error || notice}
         </p>
       )}

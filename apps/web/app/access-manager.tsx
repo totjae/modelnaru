@@ -1,4 +1,5 @@
 'use client';
+import { markAdminFormSaved } from './admin-form-state';
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
@@ -181,6 +182,7 @@ export function AccessManager({
 
   async function saveUser(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const savedForm = event.currentTarget;
     if (!state || !selectedUser) return;
     setBusy(`user:${selectedUser.id}`);
     setError('');
@@ -193,6 +195,7 @@ export function AccessManager({
       });
       if (!response.ok) throw new Error('save failed');
       setState((await response.json()) as AccessState);
+      markAdminFormSaved(savedForm);
       setNotice(`${selectedUser.username}의 모델 권한을 저장했습니다.`);
     } catch {
       setError('사용자 모델 권한을 저장하지 못했습니다.');
@@ -240,6 +243,7 @@ export function AccessManager({
   return (
     <section
       className="access-management"
+      aria-busy={!!busy}
       aria-labelledby={`access-heading-${scope}`}
     >
       <div className="section-heading">
@@ -261,6 +265,8 @@ export function AccessManager({
       {(error || notice) && (
         <div
           className={error ? 'banner error-banner' : 'banner success-banner'}
+          role={error ? 'alert' : 'status'}
+          aria-live={error ? 'assertive' : 'polite'}
         >
           {error || notice}
         </div>

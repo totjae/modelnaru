@@ -50,6 +50,8 @@
 | 채팅 상태 명세     | [CHAT_STATE_SPEC.md](./CHAT_STATE_SPEC.md)                       | 대화·메시지·분기 상태, 소유권, 재생성·취소와 삭제 기준            |
 | 파일 처리 명세     | [FILE_PROCESSING_SPEC.md](./FILE_PROCESSING_SPEC.md)             | 첨부 형식·제한·저장·추출·소유권·컨텍스트와 만료 기준              |
 | 게스트 체험 명세   | [GUEST_ACCESS_SPEC.md](./GUEST_ACCESS_SPEC.md)                   | 공유 코드, 임시 session·격리·수명·모델 권한과 일일 호출 제한      |
+| 작성창 UI 개선 명세 | [COMPOSER_UX_SPEC.md](./COMPOSER_UX_SPEC.md) | UI-C 추론 펼침·템플릿 목록/미리보기·비교 작성 모드의 예정 화면/상태·보존·인수 계약 |
+| UI/UX 전체 검사 | [UI_UX_AUDIT.md](./UI_UX_AUDIT.md) | UI-A2 검사 범위·재현 증거·우선순위·개선안·검증 한계 |
 | 디자인 시스템 | [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md) | 현행 매트 콘셉트·색상·글꼴·간격·구성요소·상태·반응형·접근성의 시각 기준 원장 |
 | Web UI 명세        | [WEB_UI_SPEC.md](./WEB_UI_SPEC.md)                               | 새 버전 매트 디자인·참고 사례, 테마·컴포넌트·레이아웃·반응형 기준과 현행 UI 기록 |
 | 운영 UI 피드백 인계 | [UI_FEEDBACK_HANDOFF.md](./UI_FEEDBACK_HANDOFF.md) | 사용자 주석 이미지 추적·단계별 파일 범위·보존 조건·검증/인계 계약 |

@@ -486,6 +486,64 @@ try {
         .querySelector('[aria-label="fixture-model 즐겨찾기"]')
         ?.getAttribute('aria-pressed') === 'true',
   );
+  const beforeResetSelected = await page
+    .locator('.model-picker-trigger')
+    .innerText();
+  const beforeFilterRequests = requests.length;
+  const providerName =
+    (await page
+      .getByLabel('Provider 필터')
+      .locator('option')
+      .nth(1)
+      .getAttribute('value')) ??
+    (await page
+      .getByLabel('Provider 필터')
+      .locator('option')
+      .nth(1)
+      .textContent());
+  await page.getByLabel('Provider 필터').selectOption(providerName);
+  await page.getByLabel('즐겨찾기', { exact: true }).check();
+  await page.getByLabel('이미지', { exact: true }).check();
+  await page.getByLabel('웹 검색', { exact: true }).check();
+  await page
+    .getByLabel('모델 검색', { exact: true })
+    .fill('no-match-filter-reset');
+  assert.equal(await page.locator('.model-picker-menu li').count(), 0);
+  await page.getByRole('button', { name: '필터 초기화', exact: true }).click();
+  assert.equal(
+    await page.getByLabel('모델 검색', { exact: true }).inputValue(),
+    '',
+  );
+  assert.equal(await page.getByLabel('Provider 필터').inputValue(), '');
+  for (const label of ['즐겨찾기', '이미지', '웹 검색'])
+    assert.equal(
+      await page.getByLabel(label, { exact: true }).isChecked(),
+      false,
+    );
+  assert.equal(
+    await page.locator('.model-picker-trigger').innerText(),
+    beforeResetSelected,
+  );
+  assert.equal(
+    await page
+      .getByRole('button', { name: 'fixture-model 즐겨찾기' })
+      .getAttribute('aria-pressed'),
+    'true',
+  );
+  assert.equal(
+    await page
+      .getByRole('button', { name: '필터 초기화', exact: true })
+      .count(),
+    0,
+  );
+  assert.equal(requests.length, beforeFilterRequests);
+  assert.equal(
+    await page
+      .getByLabel('모델 검색', { exact: true })
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await page.getByLabel('모델 검색', { exact: true }).fill('기본');
   await page.getByLabel('즐겨찾기', { exact: true }).check();
   assert.equal(await page.locator('.model-picker-menu li').count(), 1);
   await page.getByRole('button', { name: 'fixture-model 즐겨찾기' }).click();
@@ -642,8 +700,11 @@ try {
   await page.getByRole('button', { name: '답변 중지' }).click();
   await page.getByText('중지됨', { exact: true }).waitFor();
   assert.equal(cancels, 1);
-  page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: '답변 재생성', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: '재생성 확인', exact: true })
+    .getByRole('button', { name: '재생성', exact: true })
+    .click();
   await page.getByRole('button', { name: '답변 중지' }).waitFor();
   assert.equal(starts, 3);
   assert.equal(jobs.get('job-3').kind, 'regenerate');
@@ -1235,9 +1296,12 @@ try {
   await capture({ path: resolve(output, 'stress-long-title-attachments.png') });
   if (await page.locator('.chat-sidebar').isHidden())
     await page.getByRole('button', { name: '대화 목록', exact: true }).click();
-  page.once('dialog', (dialog) => dialog.dismiss());
   await card
     .getByRole('button', { name: `${longTitle} 대화 삭제`, exact: true })
+    .click();
+  await page
+    .getByRole('dialog', { name: '삭제 확인', exact: true })
+    .getByRole('button', { name: '취소', exact: true })
     .click();
   assert(
     conversations.some((c) => c.id === 'b'),
