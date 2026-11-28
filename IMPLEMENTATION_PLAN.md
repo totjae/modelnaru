@@ -1,6 +1,6 @@
 # ModelNaru 새 버전 실행 계획
 
-## UI-C3D API/Web 동시 운영 배포 (2026-11-29, 승인·진행 중)
+## UI-C3D API/Web 동시 운영 배포 (2026-11-29, 배포·검증 완료)
 
 사용자가 API/Web 함께 배포·기존 데이터/설정 유지·사전 백업·사후 정상 동작 검증을 승인했다. 메인이 직접 수행한다. 운영 baseline98a4fd2ff136c1976c73622c635533b149d6c75d clean,4서비스healthy·여유106.4GiB·진행 작업0·28migration 확인. UI-C3 미커밋 제품12파일·시험8파일·문서12파일을 보존하고 기존 API288/Web42·타입/build/lint·브라우저85상태 증거를 재사용한다.
 
@@ -9,6 +9,8 @@
 순서: 배포 계약/helper 검사→제품 commit·tracked source와 Git bundle을 승인된 서버 /tmp/modelnaru-ui-deploy-c3-20261129/release에 전송/hash 대조→제한 Linux API/Web build→유휴/maintenance lock/앱정지→새 백업 checksum·격리복구→원래32테이블/파일 보존 대조→ff-only/API·Web no-deps 교체·기존 Gateway 재개→실제 HTTPS/API/UI(직접 effort·출력 필드 저장/전송·재생성/비교) 및 배포 자산 모의API85상태 검사→보존/서비스/image 대조→임시 자원 정리·기록 동기화. 각 gate 성공 뒤 다음 단계로 진행한다.
 
 DB/기존28migration 및 PostgreSQL container는 유지하며 migration 실행/DB복원/초기화를 하지 않는다. 전송된 migration은 의미 일치 후 운영 원본 byte를 빌드 source에 맞춰 기존 체크섬 호환을 보존한다. private state는 tmp/ui-c3-deploy-20261129/state.json, rollback은 modelnaru-ui-c3-rollback-{api,web}:20261129. 전환 실패는 두 기존 이미지로 서비스를 재개하고 실제 DB를 되돌리지 않는다. 보존 불일치는 무시하지 않고 원인을 진단하며 실제 사용자 활동이면 증거를 구분해 보존한다. GitHub의 기존 전송 권한 제한은 유지하며 직접 서버 bundle만 사용한다. 완료/실제 관리자 TOTP·실키·실기기 한계는 TEST_PLAN UI-C3D에 기록한다.
+
+완료: 제품c978f24 API/Web 동시 반영, 새 백업 checksum/격리복구33테이블, 전환 전32테이블·사후 중요8테이블·보호파일/첨부/DB container/28migration 동일,4서비스healthy. 실제UI24+배포자산85상태 위반0, 실제 API mock5/유료0 및 HTTP/TLS 통과. 검증 helper의 접힘 상태/비교 요청 순서 보완과 첫 실패·재시험은 TEST_PLAN UI-C3D에 기록했다. source·시험 fixture·임시 자원 정리, 백업/rollback/증거 보존. 제품 이후 기록은 helper/문서만 동기화한다.
 
 ## UI-C3 운영 피드백 후속 (2026-11-29, 로컬 구현·검증 완료)
 

@@ -1,5 +1,13 @@
 # 구현 진행 현황
 
+## UI-C3D API/Web 운영 배포·검증 완료 (2026-11-29)
+
+API/Web 제품 `c978f249d1c471b0c07122e5c3b9b94812ebffcd`를 함께 운영 반영했다. 사전 `backup-20261128T160040Z-665d5e59` checksum·격리 복구33테이블/credential/첨부6 검증 통과. 전환 전32테이블 전체행과 보호파일6·첨부6 hash 동일, 사후 중요8테이블·같은 파일·PostgreSQL container·28migration 동일. API/Web만 새 이미지로 교체했고4서비스healthy·외부HTTPS6/내부TLS6·API/Web 미처리/치명/framework 예외0을 확인했다.
+
+실제 API smoke(임시 사용자·로컬 모의 Provider)에서 로그인/생성/재생성/비교/수정·삭제/검색·내보내기/출처·직접 effort 및 출력 한도 필드의 실제 wire·저장·잘못된 입력400·기본값 보존 통과. 최종 mock5회·유료0회, 시험 fixture 제거. 실제 사용자UI24캡처와 배포 Web R3 65/비교20상태(모의API·운영API요청0), 디자인109상태 위반0/pageerror0. 첫 UI 자동화의 접힘 상태 처리 보완 후 동일 기준으로 재검증했다. 실패 경과/검증 한계는 TEST_PLAN UI-C3D를 참조한다.
+
+임시 전송 source·builder/복원/smoke container·시험 자격증명 제거. 서버 `tmp/ui-c3-deploy-20261129`의 private 증거와 백업·API/Web rollback 이미지 보존. 제품 이후 기록 commit은 검증 helper/문서만 포함하며 제품 이미지는c978f24를 유지한다. GitHub 전송 없이 승인된 서버에 bundle/ff-only 동기화. 아래 로컬 미반영 상태는 이전 시점 기록이다.
+
 ## UI-C3 후속 개선 (2026-11-29, 로컬 구현·검증 완료)
 
 재생성 확인창 취소→재생성 순서/우측 묶음, 템플릿 우측 위308px·새로고침 검색 위 우측, 커스텀 추론 문자열 우선 입력, 출력 한도 전송 방식을 최대 출력 토큰 다음 설정으로 이동했다. AI_INTEGRATION_SPEC UI-C3/COMPOSER_UX_SPEC C3가 계약 원장이다. 새 출력 필드는 기존 JSON 설정을 사용하고 구형/미설정 동작을 보존한다. DB/의존성/운영 데이터 변경 없음.

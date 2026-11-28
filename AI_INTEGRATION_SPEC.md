@@ -1,5 +1,9 @@
 # AI 연동 및 모델 설정 명세
 
+## UI-C3D 운영 적용 상태 (2026-11-29)
+
+아래 UI-C3 계약을 API/Web 제품c978f24로 함께 운영 반영했다. 기존 데이터/설정·28migration 보존 및 백업/격리복구·실제 API/UI·배포 자산 회귀 검증을 완료했다. 상세 현황은 IMPLEMENTATION_STATUS UI-C3D, 증거/한계는 TEST_PLAN UI-C3D, 실행/복구는 DEPLOYMENT_RUNBOOK UI-C3D를 따른다. 아래 로컬 완료/운영 미반영 표현은 구현 당시 기록이며 계약 내용은 유지한다.
+
 ## UI-C3 추론 문자열·출력 필드 분리 (2026-11-29, 로컬 구현·검증 완료)
 
 UI-R 커스텀 요청에 optional `effortOverride:string`을 추가한다. openai-effort/gemini-level/anthropic-adaptive만 허용하며 ASCII 영문자로 시작하는 영문·숫자·밑줄·하이픈1~64자(`^[A-Za-z][A-Za-z0-9_-]{0,63}$`)다. 공백/빈 값/임의 JSON/숫자 budget 모드의 override는 거부한다. 기존 value enum은 게이지 선택으로 유지하고 effortOverride가 있으면 이 문자열만 실제 effort/level 필드에 전달한다. Provider별 max/ultra/min 등 지원 여부를 앱이 보증하지 않으며 자동 fallback/재시도하지 않는다. 해당 요청의 임시 reasoningConfig options에만 적용값을 허용하고 관리자 모델 정책/기존 디폴트 enum은 확대하지 않는다. 일반/재생성/수정/비교·fingerprint/snapshot은 기존 공통 경로를 사용한다.

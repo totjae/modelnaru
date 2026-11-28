@@ -1,5 +1,9 @@
 # ModelNaru Web UI 명세
 
+## UI-C3D 운영 적용 상태 (2026-11-29)
+
+아래 UI-C3 계약을 API/Web 제품c978f24로 함께 운영 반영했다. 기존 데이터/설정·28migration 보존 및 백업/격리복구·실제 API/UI·배포 자산 회귀 검증을 완료했다. 상세 현황은 IMPLEMENTATION_STATUS UI-C3D, 증거/한계는 TEST_PLAN UI-C3D, 실행/복구는 DEPLOYMENT_RUNBOOK UI-C3D를 따른다. 아래 로컬 완료/운영 미반영 표현은 구현 당시 기록이며 계약 내용은 유지한다.
+
 ## UI-C3 작성창 후속 (2026-11-29, 로컬 검증 완료)
 
 배치·초안·문자열 입력의 원장은 COMPOSER_UX_SPEC C3, 전송/보존 계약은 AI_INTEGRATION_SPEC UI-C3다. 재생성 확인창 버튼 묶음 우측·취소/재생성 순서 유지, 템플릿 우측308px·검색 위 새로고침, 직접 추론 문자열 우선 입력과 최대 출력 필드 분리를 구현했다. 기존 최대 출력 토큰 바로 다음 공통 parameter 항목으로 출력 한도 전송 방식을 표시하며 추론 커스텀 여부와 무관하게 설정할 수 있다. API와 Web을 함께 배포해야 하며 현재 운영에는 미반영이다. 결과는 TEST_PLAN UI-C3, 시각 토큰은 DESIGN_SYSTEM을 따른다.

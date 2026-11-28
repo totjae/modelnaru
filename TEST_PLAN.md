@@ -1,5 +1,24 @@
 # ModelNaru 시험 계획·결과
 
+## UI-C3D API/Web 운영 배포 검증 (2026-11-29 완료)
+
+대상: 승인된 mihoservice_server의 제품 `c978f249d1c471b0c07122e5c3b9b94812ebffcd`, 이전 Git98a4fd2/Web9713b45/API850263c. 계약은 IMPLEMENTATION_PLAN UI-C3D. 제품12파일·시험8파일의 기존 로컬 API288/Web42·타입/build/lint/형식·85상태 결과를 보존하고, helper Python/Node 구문·JS ESLint/Prettier·diff 검사를 수행했다. build→백업/복구→전환→실제 smoke→배포 자산 회귀→보존/정리 각 gate 통과 후 다음으로 진행했다.
+
+- 소스: tracked archive/Git bundle SHA256 대조 후 서버 전송, Linux API/Web 순차 build(CPU1.5·memory3GiB) 통과. 빌드 중 기존4서비스 유지. 기존28migration 의미 일치 확인 후 운영 원본 byte로 build source의 줄바꿈 호환을 보존했다. migration 실행/설정 변경/DB 초기화 없음.
+- 백업: 유휴 확인·maintenance lock·앱 정지 후 `backup-20261128T160040Z-665d5e59` 생성 및 checksum 검증. 격리 복구33테이블·credential 복호화·첨부6 검증 통과. ID 시각은 UTC이며 사용자 기록일은 한국시간2026-11-29다.
+- 보존: 전환 전32테이블 전체행 hash·보호파일6·첨부6 byte/hash 동일. 사후 중요8테이블(사용자/Provider/모델/대화/분기/메시지/첨부/템플릿) hash·보호파일·첨부·PostgreSQL container·28migration 동일. 이번에는 hash 차이 예외/사용자 활동 제외 규칙 없이 통과했다. 시험에 따른 감사/사용량/세션 로그는 검사 범위와 구분했다.
+- 실제 API: 임시 사용자·권한2모델·로컬 모의 Provider로 HTTPS 로그인, 일반 생성, 비교 A/B, 선택, 재생성, 메시지 수정/삭제, 검색/JSON·Markdown 내보내기, 출처 확인. effortOverride ultra/max/min이 wire에 그대로 전송되고 max_tokens/max_completion_tokens가 중복 없이 선택됨을 확인했다. 대화 출력 필드 저장/조회·잘못된 effort/output field400·모델 reasoning_config null 및 대화 기본값 보존 통과. 최종 mock5회·유료0회, fixture 제거.
+- 실제 UI: light/dark·320/1440·설정 동시패널1024폭, 복사/수정취소·모델검색/초기화·직접 effort/게이지 비활성·새로고침 후 디폴트·출력 필드 변경저장/재조회/원복·비교 상세·템플릿308px 우측/새로고침 상단·취소→재생성 우측 정렬24캡처 통과. 디자인24상태 위반0/pageerror0/external0.
+- 배포 자산 회귀: R3 65 + 비교20캡처/디자인85상태 위반0/pageerror0/external0. 실제 배포 Web 자산과 loopback 모의API를 사용했고 운영API요청0. 전체 UI 증거109상태.
+- 상태: 외부 공개HTTPS6조건과 서버 내부 동일 도메인 TLS6조건(루트/관리자 로그인/health live·ready200, 미인증 관리자/대화401), Nginx 설정,4서비스healthy·실행API/Web 이미지 일치 통과. 배포 이후 API/Web 미처리 예외·FATAL·framework exception 표식0.
+- 정리: 시험 사용자/Provider/대화·임시 자격증명·builder/격리복원/smoke container·이번 /tmp 전송폴더 제거. 서버 백업·이전API/Web 이미지·private 검증 JSON은 보존했다.
+
+첫 실제 UI 실행은 기존 override를 지운 뒤 고급 details가 접혀 fill이 대기하다 종료됐다. pageerror/external0이며 API 생성·비교·재생성4 mock 호출까지 통과한 상태였다. 해당 fixture 제거·원래 데이터 hash/4서비스 정상 확인 후, helper가 접힌 고급 설정을 다시 여는 사용자 조작을 추가했다. 비교 동시 호출 도착 순서에 의존하던 새 helper도 모델 ID별 대조로 보완했다. 제품 소스·인수 기대값을 바꾸지 않았고 두 helper syntax/lint/형식 확인 후 새 fixture로 전체 smoke/UI를 통과했다. 최초 실패의 로컬 증거는 `tmp/ui-c3-deployment-browser/attempt-1`에 보존한다. 두 실행 합계 로컬 mock9회·유료0회다.
+
+증거: 서버 `tmp/ui-c3-deploy-20261129/state.json`, `browser-result.json`, `real-ui-design-audit.json`, `r3-{result,design-audit}.json`, `comparison-{result,design-audit}.json`, `public-http.json`, `runtime-log-summary.json`; 로컬 `tmp/ui-c3-deployment-browser`, `tmp/r3-browser-deployed`, `tmp/comparison-browser-deployed`, `tmp/ui-c3-package-20261129`. 실제 비밀번호/키/DB URL/원문 대화는 문서나 출력에 남기지 않는다.
+
+한계: 실제 외부 유료 Provider의 max/ultra 지원이나 기존 LLMGateway SSE 장애 해결은 검증하지 않았다. 실제 관리자 자격증명/TOTP 성공 및 실기기 Safari/Android·보조기술 인수도 별도다. 로컬 일반 실DB 시험17skip은 기존 UI-C3 기록이며 이번 운영 DB 기반 smoke·격리 복구 결과와 구분한다. 완료에 필요한 배포 검증은 모두 종료했다.
+
 ## UI-C3 구현 검증 (2026-11-29, 로컬 완료·운영 미반영)
 
 기준98a4fd2의 clean 작업 트리에서 시작했다. 운영 진단→확인창/템플릿 수정·타입/build/R3 gate→추론/출력 필드 구현·API/Web/브라우저 gate 순서로 완료했다. API/화면 계약은 AI_INTEGRATION_SPEC UI-C3 및 COMPOSER_UX_SPEC C3다.

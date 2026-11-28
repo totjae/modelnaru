@@ -1,8 +1,36 @@
 # ModelNaru 배포 실행서
 
-## UI-C3D API/Web 배포 준비 (2026-11-29)
+## UI-C3D API/Web 운영 배포 완료 (2026-11-29)
 
-승인 범위/순차 gate/보존·중단 계약은 IMPLEMENTATION_PLAN UI-C3D를 따른다. source는 /tmp/modelnaru-ui-deploy-c3-20261129/release, private 기록은 tmp/ui-c3-deploy-20261129이며 새 scripts/deploy-ui-c3.py의 build→deploy→smoke→verify를 사용한다. 기존28migration/DB container/설정/키/첨부를 보존하고 API/Web만 함께 교체한다. 일반 설치/운영 명령은 변경하지 않는다. 완료 후 실행·백업·검증·정리 기록을 이 절에 갱신한다.
+승인 범위/순차 gate는 IMPLEMENTATION_PLAN UI-C3D, 보존·검증·실패 경과/한계는 TEST_PLAN UI-C3D를 따른다. API/Web 제품 `c978f249d1c471b0c07122e5c3b9b94812ebffcd` 동시 배포 완료. 기존28migration/DB container/계정/설정/키/첨부 유지. 일반 설치/운영 명령은 변경하지 않았다.
+
+서버 저장소 `/home/totquf4171/modelnaru-git`, 백업 `data/backups/backup-20261128T160040Z-665d5e59`, private 증거 `tmp/ui-c3-deploy-20261129`. 새 이미지 `modelnaru-ui-c3-{api,web}:c978f249d1c4`, 이전 이미지 `modelnaru-ui-c3-rollback-{api,web}:20261129`, 실행 태그 `modelnaru-git-{api,web}`다. 백업·rollback 이미지·증거는 보존하고 전송 `/tmp/modelnaru-ui-deploy-c3-20261129` 및 시험 자격증명·임시 container는 제거했다.
+
+다음은 완료한 one-off 기록으로 재실행 지침이 아니다. 사전 조건은 baseline98a4fd2 clean/4서비스healthy·SSH/Docker 권한·tracked source/bundle SHA256 일치였다. 서버 저장소에서 아래 build→deploy→smoke→verify를 순서대로 실행했다. deploy는 유휴/lock→앱 정지→백업/격리 복구→32테이블/파일 대조→Git ff-only→API/Web no-deps 교체→기존 Gateway 재개다. DB migration/복원은 운영 DB에 실행하지 않았다.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-c3-20261129/release/scripts/deploy-ui-c3.py build c978f249d1c471b0c07122e5c3b9b94812ebffcd
+python3 /tmp/modelnaru-ui-deploy-c3-20261129/release/scripts/deploy-ui-c3.py deploy c978f249d1c471b0c07122e5c3b9b94812ebffcd
+python3 /tmp/modelnaru-ui-deploy-c3-20261129/release/scripts/deploy-ui-c3.py smoke c978f249d1c471b0c07122e5c3b9b94812ebffcd
+```
+
+smoke의 private fixture 준비 후 로컬 저장소에서 설치된 Playwright/Edge·Node/pnpm 및 SSH로 실제 UI를 검사했다. 최초 자동화 접힘 처리 보완/fixture 정리 후 같은 기준으로 재실행했다. 실제 smoke 성공 후 배포 자산 회귀를 수행했다.
+
+```powershell
+$env:MODELNARU_BROWSER_MODULE='C:/Users/Jae/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'
+node scripts/ui-c3-deployment-browser.mjs
+$env:MODELNARU_WEB_ORIGIN='https://chat.mihoservice.xyz'
+node apps/web/test/r3-browser.mjs
+node apps/web/test/comparison-browser.mjs
+```
+
+공개HTTPS/브라우저 결과·디자인 audit JSON을 private 증거 폴더에 전송한 뒤 서버에서 verify를 실행했다. 중요8테이블/파일/28migration/실행 이미지·HTTP/TLS·4서비스 검증이 통과했고 API/Web 로그도 미처리/치명/framework 예외0이다.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-c3-20261129/release/scripts/deploy-ui-c3.py verify c978f249d1c471b0c07122e5c3b9b94812ebffcd
+```
+
+제품 이후 기록 commit은 helper/문서만 포함하며 승인된 서버에 Git bundle/ff-only로 직접 동기화한다. GitHub push는 하지 않았다. 재배포 시 새 baseline·범위·백업 계약을 만들고 이 도구를 그대로 재사용하지 않는다. 복구가 필요하면 private state의 이전API/Web 이미지와 위 rollback 태그를 확인해 두 서비스만 no-deps로 함께 되돌린 뒤 health/HTTPS를 검증한다. 현재 DB를 과거 백업으로 덮어쓰지 않는다.
 
 ## UI-C2D 운영 배포 완료 (2026-11-29)
 

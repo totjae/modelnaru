@@ -322,12 +322,17 @@ try {
   }
   assert(result.legs.every((leg) => leg.status === 'completed'));
   assert.deepEqual(bodies[1].messages, bodies[2].messages);
-  assert.equal(bodies[1].reasoning_effort, 'max');
-  assert.equal(bodies[2].reasoning_effort, 'min');
-  assert.equal(bodies[1].max_tokens, 64);
-  assert.equal(bodies[1].max_completion_tokens, undefined);
-  assert.equal(bodies[2].max_completion_tokens, 64);
-  assert.equal(bodies[2].max_tokens, undefined);
+  // The two comparison requests can reach the mock in either order.
+  const comparisonBodies = bodies.slice(1, 3);
+  const legA = comparisonBodies.find((body) => body.model === modelNames[0]);
+  const legB = comparisonBodies.find((body) => body.model === modelNames[1]);
+  assert(legA && legB);
+  assert.equal(legA.reasoning_effort, 'max');
+  assert.equal(legB.reasoning_effort, 'min');
+  assert.equal(legA.max_tokens, 64);
+  assert.equal(legA.max_completion_tokens, undefined);
+  assert.equal(legB.max_completion_tokens, 64);
+  assert.equal(legB.max_tokens, undefined);
   ok(
     await request(
       `/conversations/${conversation}/comparisons/${comparison.id}/choose`,

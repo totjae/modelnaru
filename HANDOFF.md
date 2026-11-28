@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-C3D API/Web 운영 배포 완료 (2026-11-29)
+
+현재 운영 API/Web 제품은 `c978f249d1c471b0c07122e5c3b9b94812ebffcd`다. 사용자 승인대로 사전 백업·격리 복구 후 함께 교체하고 실제 API/UI·배포 자산 회귀·보존 검증을 마쳤다. 현재 원장은 IMPLEMENTATION_STATUS UI-C3D, 증거/한계는 TEST_PLAN UI-C3D, 실행·복구는 DEPLOYMENT_RUNBOOK UI-C3D, 작업 범위는 IMPLEMENTATION_PLAN UI-C3D다. 다음은 사용자 피드백이며 자동 재배포/DB 복원/유료 호출을 하지 않는다.
+
+서버 `tmp/ui-c3-deploy-20261129/state.json`·검증 JSON, `backup-20261128T160040Z-665d5e59`, `modelnaru-ui-c3-rollback-{api,web}:20261129` 보존. 기존32테이블 전환 전 보존·사후 중요8테이블/보호파일6/첨부6/DB container/28migration 동일,4서비스healthy. 실제UI24+배포자산85상태 위반0. 최초 브라우저 자동화는 override 삭제 시 접힘 상태를 처리하지 못해 중단했고 해당 helper만 보완·재시험했다. 비교 wire 검사도 요청 도착 순서 대신 모델 ID로 대조한다. 최종 제품 코드는 빌드 이후 변경하지 않았다.
+
+전송 `/tmp/modelnaru-ui-deploy-c3-20261129`와 시험 fixture/자격증명/임시 container는 정리됐다. 일회용 deploy-ui-c3.py는 baseline98a4fd2와 정리된 source를 전제로 하므로 재실행하지 않는다. 제품 이후 기록은 helper/문서만 동기화하며 GitHub 원격674dfaf에 대한 기존 전송 제한은 그대로다. Provider 자체의 앞선 SSE 오류 원인은 TEST_PLAN UI-C3 조사 기록을 따른다. 이번 모의 Provider 검증으로 외부 Gateway 장애가 해결됐다고 판단하지 않는다. 아래 미커밋/미반영 표현은 당시 이력이다.
+
 ## 최신 UI-C3 후속 구현 완료 (2026-11-29, 운영 미반영)
 
 먼저 AI_INTEGRATION_SPEC UI-C3, COMPOSER_UX_SPEC C3, IMPLEMENTATION_PLAN/STATUS 및 TEST_PLAN UI-C3를 읽는다. 사용자의 최종 버튼 정정은 **순서를 바꾸지 않고 취소→재생성 묶음을 오른쪽 정렬**이다. 템플릿308px 우측·새로고침 상단, effortOverride 직접 문자열, 출력 한도 필드를 추론에서 최대 출력 설정으로 분리했다. 기존 공통 ProviderParameterFields를 사용하는 관리자 요약의 allowlist도 함께 맞췄다.

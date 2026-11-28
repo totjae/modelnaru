@@ -135,6 +135,9 @@ try {
         await reasoning.getByText('고급 설정', { exact: true }).click();
       await direct.fill('');
       await reasoning.getByRole('slider', { name: '추론량' }).press('End');
+      // Clearing an existing override removes the details' controlled open state.
+      if (await direct.isHidden())
+        await reasoning.getByText('고급 설정', { exact: true }).click();
       await direct.fill('ultra');
       assert(
         await reasoning.getByRole('slider', { name: '추론량' }).isDisabled(),

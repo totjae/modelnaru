@@ -1,5 +1,9 @@
 # ModelNaru API 상세 명세
 
+## UI-C3D 운영 적용 상태 (2026-11-29)
+
+아래 UI-C3 계약을 API/Web 제품c978f24로 함께 운영 반영했다. 기존 데이터/설정·28migration 보존 및 백업/격리복구·실제 API/UI·배포 자산 회귀 검증을 완료했다. 상세 현황은 IMPLEMENTATION_STATUS UI-C3D, 증거/한계는 TEST_PLAN UI-C3D, 실행/복구는 DEPLOYMENT_RUNBOOK UI-C3D를 따른다. 아래 로컬 완료/운영 미반영 표현은 구현 당시 기록이며 계약 내용은 유지한다.
+
 ## UI-C3 추가 추론 문자열·출력 전송 필드 (2026-11-29, 로컬 구현·검증 완료)
 
 입력·우선순위·보존·지원 protocol의 원장은 AI_INTEGRATION_SPEC UI-C3다. job/edit-jobs/regeneration-jobs 및 비교 models[].reasoning에 effortOverride 추가. 형식/모드 오류는 기존400 CHAT_INPUT_INVALID, Provider protocol 불일치는400 CHAT_PARAMETER_INVALID. 대화 PATCH/일반 parameters/비교 parameters/템플릿 generationParameters에 outputTokenParameter enum을 허용하고 GET policy의 최대 출력 토큰 바로 다음 field로 제공한다. 같은 공통 UI를 쓰는 관리자 요약 providerParameters에도 허용하며 기존 관리자 인증/검증은 유지한다. 미설정은 기존 동작, 기존 tokenParameter는 하위 호환. DB migration/새 endpoint 없음. 새 Web 배포 시 API도 함께 배포해야 한다.
