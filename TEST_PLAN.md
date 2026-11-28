@@ -1,5 +1,28 @@
 # ModelNaru 시험 계획·결과
 
+## UI-CD 운영 배포·사후 검증 완료 (2026-11-28)
+
+대상은 mihoservice_server /home/totquf4171/modelnaru-git, 공개 https://chat.mihoservice.xyz. baseline72cbc2b→Web 제품b516bea38f9220675abb980eb995617e99127215. API/DB/migration/패키지·설정 변경 없음. 사전 로컬 Web41·타입·빌드·범위 lint/형식 및 UI-C/A2 회귀를 확인하고 서버 Linux Web build를 통과했다. build→백업/격리복구·deploy→smoke·브라우저→verify 순서로 진행했다.
+
+| 검증 | 결과 / 증거 |
+| --- | --- |
+| 사전 백업 | backup-20261128T140012Z-136efcf2, checksum 통과. 기존 백업 세트를 삭제하지 않는 keep 값 사용 |
+| 격리 복구 | 네트워크 없는 임시 PostgreSQL에서33테이블 복구·credential 복호화·ready 첨부6 검증, 운영 DB 교체 없음 |
+| 전환 시 보존 | 기존32데이터 테이블 전체행 count/hash, 보호파일6·첨부6 bytes/hash 동일. API/PostgreSQL 원래 container·28migration 유지 |
+| 외부 HTTPS·내부 TLS | `/`, `/admin/login`, `/api/health/live`, `/api/health/ready`200; 미인증 `/api/admin/provider-connections`, `/api/conversations`401. 인증서 검증 유지. 내부는 서버의 공개IP hairpin 한계 때문에 `--resolve` 사용 |
+| 실제 API·사용자 UI | 일회용 사용자/모의 Provider로 로그인·생성·출처·추론 override/저장 디폴트 보존·비교/결과선택·검색/내보내기·메시지 수정/삭제 통과. mock4호출, 유료0. 실제 Web16캡처/디자인16상태 위반0 |
+| 배포 Web N11 | 192캡처/191디자인 상태, 관리자 미저장 보호·오류·필드접근성·공통 삭제 확인·기존 관리 UI 회귀 통과 |
+| 배포 Web R3 | 51캡처/51디자인 상태, 추론 펼침·템플릿 목록/미리보기/충돌/조회 실패 복구·스트리밍 출처·메시지 회귀 통과 |
+| 배포 Web 비교 | 17캡처/17디자인 상태, 비교 작성 모드·A/B 설정·전송/복구·낮은 화면 회귀 통과 |
+| 최종 상태 | 전체276캡처/275디자인 상태 위반0·pageerror0·외부요청0. 4서비스healthy·실행 Web image 일치. 중요8테이블·보호파일/첨부·container/migration 재대조 통과 |
+| 정리 | 생성한 임시 사용자/Provider/대화 등 시험 데이터와 임시 자격증명 제거. 감사 기록은 보존. 전송 폴더·builder/격리복구/smoke container 정리, 백업·private 증거·rollback 이미지 보존 |
+
+배포 Web 회귀3종은 API를 loopback fixture에만 연결했고 운영 API 요청0을 검증했다. N11/비교는 실제 공개 origin에서 API만 route 처리한다. R3 첫 실행은 route.fetch가 끝나지 않은 SSE를 버퍼링하여 새 출처 표시를 기다리다 실패했으며 종료 중 route callback 오류도 발생했다. 제품 결함이나 assertion 완화 없이 시험 도구를 수정했다. 로컬 프록시가 실제 배포 HTML/JS/CSS의 GET/HEAD만 HTTPS로 읽고 cookie/authorization을 제거하며, API/SSE는 브라우저와 loopback fixture를 직접 연결한다. 동일51상태 전체 재실행 통과; 결과의 webOrigin과 browserOrigin으로 실제 자산 출처/검사 origin을 구분한다. 본 변경은 운영 제품 재빌드를 요구하지 않는다.
+
+증거: 서버 tmp/ui-c-deploy-20261128/state.json, browser-result.json, real-ui-design-audit.json, public-http.json, {n11,r3,comparison}-{result,design-audit}.json. 로컬 tmp/ui-c-deployment-browser, tmp/ui-feedback/n11-deployed, tmp/r3-browser-deployed, tmp/comparison-browser-deployed. 실패 캡처/기록이 남아 있어도 최신 result와 종료코드를 기준으로 판정한다. 대표 실제 화면을 육안 확인했으며 모든 캡처를 육안 검토했다고 주장하지 않는다.
+
+한계: 실제 관리자 비밀번호/TOTP 성공 로그인, 유료 실제 Provider, 실기기 Safari/Android 키보드·스크린리더는 재검사하지 않았다. 실제 관리자 UI 동작은 모의 API, 운영 인증 경계는 미인증 HTTPS로 검증했다. 운영 재개 후 감사/세션 등 자연 변화는 허용하며 전환 시에는 전체32테이블, 시험 정리 후에는 중요8테이블을 비교한 범위를 구분한다. GitHub push는 자동 승인 검토에서 명시적 외부 전송 권한 부족으로 거절됐고 운영 서버에 직접 bundle을 전달했다. GitHub 동기화는 미완료지만 운영 배포·검증은 완료다.
+
 ## UI-C/A2 최종 회귀·한계 (2026-11-28)
 
 최종 Web41시험·typecheck·Next build·변경 범위eslint/prettier 통과. 브라우저는 실제 Next/Edge + loopback 모의 API, 운영 origin override 없이 실행했다. 제품/API/DB/계정/유료Provider 외부 호출 없음.

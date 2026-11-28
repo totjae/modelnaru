@@ -2,6 +2,7 @@ import { installDesignAudit } from './design-system-audit.mjs';
 // R3 browser acceptance: built Web with loopback fixture only, no Provider calls.
 import assert from 'node:assert/strict';
 import { createServer, request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -193,14 +194,22 @@ function terminal(status) {
 const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (!url.pathname.startsWith('/api/')) {
-    if (deployedOrigin) return json(res, {}, 404);
-    const upstream = httpRequest(
+    if (deployedOrigin && !['GET', 'HEAD'].includes(req.method))
+      return json(res, {}, 405);
+    const target = new URL(deployedOrigin || `http://127.0.0.1:${nextPort}`);
+    const headers = { ...req.headers, host: target.host };
+    if (deployedOrigin) {
+      delete headers.cookie;
+      delete headers.authorization;
+      productionRequests.push({ path: url.pathname, method: req.method });
+    }
+    const upstream = (deployedOrigin ? httpsRequest : httpRequest)(
       {
-        hostname: '127.0.0.1',
-        port: nextPort,
-        path: req.url,
+        hostname: target.hostname,
+        port: target.port || 443,
+        path: url.pathname + url.search,
         method: req.method,
-        headers: { ...req.headers, host: `127.0.0.1:${nextPort}` },
+        headers,
       },
       (r) => {
         res.writeHead(r.statusCode, r.headers);
@@ -542,7 +551,9 @@ try {
     await new Promise((r) => setTimeout(r, 100));
   }
   const fixtureOrigin = `http://127.0.0.1:${await listen(server)}`;
-  const origin = deployedOrigin || fixtureOrigin;
+  // Keep SSE directly connected to the fixture; route.fetch buffers until EOF.
+  // Only page/assets are proxied from the deployed Web, with no credentials.
+  const origin = fixtureOrigin;
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
@@ -550,24 +561,11 @@ try {
   });
   if (deployedOrigin) {
     await context.route('**/*', async (route) => {
-      const request = route.request(),
-        url = new URL(request.url());
-      if (url.origin !== deployedOrigin) {
+      const url = new URL(route.request().url());
+      if (url.origin !== fixtureOrigin) {
         external.push(url.origin);
         return route.abort();
       }
-      if (url.pathname.startsWith('/api/')) {
-        const response = await route.fetch({
-          url: fixtureOrigin + url.pathname + url.search,
-          maxRedirects: 0,
-        });
-        return route.fulfill({ response });
-      }
-      assert(
-        ['GET', 'HEAD'].includes(request.method()),
-        'Production writes are forbidden',
-      );
-      productionRequests.push({ path: url.pathname, method: request.method() });
       return route.continue();
     });
   }
@@ -1656,7 +1654,8 @@ try {
         productionApiRequests: productionRequests.filter((r) =>
           r.path.startsWith('/api/'),
         ).length,
-        webOrigin: origin,
+        webOrigin: deployedOrigin || origin,
+        browserOrigin: origin,
         productionRequests,
         starts,
         previewCalls,

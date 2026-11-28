@@ -1,14 +1,16 @@
 # ModelNaru 새 버전 실행 계획
 
-## UI-CD 운영 배포 계약 (2026-11-28, 승인·진행 중)
+## UI-CD 운영 배포 계약 (2026-11-28, 배포·검증 완료)
 
 사용자가 기존 데이터/설정 보존·사전 백업·사후 정상 동작 검증을 포함한 운영 배포를 승인했다. 서버 read-only 사전 점검: Git72cbc2b0534951b74a66281b7074c90def02b266 clean, API/Web/PostgreSQL/Gateway4 healthy, 여유108GiB. 메인이 직접 배포하며 기존 미커밋 UI-C/A2 제품/문서 전부를 보존한다.
 
 허용: scripts/deploy-ui-c.py(기존 deploy-ui/backup helper 재사용), scripts/ui-c-deployment-browser.mjs(임시 사용자 실제UI), apps/web/test/r3-browser.mjs 및 comparison-browser.mjs의 기존N11 방식 운영Web+모의API 선택 지원, README/DEPLOYMENT_RUNBOOK/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/HANDOFF/TEST_PLAN 배포 기록. 제품 코드/API/DB/migration/패키지·lockfile/인증/배포환경은 변경하지 않는다.
 
-순서: 로컬 검사/제품 commit·push → tracked source만 /tmp/modelnaru-ui-deploy-c-20261128/release에 전송 → 제한 Linux Web build(운영계속) → 작업유휴 확인/maintenance lock/앱중지 → 사전백업 checksum·격리복구 → 기존32테이블 전체행·config/secrets/runtime·첨부 hash 확인 → Git ff-only/Web만 no-deps 교체/API·Gateway 원래컨테이너 재개 → HTTPS/health·실제API 무료fixture+실제UI·운영Web 모의API UI검사 → 원래데이터/컨테이너/28migration 재대조 → 임시자원정리/기록 commit·서버동기화. 각 gate 성공 후 다음 단계로 진행한다.
+실행 순서: 로컬 검사/제품 commit → tracked source와 Git bundle만 /tmp/modelnaru-ui-deploy-c-20261128/release에 전송 → 제한 Linux Web build(운영계속) → 작업유휴 확인/maintenance lock/앱중지 → 사전백업 checksum·격리복구 → 기존32테이블 전체행·config/secrets/runtime·첨부 hash 확인 → Git ff-only/Web만 no-deps 교체/API·Gateway 원래컨테이너 재개 → HTTPS/health·실제API 무료fixture+실제UI·운영Web 모의API UI검사 → 원래데이터/컨테이너/28migration 재대조 → 임시자원정리/기록 commit·서버동기화. 각 gate 성공 후 다음 단계로 진행했다. 당초 push는 자동 승인 검토에서 GitHub에 대한 비공개 소스 전송 권한 부족으로 거절되어 재시도하지 않았고, 승인된 운영 서버에 직접 bundle을 전달했다.
 
 서버 private state는 tmp/ui-c-deploy-20261128/state.json, rollback Web tag는 modelnaru-ui-c-rollback-web:20261128. 백업·복구/보존 불일치나 health 실패 시 전환을 중단하며 Web 전환 실패는 기존image를 복구하고 상태를 기록한다. 임시 smoke 사용자·Provider·대화만 생성/삭제하고 실제 계정·설정·키를 변경하거나 유료Provider를 호출하지 않는다. 검증용 자격증명은 private 임시파일/메모리만 사용하고 결과에 출력하지 않는다. 서버code 전송은 이 배포 승인에 포함되며 실제 데이터/설정은 서버 밖으로 옮기지 않는다. 사후 source/image와검증/잔여한계는 TEST_PLAN에 기록한다.
+
+결과: Web 제품b516bea38f9220675abb980eb995617e99127215 배포·최종 verify 통과. 백업/보존·276캡처/275디자인 상태의 실제 증거와 R3 스트리밍 검사 도구 보완은 TEST_PLAN UI-CD를 따른다. 제품 이후 변경은 허용된 시험 도구와 기록 문서뿐이며 기록 commit을 서버에 ff-only로 연결한다. 신규 제품 변경·재빌드 없이 전송 폴더/임시 시험 자원 정리 완료. 미완료 외부 작업은 GitHub 동기화이며 별도 전송 승인 전 자동 push하지 않는다.
 
 ## UI-C/A2 실행 승인 (2026-11-28, 전체 구현·로컬 검증 완료)
 

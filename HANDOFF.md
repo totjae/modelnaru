@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-CD 운영 배포·검증 완료 (2026-11-28)
+
+운영 Web은 UI-C/A2 제품b516bea38f9220675abb980eb995617e99127215, API는 기존850263c다. 사용자 요청대로 사전 백업·격리 복구→Web만 교체→실제 API/UI 및 배포 Web 회귀→데이터/설정 재대조→임시 자원 정리를 순차 완료했다. 새 제품 변경은 없다. 현재 상태는 IMPLEMENTATION_STATUS UI-CD, 근거/한계는 TEST_PLAN UI-CD, 실행·복구 기록은 DEPLOYMENT_RUNBOOK UI-CD, 작업 범위는 IMPLEMENTATION_PLAN UI-CD를 읽는다.
+
+서버 tmp/ui-c-deploy-20261128/state.json·검증 JSON, backup-20261128T140012Z-136efcf2, modelnaru-ui-c-rollback-web:20261128을 보존한다. /tmp/modelnaru-ui-deploy-c-20261128 전송 폴더·builder/restore/smoke 및 시험 계정/Provider/대화·임시 자격증명은 정리했다. scripts/deploy-ui-c.py는 baseline72cbc2b 전용 one-off이며 정리된 source 경로와 state를 전제로 하므로 재실행하지 않는다.
+
+GitHub push는 자동 승인 검토에서 비공개 소스의 GitHub 전송에 대한 명시적 권한 부족으로 거절됐다. 로컬 origin/codex/refactor-v2는674dfaf에 머물고 서버는 승인된 직접 bundle/ff-only로 업데이트했다. 제품 이후 기록 commit은 R3 시험 프록시 보완과 문서만 포함하며 운영 Web 이미지는b516bea로 유지한다. 원격이 뒤처졌다고 로컬/서버 이력을 reset하거나 무단 push하지 않는다. 다음 작업은 사용자 운영 피드백 처리이며 GitHub 동기화는 별도 명시 승인 시에만 수행한다. 아래 미커밋/미배포 문구는 이전 기록이다.
+
 ## 최신 UI-C/A2 구현·로컬 검증 완료 (2026-11-28)
 
 사용자 승인한 세 작성창 개선과 관리자 개선5건을 C1~C5→A1~A5 순차 gate로 모두 완료했다. 먼저 COMPOSER_UX_SPEC 현행 계약, WEB_UI_SPEC UI-A2, IMPLEMENTATION_STATUS/TEST_PLAN 최신 절을 읽는다. 비교는 작성 모드, 추론/템플릿은 인라인이다. 관리자 미저장 보호·오류 의미·로그인필드 연결·공통확인·모델필터초기화도 구현했다.

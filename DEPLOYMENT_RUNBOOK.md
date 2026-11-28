@@ -1,14 +1,38 @@
 # ModelNaru 배포 실행서
 
-## UI-CD 운영 배포 계약 (2026-11-28, 승인·진행 중)
+## UI-CD 운영 배포 완료 (2026-11-28)
 
-사용자가 기존 데이터/설정 보존·사전 백업·사후 정상 동작 검증을 포함한 운영 배포를 승인했다. 서버 read-only 사전 점검: Git72cbc2b0534951b74a66281b7074c90def02b266 clean, API/Web/PostgreSQL/Gateway4 healthy, 여유108GiB. 메인이 직접 배포하며 기존 미커밋 UI-C/A2 제품/문서 전부를 보존한다.
+Web 제품b516bea38f9220675abb980eb995617e99127215를 배포·검증했다. 작업 범위와 중단/보존 계약은 IMPLEMENTATION_PLAN UI-CD, 시험 결과와 한계는 TEST_PLAN UI-CD를 따른다. 기존 API850263c·DB28migration·데이터·설정·키·첨부를 유지했으며 일반 설치/운영 명령 변경은 없다.
 
-허용: scripts/deploy-ui-c.py(기존 deploy-ui/backup helper 재사용), scripts/ui-c-deployment-browser.mjs(임시 사용자 실제UI), apps/web/test/r3-browser.mjs 및 comparison-browser.mjs의 기존N11 방식 운영Web+모의API 선택 지원, README/DEPLOYMENT_RUNBOOK/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/HANDOFF/TEST_PLAN 배포 기록. 제품 코드/API/DB/migration/패키지·lockfile/인증/배포환경은 변경하지 않는다.
+사전 백업은 `data/backups/backup-20261128T140012Z-136efcf2`다. checksum·33테이블 격리복구/credential·첨부6 검증을 통과했다. private 증거는 `tmp/ui-c-deploy-20261128/`, 이전 Web은 `modelnaru-ui-c-rollback-web:20261128`, 새 Web은 `modelnaru-ui-c-web:b516bea38f92` 태그로 보존한다. 현재 실행 태그는 `modelnaru-git-web`이다. 백업·증거에 실제 비밀값이 포함될 수 있으므로 서버 밖으로 복사하거나 전체 내용을 출력하지 않는다.
 
-순서: 로컬 검사/제품 commit·push → tracked source만 /tmp/modelnaru-ui-deploy-c-20261128/release에 전송 → 제한 Linux Web build(운영계속) → 작업유휴 확인/maintenance lock/앱중지 → 사전백업 checksum·격리복구 → 기존32테이블 전체행·config/secrets/runtime·첨부 hash 확인 → Git ff-only/Web만 no-deps 교체/API·Gateway 원래컨테이너 재개 → HTTPS/health·실제API 무료fixture+실제UI·운영Web 모의API UI검사 → 원래데이터/컨테이너/28migration 재대조 → 임시자원정리/기록 commit·서버동기화. 각 gate 성공 후 다음 단계로 진행한다.
+아래는 **완료한 one-off 실행 기록**이며 그대로 재실행하는 명령이 아니다. 서버 baseline72cbc2b clean/4서비스healthy·전송 파일 hash·로컬 검사 통과를 먼저 확인했다. GitHub push는 자동 승인 검토에서 비공개 소스의 GitHub 전송에 대한 명시적 권한 부족으로 거절되어 재시도하지 않았다. tracked source tar와 해당 baseline 이후 Git bundle만 승인된 서버 `/tmp/modelnaru-ui-deploy-c-20261128/`에 직접 전송하고, release 하위에 압축을 풀었다. 실제 설정/키/데이터는 전송하지 않았다.
 
-서버 private state는 tmp/ui-c-deploy-20261128/state.json, rollback Web tag는 modelnaru-ui-c-rollback-web:20261128. 백업·복구/보존 불일치나 health 실패 시 전환을 중단하며 Web 전환 실패는 기존image를 복구하고 상태를 기록한다. 임시 smoke 사용자·Provider·대화만 생성/삭제하고 실제 계정·설정·키를 변경하거나 유료Provider를 호출하지 않는다. 검증용 자격증명은 private 임시파일/메모리만 사용하고 결과에 출력하지 않는다. 서버code 전송은 이 배포 승인에 포함되며 실제 데이터/설정은 서버 밖으로 옮기지 않는다. 사후 source/image와검증/잔여한계는 TEST_PLAN에 기록한다.
+서버에서 다음 각 명령의 성공을 확인한 뒤 다음 gate로 진행했다. `deploy`는 작업 유휴 확인→maintenance lock/앱 중지→사전 백업·격리복구/전체행 검증→Git ff-only→Web만 no-deps 교체→원래 API/Gateway 재개를 수행한다. `smoke`는 실제 브라우저 결과를 최대600초 기다리므로 실행 중 로컬에서 아래 브라우저 명령을 실행해야 한다.
+
+```bash
+cd /home/totquf4171/modelnaru-git
+python3 /tmp/modelnaru-ui-deploy-c-20261128/release/scripts/deploy-ui-c.py build b516bea38f9220675abb980eb995617e99127215
+python3 /tmp/modelnaru-ui-deploy-c-20261128/release/scripts/deploy-ui-c.py deploy b516bea38f9220675abb980eb995617e99127215
+python3 /tmp/modelnaru-ui-deploy-c-20261128/release/scripts/deploy-ui-c.py smoke b516bea38f9220675abb980eb995617e99127215
+```
+
+로컬 실행 위치는 저장소 루트 `C:\Users\Jae\Documents\APIchat`. Node/pnpm 및 설치된 Playwright/Edge, SSH alias 접속이 사전 조건이다. `MODELNARU_BROWSER_MODULE`은 이미 설치된 Playwright index.mjs의 절대경로다. 실제 사용자 UI는 smoke의 private fixture 준비 후, 모의 API 회귀는 배포 gate 완료 후 실행했다.
+
+```powershell
+$env:MODELNARU_BROWSER_MODULE='C:/Users/Jae/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'
+node scripts/ui-c-deployment-browser.mjs
+$env:MODELNARU_WEB_ORIGIN='https://chat.mihoservice.xyz'
+pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs
+node apps/web/test/r3-browser.mjs
+node apps/web/test/comparison-browser.mjs
+```
+
+비밀값 없는 result/design-audit JSON 및 공개 HTTPS6조건 결과를 private 증거 폴더에 전송한 다음 서버에서 `python3 /tmp/modelnaru-ui-deploy-c-20261128/release/scripts/deploy-ui-c.py verify b516bea38f9220675abb980eb995617e99127215`를 실행해 통과했다. 실제16캡처와 fixture260캡처, 총275디자인 상태 위반0. 실제 임시 fixture 정리 후 중요8테이블/파일·컨테이너·migration 재대조 및4서비스health를 확인했다. R3의 SSE 프록시 보완과 증거 파일명은 TEST_PLAN UI-CD에 기록했다.
+
+검증 후 위 `/tmp` 전송 폴더를 절대경로 확인 후 제거했고 builder/복구/smoke container 및 임시 자격증명도 정리했다. 제품 이후 시험 도구/문서의 기록 commit은 별도 bundle로 서버에 ff-only 연결하며 실행 Web 이미지는 변경하지 않는다. GitHub 원격 브랜치는 미동기화다. 다음 배포에는 새 baseline/전송 경로/상태 파일로 계약을 다시 작성하며 이번 도구를 재실행하지 않는다.
+
+이 백업의 사후 재검증은 기존 명령으로 가능하다. 서버 저장소 루트에서 서비스 설정을 읽을 권한과 Docker 사용 권한으로 `./bin/modelnaru backup-verify backup-20261128T140012Z-136efcf2` 또는 `./bin/modelnaru restore-check backup-20261128T140012Z-136efcf2`를 실행한다. restore-check는 별도 DB를 사용하며 운영 DB를 덮어쓰지 않는다. 이번 배포에서 데이터 복원은 필요하지 않았다. 이후 Web 복귀가 필요하면 현재 데이터와 설정을 보존한 상태로 이전 Web tag를 실행 태그에 연결하여 Web만 교체하는 새 작업으로 처리하고, DB를 사전 백업으로 자동 되돌리지 않는다.
 
 ## UI-L3D 운영 반영·검증 완료 (2026-11-27)
 
