@@ -1,5 +1,38 @@
 # ModelNaru 배포 실행서
 
+## UI-HD Web 운영 배포 완료 (2026-11-30)
+
+Web 제품92581ad76f0b205cc5ad331cc1868b6b25a408ea 반영, API c978f24 image/container 유지. 범위/순서는 IMPLEMENTATION_PLAN UI-HD, 증거/한계는 TEST_PLAN UI-HD를 따른다. 기존 데이터/계정/설정/키/첨부·28migration을 보존했으며 일반 설치·운영 명령 변경은 없다.
+
+서버 mihoservice_server의 /home/totquf4171/modelnaru-git. 백업 data/backups/backup-20261129T152420Z-6ae9d69c, private 증거 tmp/ui-h-deploy-20261130, 새 image modelnaru-ui-h-web:92581ad76f0b, rollback modelnaru-ui-h-rollback-web:20261130, 실행 태그 modelnaru-git-web. 백업·rollback·검증 기록은 보존했고 전송 /tmp/modelnaru-ui-deploy-h-20261130 및 시험 자격증명/임시 container는 정리했다.
+
+아래는 완료한 one-off 실행 기록이다. baseline6cbf2c7 clean/유휴·4서비스healthy, SSH/Docker 권한, tracked source/bundle hash 일치가 선행 조건이었다. 서버 저장소에서 build→deploy→smoke를 각각 성공 조건에 따라 실행했다. deploy는 새 백업·격리복구/전환 전32테이블·보호파일/첨부 보존을 통과한 뒤 Web만 교체한다.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-h-20261130/release/scripts/deploy-ui-h.py build 92581ad76f0b205cc5ad331cc1868b6b25a408ea
+python3 /tmp/modelnaru-ui-deploy-h-20261130/release/scripts/deploy-ui-h.py deploy 92581ad76f0b205cc5ad331cc1868b6b25a408ea
+python3 /tmp/modelnaru-ui-deploy-h-20261130/release/scripts/deploy-ui-h.py smoke 92581ad76f0b205cc5ad331cc1868b6b25a408ea
+```
+
+smoke가 준비한 private 임시 계정으로 로컬 저장소에서 실제 UI를 확인했다. 설치된 Node/Playwright Edge·SSH가 필요하며 실제 자격증명은 프로세스 메모리에만 읽고 출력하지 않는다. smoke 성공 뒤 배포 Web 자산과 모의API의 회귀를 실행했다.
+
+```powershell
+$env:MODELNARU_BROWSER_MODULE='C:/Users/Jae/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright/index.mjs'
+node scripts/ui-h-deployment-browser.mjs
+$env:MODELNARU_WEB_ORIGIN='https://chat.mihoservice.xyz'
+node apps/web/test/r3-browser.mjs
+node apps/web/test/comparison-browser.mjs
+pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs
+```
+
+실제 UI32/배포 자산303상태 및 공개HTTPS 결과를 서버 증거 폴더에 저장한 뒤 아래 최종 검사를 실행했다. 중요8테이블·보호파일/첨부·API/DB container·28migration·image·4서비스·내부TLS 대조 통과. API/Web 로그에도 미처리·치명·framework 예외0이다.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-h-20261130/release/scripts/deploy-ui-h.py verify 92581ad76f0b205cc5ad331cc1868b6b25a408ea
+```
+
+제품 이후 기록만 직접 bundle/ff-only로 동기화한다. GitHub push 없음. source/fixture가 정리됐으므로 위 helper를 그대로 재실행하지 않는다. 새 배포에는 새 baseline·백업/보존/검증 계약을 만든다. 복구가 필요하면 private state의 이전 Web image와 rollback 태그를 대조해 Web만 no-deps로 되돌리고 health/HTTPS를 검증한다. API/DB는 그대로 유지하며 운영 DB를 백업으로 덮어쓰지 않는다.
+
 ## UI-C4D Web 운영 배포 완료 (2026-11-29)
 
 Web `8cf035dc4215044fb3c72c45704b598a8a2cbc2e` 반영, API c978f24 image/container 유지. 범위·gate는 IMPLEMENTATION_PLAN UI-C4D, 결과/한계는 TEST_PLAN UI-C4D를 따른다. 기존 데이터/계정/세션/설정/키/첨부/28migration을 보존했다. 일반 설치/운영 명령은 변경하지 않았다.

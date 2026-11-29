@@ -1,5 +1,13 @@
 # 구현 진행 현황
 
+## UI-HD 운영 배포·검증 완료 (2026-11-30)
+
+Web 제품92581ad76f0b205cc5ad331cc1868b6b25a408ea를 운영 반영했다. 단일56px 도구줄·계정/더보기 메뉴·빈 상태줄0px·실패 안내 정리와 기존 두 줄 입력창 보존을 배포 화면에서 확인했다. API c978f24 image/container 및 DB28migration은 유지했다. UI 계약은 WEB_UI_SPEC UI-H, 작업은 IMPLEMENTATION_PLAN UI-HD, 실행/복구는 DEPLOYMENT_RUNBOOK UI-HD를 따른다.
+
+사전 backup-20261129T152420Z-6ae9d69c checksum·네트워크 없는 격리복구33테이블/credential 복호화/ready 첨부6 통과. 전환 전32테이블 전체행·사후 중요8테이블·보호파일6/첨부6 hash/API·DB container/28migration 일치. 실제 API mock5/유료0, 실제UI32+배포Web 모의API303=335디자인 상태 위반0/pageerror0·외부 요청0. 공개HTTPS6/내부TLS6·4서비스healthy, API116/Web4로그에 미처리·치명·framework 예외0. 임시 사용자/Provider·자격증명·source·시험 container 정리 및 백업/rollback/증거 보존을 완료했다.
+
+제품 이후 문서는 직접 bundle/ff-only로 서버에 기록하며 추가 image 교체는 없다. GitHub 전송 제한은 유지한다. 상세 증거/실기기·실제 TOTP/외부 Provider 한계는 TEST_PLAN UI-HD. 아래 UI-H 로컬 미반영 표현은 배포 전 이력이다.
+
 ## UI-H 대화 중심 화면 완료 (2026-11-29, 로컬 검증·운영 미반영)
 
 승인된 수정 시안대로 사용자/게스트 중복 헤더를 제거하고56px 대화 도구줄로 통합했다. 브랜드/계정 메뉴는 사이드바, 내보내기/계정 기능은 상단 더보기에서 접근한다. 기존 두 줄 입력창·모델/추론/템플릿400px/모바일12px·비교 설정 및 저장/초안은 유지했다. 빈 상태줄은0px, 실제 진행 안내는 유지하며 실패/중지 안내를 재생성과 묶고 부분본문·실제 출처·분기를 보존했다. 원장은 WEB_UI_SPEC UI-H, 수행 계약은 IMPLEMENTATION_PLAN UI-H다.

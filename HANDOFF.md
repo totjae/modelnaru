@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-HD 운영 배포·검증 완료 (2026-11-30)
+
+사용자 승인으로 UI-H를 Web92581ad76f0b205cc5ad331cc1868b6b25a408ea에 운영 반영했다. API c978f24 image/container 유지. 새 상단/계정 메뉴·기존 두 줄 입력창·빈 상태줄/실패 안내 계약은 WEB_UI_SPEC UI-H, 현재 원장은 IMPLEMENTATION_STATUS UI-HD, 순서/범위는 IMPLEMENTATION_PLAN UI-HD, 결과/한계는 TEST_PLAN UI-HD, 실행/복구는 DEPLOYMENT_RUNBOOK UI-HD를 읽는다.
+
+새 backup-20261129T152420Z-6ae9d69c/격리복구33테이블·credential·첨부6, 전환 전32테이블 전체행 및 사후 중요8테이블·보호파일6/첨부6/API·DB container/28migration 보존 통과. 실제API mock5/유료0·실제UI32+배포자산303상태·HTTP/TLS/4서비스healthy 통과. 임시 source·fixture/자격증명·container 정리, 백업·rollback modelnaru-ui-h-rollback-web:20261130·서버 tmp/ui-h-deploy-20261130 증거 보존. 제품 이후 문서만 직접 bundle/ff-only로 동기화한다.
+
+다음은 사용자 운영 피드백이며 자동 재배포/실DB 복원/유료 Provider 재현은 하지 않는다. deploy-ui-h.py는 baseline6cbf2c7와 정리된 source를 전제로 한 one-off 기록이므로 재실행하지 않는다. GitHub 전송 제한과 외부 Gateway 하위 원인 미확정은 유지한다. 브라우저 수동 제어 대기 없음. 아래 ‘최신’/미커밋/미반영 문구는 당시 이력이다.
+
 ## 최신 UI-H 로컬 구현·검증 완료 (2026-11-29)
 
 사용자가 대화 높이를 확보하는 수정 시안을 승인했으며 한 줄 입력창은 제외했다. 기존 두 줄 입력창을 유지한 채 상단 통합→빈 상태줄 제거→실패 안내 정리를 단계별 검증 후 완료했다. 첫 작업 계약은 IMPLEMENTATION_PLAN UI-H, 화면 계약은 WEB_UI_SPEC UI-H, 현황 원장은 IMPLEMENTATION_STATUS UI-H, 증거/한계는 TEST_PLAN UI-H를 읽는다. 기존 COMPOSER_UX_SPEC C4 계약은 유지한다.

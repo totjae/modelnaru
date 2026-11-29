@@ -1,5 +1,22 @@
 # ModelNaru 시험 계획·결과
 
+## UI-HD 운영 배포 검증 (2026-11-30 완료)
+
+사용자 배포 승인 및 IMPLEMENTATION_PLAN UI-HD 계약에 따라 단계별 검증 후 진행했다. 서버 baseline6cbf2c7 clean/4서비스healthy/여유106GiB 확인, 로컬 UI-H16파일을 보존하고 제품92581ad76f0b205cc5ad331cc1868b6b25a408ea로 확정했다. API c978f24는 유지하며 Web만 교체했다. 제품·DB·의존성 추가 변경 없음.
+
+- helper Python AST/JS 구문·Prettier·ESLint/diff 및 이전 로컬359상태 감사 증거 확인. 새 scripts JS의 직접 ESLint 실행은 기존 설정의 type 정보 오류가 나서 기존 배포 JS와 동일한 규칙을 `--stdin --stdin-filename scripts/ui-deployment-browser.mjs`로 적용했다. 감사 JSON 읽기는 Windows 기본 cp949 오류 후 UTF-8 명시로 확인했다. 전역 설정/의존성/검증 기준 변경 없이 해결했고 제품 결함은 없었다.
+- tracked source408항목에 runtime 설정/키/데이터 없음 확인, tar/bundle SHA256 대조 통과. 제한 Linux buildx Web build(메모리3GiB/1.5CPU) 중 기존 서비스healthy·보호파일 유지. migration28개 의미 동일 확인 후 기존 byte를 source에 적용해 체크섬 호환 보존.
+- 유휴/maintenance lock/앱정지 후 backup-20261129T152420Z-6ae9d69c 생성·checksum 검증. network none 격리 PostgreSQL 복구33테이블/credential 복호화/ready 첨부6 확인. 전환 전32테이블 전체행·보호파일6·첨부6 일치 후 ff-only 및 Web no-deps 교체. 원래 API/Gateway 재개·4서비스healthy. 실제 DB에 migration/복원/초기화 없음.
+- 실제 HTTPS/API 임시 사용자·모의 Provider: 로그인/보안 cookie·401, 생성/재생성/비교/출처/검색/내보내기/사용자 메시지 수정·삭제, 직접 effort/출력 token 필드 wire·잘못된 입력400·저장 기본값 보존 통과. mock5/유료0. 브라우저 후 fixture 사용자/Provider/관련 시험 행·자격증명 제거, 감사 로그 보존.
+- 실제 운영 UI32캡처/32디자인 상태: 두 테마·320/1440 및1024 설정/비교, 헤더 top0/56px·textarea56px·빈 status0px, 계정/더보기 테마 공유·메뉴 bounds·Escape 복귀·내보내기 dialog·로그아웃/재로그인 확인. 복사·편집 취소·모델 필터/초기화·추론 문자열·설정 저장/재읽기/원복·비교 작성/상세·템플릿400px/우측·재생성 확인 오른쪽 정렬도 통과. pageerror0/external0.
+- 배포 Web 자산+loopback 모의API: R3 92/비교20/N11 192캡처, 디자인303상태 위반0(별도 locator 캡처1개 제외). 새 계정/게스트 접근과 관리자 TOTP 단계·역할 격리·CRUD, 실패/취소 부분답변·실제 출처·분기 탐색,320×420 메뉴/오류·세 선택창400px/모바일12px·템플릿 장문 접힘/버튼 유지 등 기존 인수 통과. fixture의 운영API요청0·pageerror0/external0. 데스크톱 실제 운영 화면도 육안 확인했다.
+- 최종 공개HTTPS/내부TLS 각6조건: /·/admin/login·live/ready200, 보호API2개401. 중요8테이블(사용자/Provider/모델/대화/분기/메시지/첨부/템플릿), 보호파일/첨부 hash, API image/container·DB container·28migration 동일, 실행 Web image 일치/4서비스healthy. Web 재기동 이후 API116/Web4로그에 미처리·치명·framework 예외0.
+- verified 상태 확인 후 이번 전송 경로의 realpath/비symlink를 확인해 /tmp/modelnaru-ui-deploy-h-20261130만 제거했다. 임시 browser-fixture·build/restore/smoke container 없음. 백업/rollback/검증 증거 보존. 제품 이후 기록만 서버에 직접 bundle/ff-only로 동기화한다.
+
+실행 명령과 경로는 DEPLOYMENT_RUNBOOK UI-HD. 서버 private 증거 tmp/ui-h-deploy-20261130의 state.json/build-web.log/browser-result.json/real-ui-design-audit.json/{r3,comparison,n11}-{result,design-audit}.json/public-http.json/log-check.json. 로컬 ignored 증거는 tmp/ui-h-deployment-browser, tmp/r3-browser-deployed, tmp/comparison-browser-deployed, tmp/ui-feedback/n11-deployed, tmp/ui-h-release-20261130. 실제 자격증명은 결과 문서에 기록하지 않았다.
+
+범위/한계: 실기기 Safari/Android 가상 키보드·보조기술/실제 관리자 인증 앱 TOTP/실키 Provider는 이번에 직접 시험하지 않았다. N11의 관리자/게스트는 배포 자산에 모의API를 연결한 회귀이며 실제 운영 사용자는 임시 계정으로 검증했다. 과거 LLMGateway 하위 오류 원인 해결을 의미하지 않는다. 추가 요구사항 미결정 없음. 다음은 사용자 운영 피드백이며 자동 재배포·DB 복원·유료 재현은 하지 않는다.
+
 ## UI-H 대화 중심 화면 검증 (2026-11-29, 로컬 완료)
 
 대상은 baseline6cbf2c7 이후 로컬 Web 변경이다. 승인된 수정 시안에서 기존 두 줄 입력창을 유지한다. 계약은 WEB_UI_SPEC UI-H, 작업 순서·허용 파일은 IMPLEMENTATION_PLAN UI-H다. 메인이 다음 단계 전에 선행 검증을 완료했다. 모든 브라우저 검사는 기존 headless Edge/실제 Next production build와 loopback fixture API를 사용했으며 운영 서버/실DB/실Provider에는 접근하지 않았다.
