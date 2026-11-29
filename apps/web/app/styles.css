@@ -3872,9 +3872,9 @@ summary:focus-visible,
 }
 .chat-toolbar {
   flex: 0 0 auto;
-  min-height: 64px;
+  min-height: 56px;
   gap: 8px;
-  padding: 8px 20px;
+  padding: 0 12px;
   background: var(--background);
   border-bottom: 1px solid var(--line);
 }
@@ -3895,7 +3895,7 @@ summary:focus-visible,
 .chat-main .chat-toast {
   position: absolute;
   z-index: 25;
-  top: 72px;
+  top: 64px;
   right: 12px;
   width: max-content;
   max-width: min(360px, calc(100% - 24px));
@@ -4051,6 +4051,11 @@ summary:focus-visible,
   color: var(--muted);
   font-size: 12px;
   text-align: center;
+}
+.job-status:empty {
+  height: 0;
+  min-height: 0;
+  padding: 0;
 }
 .unknown-start {
   margin: 4px 16px;
@@ -4406,8 +4411,8 @@ dialog::backdrop {
     display: inline-flex !important;
   }
   .chat-toolbar {
-    padding: 4px 10px;
-    min-height: 54px;
+    padding: 0 12px;
+    min-height: 56px;
   }
   .chat-toolbar-context span {
     display: none;
@@ -6921,4 +6926,149 @@ textarea {
   .comparison-composer {
     min-height: 168px;
   }
+}
+
+/* UI-H: one conversation header; account actions stay in the workspace. */
+.chat-sidebar {
+  padding-top: 6px;
+  gap: 8px;
+}
+.chat-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  flex-shrink: 0;
+  font-size: 15px;
+}
+.chat-toolbar > .panel-toggle {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.workspace-menu {
+  position: relative;
+  flex-shrink: 0;
+  min-width: 0;
+}
+.workspace-menu > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  list-style: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.workspace-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.workspace-menu > summary:hover,
+.workspace-menu[open] > summary {
+  background: var(--surface-strong);
+  color: var(--text);
+}
+.workspace-menu-panel {
+  position: absolute;
+  z-index: 45;
+  top: calc(100% + 4px);
+  right: 0;
+  display: grid;
+  gap: 8px;
+  width: min(280px, calc(100vw - 24px));
+  max-height: calc(var(--chat-viewport, 100dvh) - 80px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 4px 16px #0002;
+}
+.workspace-menu-panel > button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.workspace-menu-panel .theme-control-inline {
+  position: static;
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.workspace-menu-identity {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.workspace-account-menu {
+  width: 100%;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.workspace-account-menu > summary {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 8px;
+  color: var(--text);
+}
+.workspace-account-menu .workspace-menu-panel {
+  width: 100%;
+  top: auto;
+  bottom: calc(100% + 4px);
+  max-height: calc(var(--chat-viewport, 100dvh) - 100px);
+}
+.workspace-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  font-size: 14px;
+}
+.workspace-account-label {
+  display: grid;
+  min-width: 0;
+}
+.workspace-account-label strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.workspace-account-label small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.message-feedback {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.message-feedback:empty {
+  display: none;
+}
+.message-feedback > .message-actions {
+  margin-left: auto;
+}
+.message-feedback-error {
+  margin-top: 8px;
+}
+.message-feedback-error > .message-state {
+  flex: 1 1 160px;
+  margin: 0;
+}
+.message-feedback-error > .message-actions {
+  margin-top: 0;
 }

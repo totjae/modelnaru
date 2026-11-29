@@ -1,5 +1,33 @@
 # ModelNaru 시험 계획·결과
 
+## UI-H 대화 중심 화면 검증 (2026-11-29, 로컬 완료)
+
+대상은 baseline6cbf2c7 이후 로컬 Web 변경이다. 승인된 수정 시안에서 기존 두 줄 입력창을 유지한다. 계약은 WEB_UI_SPEC UI-H, 작업 순서·허용 파일은 IMPLEMENTATION_PLAN UI-H다. 메인이 다음 단계 전에 선행 검증을 완료했다. 모든 브라우저 검사는 기존 headless Edge/실제 Next production build와 loopback fixture API를 사용했으며 운영 서버/실DB/실Provider에는 접근하지 않았다.
+
+| 단계 | 수행 및 결과 |
+| --- | --- |
+| 1. 상단 통합·메뉴 | 타입/build·R3 77캡처/디자인77상태 통과 후 단계2 착수. 계정/더보기·테마 공유·내보내기·Escape 복귀·외부 클릭 닫기 검증 |
+| 2. 빈 상태줄 | 타입/build·N10 56캡처/디자인56상태 통과 후 단계3 착수. 대기0px, 실제 제목 생성/응답 생성24px 이상, 연결 단절 후 재구독·부분 답변 복원 확인 |
+| 3. 실패 안내·전체 회귀 | Web10파일42시험, 타입/build, 변경 TSX/브라우저 JS ESLint·Prettier, diff 검사 통과. 최종 R3 92/N10 56/N11 192/비교20캡처 모두 통과 |
+
+최종 디자인 감사359상태 위반0(총360캡처 중 N11의 locator 캡처1개 제외). pageerror/외부요청/운영API요청0. R3 생성2/템플릿 preview6·apply2, N10 생성3/취소1/구독6, 비교 시작2, N11 542 HTTP 요청을 확인했다. 마지막 시각 검토에서 더보기 아이콘의 점을 원형 path로 명확히 보완하고 build·범위 lint/형식·R3 전체를 재검증했다. 기존 관리자/게스트 회귀의 다른 제품 로직은 추가로 변경하지 않았다.
+
+추가 인수 항목:
+
+- light/dark 및320/390/767/768/1023/1024/1440px: 도구줄 top0/높이56px, 비어 있는 textarea56px,44px 클릭영역, 기존400px 선택창/모바일12px 여백과 비교 상세 배치 유지. 새 헤더에 중복 모델명이 없고 모델 선택은 작성창에서 그대로 동작한다.
+- 계정 메뉴의 테마 변경→Escape 포커스 복귀→다른 메뉴 재진입 시 현재 테마 반영. 더보기의 내보내기 dialog→Escape→내보내기 버튼 복귀→Escape→더보기 summary 복귀. 외부 클릭 닫기 및 모바일 목록/돌아가기 확인.320×420에서도 상단/계정 메뉴 경계가 viewport 안이며 내부 스크롤을 지원한다.
+- 사용자 로그아웃→사용자 로그인, 게스트 로그인/재진입·관리자 URL 역할 격리·게스트 이름 표시 통과. 기존 관리자 ID/비밀번호→TOTP, 미저장 입력/오류/CRUD 흐름도 N11로 회귀 확인했다.
+- 실패 빈 답변/실패 부분 답변+실제 출처/취소 부분 답변을 두 테마·320×420/1440×900에서 검증. 내용/실제 출처/답변 분기 탐색을 보존하고 빈 출처 안내만 제거했다. 재생성 확인의 사용량 안내·취소 시 추가 시작0 유지. 완료 답변·분기 전환·복사·메시지 수정/삭제·내보내기·템플릿/추론 저장·취소 회귀 통과.
+- 실제1440×900/목록 펼침/대기 상태 측정: 도구줄0~56, 대화 본문56~750(694px), 상태줄0px, 작성창750~884(134px), textarea56px. 기존 CSS 계약의64px 공간 헤더 제거+도구줄8px 축소+빈 상태줄24px 제거로 데스크톱96px를 확보한다. 이 증분은 이전 CSS와의 비교이며 같은 화면을 이전 빌드로 재측정한 결과는 아니다. 낮은 화면에서 증가율이 달라지므로 시안의30%를 일괄 실제 측정치로 사용하지 않는다.
+
+초기 실패·보완: R3 테마 locator가 숨겨진 전역 테마와 중복되어 열린 메뉴로 범위를 한정했고 N10의 기존 직접 테마 접근도 계정 메뉴를 여는 실제 경로로 바꿨다. N11의 순수 Node 실행은 TypeScript 내부 .js import를 해석하지 못했으며 이미 설치된 tsx 로더를 쓰는 기존 실행 명령으로 해결했다. 새 의존성은 없다. ESLint가 지적한 불필요한 relatedTarget 타입 단언을 제거했다. 취소 답변의 ‘출처 정보 없음’ 검사는 UI-H의 확정 계약에 맞춰0개와 ‘중지됨’ 표시를 함께 확인하도록 변경했다. viewport 전환 직후 높이가 이전 프레임을 읽은 측정은 실제 workspace 하단이 viewport와 일치할 때까지 기다린 뒤 재측정했다. 제품 결함을 감추는 기대값 완화/skip은 없다.
+
+재현 위치는 저장소 root: `pnpm --filter @modelnaru/web test`, `pnpm --filter @modelnaru/web typecheck`, `pnpm --filter @modelnaru/web build`; 변경 TSX와 기존 R3/N10/N11 JS에 ESLint `--max-warnings=0`, 변경 제품/시험에 Prettier `--check`, `git diff --check`. 기존 Playwright index.mjs 경로를 MODELNARU_BROWSER_MODULE로 지정하고 MODELNARU_WEB_ORIGIN은 설정하지 않는다. `node apps/web/test/r3-browser.mjs`, `node apps/web/test/n10-browser.mjs`, `node apps/web/test/comparison-browser.mjs`, `pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs`. Windows Next symlink/브라우저 실행은 기존 승인된 권한을 사용했다.
+
+증거(ignored): tmp/ui-h-checks/stage1·stage2의 result/design-audit JSON, final-build.log; 최종 tmp/r3-browser·tmp/ui-feedback/n10·tmp/ui-feedback/n11·tmp/comparison-browser의 result/design-audit JSON 및 PNG. workspace-layout.json과 conversation-layout-light/dark.png는 최종 실제 제품 측정/화면이다. 데스크톱 다크·실패 모바일·낮은 모바일 계정 메뉴를 육안 확인했다. harness finally에서 브라우저/fixture/Next를 정리했다.
+
+보존/한계: API·DB·migration·패키지/lockfile·인증·운영 설정·원래 composer 높이/초안/저장 계약 변경 없음. 서버 배포/백업/실DB/실 Provider·실제 TOTP·실기기 Safari/Android 키보드 및 스크린리더 인수는 이번 로컬 UI 검증에 포함되지 않는다. 기존 데이터·설정은 운영에 접근하지 않아 그대로이며 Provider 과거 오류의 하위 원인 해결을 의미하지 않는다. 운영 Web8cf035d/API c978f24 유지. 미결정 요구사항 없음, 다음은 사용자 확인 또는 별도 배포 요청이다.
+
 ## UI-C4D 운영 배포 검증 (2026-11-29 완료)
 
 대상: Web8cf035dc4215044fb3c72c45704b598a8a2cbc2e/API 기존c978f24. 사용자 배포 승인 및 IMPLEMENTATION_PLAN UI-C4D 계약에 따라 메인이 각 gate 성공 후 진행했다. baseline82e9837 clean/4서비스healthy/여유105.5GiB/진행작업0/28migration. 초기 단순 읽기 전용 SQL은 잘못된 table 이름으로 실패했고 기존 backup.ACTIVE_SQL로 정확히 재확인했다. 제품/설정 변경이나 검증 기준 완화는 없었다.

@@ -591,6 +591,144 @@ try {
   });
   await page.goto(origin);
   await page.getByText('기존 답변입니다.', { exact: true }).waitFor();
+  assert.equal(await page.locator('.user-header').count(), 0);
+  assert.equal(await page.locator('.job-status').innerText(), '');
+  assert.equal(
+    await page
+      .locator('.job-status')
+      .evaluate((el) => el.getBoundingClientRect().height),
+    0,
+  );
+  const moreMenu = page.locator('.chat-toolbar .workspace-menu');
+  const moreTrigger = page.getByLabel('대화 더보기', { exact: true });
+  const accountTrigger = page.getByLabel('계정 메뉴', { exact: true });
+  await accountTrigger.click();
+  await page
+    .locator('.workspace-menu[open]')
+    .getByLabel('화면 테마', { exact: true })
+    .selectOption('dark');
+  await page
+    .locator('.workspace-menu[open]')
+    .getByLabel('화면 테마', { exact: true })
+    .press('Escape');
+  assert.equal(
+    await accountTrigger.evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await moreTrigger.press('Enter');
+  assert.equal(
+    await page
+      .locator('.workspace-menu[open]')
+      .getByLabel('화면 테마', { exact: true })
+      .inputValue(),
+    'dark',
+  );
+  await page
+    .locator('.workspace-menu[open]')
+    .getByLabel('화면 테마', { exact: true })
+    .selectOption('light');
+  await page.getByRole('button', { name: '내보내기', exact: true }).click();
+  const menuExport = page.getByRole('dialog', { name: '대화 내보내기' });
+  await menuExport.waitFor();
+  await menuExport.press('Escape');
+  assert.equal(
+    await page
+      .getByRole('button', { name: '내보내기', exact: true })
+      .evaluate((el) => el === document.activeElement),
+    true,
+  );
+  await page
+    .getByRole('button', { name: '내보내기', exact: true })
+    .press('Escape');
+  assert.equal(
+    await moreTrigger.evaluate((el) => el === document.activeElement),
+    true,
+  );
+  assert.equal(await moreMenu.getAttribute('open'), null);
+  await moreTrigger.click();
+  await page.locator('.composer textarea').click();
+  assert.equal(await moreMenu.getAttribute('open'), null);
+  await accountTrigger.click();
+  assert.equal(
+    await page
+      .locator('.workspace-menu[open]')
+      .getByLabel('화면 테마', { exact: true })
+      .inputValue(),
+    'light',
+  );
+  await accountTrigger.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.waitForFunction(
+    () =>
+      Math.abs(
+        document.querySelector('.chat-workspace').getBoundingClientRect()
+          .bottom - innerHeight,
+      ) <= 1,
+  );
+  const workspaceLayout = await page.evaluate(() =>
+    Object.fromEntries(
+      [
+        '.chat-toolbar',
+        '.message-list',
+        '.job-status',
+        '.composer',
+        '.composer textarea',
+      ].map((selector) => {
+        const r = document.querySelector(selector).getBoundingClientRect();
+        return [selector, { top: r.top, height: r.height, bottom: r.bottom }];
+      }),
+    ),
+  );
+  await writeFile(
+    resolve(output, 'workspace-layout.json'),
+    JSON.stringify(workspaceLayout, null, 2),
+  );
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate((value) => {
+      document.documentElement.dataset.theme = value;
+    }, theme);
+    await page.screenshot({
+      path: resolve(output, `conversation-layout-${theme}.png`),
+      fullPage: true,
+    });
+  }
+  await page.setViewportSize({ width: 320, height: 420 });
+  await moreTrigger.click();
+  assert(
+    await moreMenu.locator('.workspace-menu-panel').evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.top >= 0 &&
+        r.bottom <= innerHeight &&
+        r.left >= 11 &&
+        r.right <= innerWidth - 11
+      );
+    }),
+  );
+  await moreTrigger.press('Escape');
+  await page.getByRole('button', { name: '대화 목록', exact: true }).click();
+  await accountTrigger.click();
+  assert(
+    await page
+      .locator('.workspace-account-menu .workspace-menu-panel')
+      .evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.top >= 0 &&
+          r.bottom <= innerHeight &&
+          r.left >= 11 &&
+          r.right <= innerWidth - 11
+        );
+      }),
+  );
+  await page.screenshot({
+    path: resolve(output, 'account-menu-short-mobile.png'),
+    fullPage: true,
+  });
+  await accountTrigger.press('Escape');
+  await page
+    .getByRole('button', { name: '대화로 돌아가기', exact: true })
+    .click();
   const card = page.locator('.chat-message.assistant');
   for (const theme of ['light', 'dark']) {
     await page.evaluate((value) => {
@@ -605,6 +743,41 @@ try {
           ),
       );
       await card.waitFor({ state: 'visible' });
+      const layout = await page.evaluate(() => {
+        const header = document
+          .querySelector('.chat-toolbar')
+          .getBoundingClientRect();
+        const input = document
+          .querySelector('.composer textarea')
+          .getBoundingClientRect();
+        return { top: header.top, height: header.height, input: input.height };
+      });
+      assert.equal(layout.top, 0);
+      assert.equal(layout.height, 56);
+      assert.equal(layout.input, 56);
+      await moreTrigger.click();
+      assert(
+        await moreMenu.locator('.workspace-menu-panel').evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return (
+            r.left >= 11 &&
+            r.right <= innerWidth - 11 &&
+            r.bottom <= innerHeight
+          );
+        }),
+      );
+      assert.equal(
+        await page
+          .getByRole('button', { name: '로그아웃', exact: true })
+          .isVisible(),
+        true,
+      );
+      if ([320, 1440].includes(width))
+        await page.screenshot({
+          path: resolve(output, `workspace-menu-${theme}-${width}.png`),
+          fullPage: true,
+        });
+      await moreTrigger.press('Escape');
       assert(
         await page.locator('.chat-message').evaluateAll((nodes) =>
           nodes.every((node) => {
@@ -1530,6 +1703,13 @@ try {
     }, theme);
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 960 });
+      if (
+        (await page
+          .locator('.chat-toolbar .workspace-menu')
+          .getAttribute('open')) === null
+      ) {
+        await page.getByLabel('대화 더보기', { exact: true }).click();
+      }
       await page.getByRole('button', { name: '내보내기', exact: true }).click();
       const exportDialog = page.getByRole('dialog', { name: '대화 내보내기' });
       assert.equal(await exportDialog.getByRole('checkbox').isChecked(), false);
@@ -1547,6 +1727,13 @@ try {
         .click();
     }
   }
+  if (
+    (await page
+      .locator('.chat-toolbar .workspace-menu')
+      .getAttribute('open')) === null
+  ) {
+    await page.getByLabel('대화 더보기', { exact: true }).click();
+  }
   await page.getByRole('button', { name: '내보내기', exact: true }).click();
   let exportDialog = page.getByRole('dialog', { name: '대화 내보내기' });
   await exportDialog.getByRole('combobox').selectOption('json');
@@ -1561,6 +1748,13 @@ try {
   assert.equal(exportedDoc.messages.length, 120);
   assert.deepEqual(exportedDoc.messages[0].citations, fixtureCitations);
   assert.equal(exportedDoc.conversation.systemPrompt, undefined);
+  if (
+    (await page
+      .locator('.chat-toolbar .workspace-menu')
+      .getAttribute('open')) === null
+  ) {
+    await page.getByLabel('대화 더보기', { exact: true }).click();
+  }
   await page.getByRole('button', { name: '내보내기', exact: true }).click();
   exportDialog = page.getByRole('dialog', { name: '대화 내보내기' });
   await exportDialog.getByRole('checkbox').check();
@@ -1575,8 +1769,12 @@ try {
   );
   assert.equal(
     await page.getByText('출처 정보 없음', { exact: true }).count(),
-    1,
+    0,
   );
+  await page
+    .locator('.message-feedback-error')
+    .getByText('중지됨', { exact: true })
+    .waitFor();
   await page.getByRole('button', { name: '이전 답변', exact: true }).click();
   await page.getByRole('link', { name: '새 출처', exact: false }).waitFor();
   await page.getByRole('button', { name: '이전 답변', exact: true }).click();
@@ -1614,6 +1812,93 @@ try {
       });
     }
   }
+  const savedOriginal = structuredClone(original);
+  const startsBeforeFeedback = starts;
+  for (const state of [
+    {
+      name: 'failed-empty',
+      status: 'failed',
+      content: '',
+      citations: undefined,
+    },
+    {
+      name: 'failed-partial',
+      status: 'failed',
+      content: '보존할 부분 답변',
+      citations: fixtureCitations,
+    },
+    {
+      name: 'cancelled-partial',
+      status: 'cancelled',
+      content: '사용자가 중지한 부분 답변',
+      citations: undefined,
+    },
+  ]) {
+    Object.assign(original, {
+      status: state.status,
+      content: state.content,
+      citations: state.citations,
+      errorCode:
+        state.status === 'failed'
+          ? 'CHAT_PROVIDER_UPSTREAM_ERROR'
+          : 'CHAT_CANCELLED',
+    });
+    await page.reload();
+    const feedback = page.locator(
+      '.chat-message.assistant .message-feedback-error',
+    );
+    await feedback.waitFor();
+    assert.equal(await page.locator('.citation-empty').count(), 0);
+    if (state.content)
+      await page.getByText(state.content, { exact: true }).waitFor();
+    if (state.citations)
+      await page
+        .getByRole('link', { name: '한글 출처', exact: false })
+        .waitFor();
+    assert.equal(await feedback.locator('.response-navigation').count(), 1);
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((t) => {
+        document.documentElement.dataset.theme = t;
+      }, theme);
+      for (const width of [320, 1440]) {
+        await page.setViewportSize({
+          width,
+          height: width === 320 ? 420 : 900,
+        });
+        await feedback.scrollIntoViewIfNeeded();
+        assert(
+          await feedback.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return (
+              r.left >= 11 &&
+              r.right <= innerWidth - 11 &&
+              [...el.children].every((child) => {
+                const c = child.getBoundingClientRect();
+                return c.left >= r.left - 1 && c.right <= r.right + 1;
+              })
+            );
+          }),
+        );
+        await page.screenshot({
+          path: resolve(output, `${state.name}-${theme}-${width}.png`),
+          fullPage: true,
+        });
+      }
+    }
+    await feedback
+      .getByRole('button', { name: '답변 재생성', exact: true })
+      .click();
+    const retryConfirmation = page.getByRole('dialog', { name: '재생성 확인' });
+    assert.match(await retryConfirmation.innerText(), /사용량/);
+    await retryConfirmation
+      .getByRole('button', { name: '취소', exact: true })
+      .click();
+  }
+  assert.equal(starts, startsBeforeFeedback);
+  Object.assign(original, savedOriginal);
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.reload();
+  await page.getByText('기존 답변입니다.', { exact: true }).waitFor();
   const questionCard = page.locator('.chat-message.user');
   await questionCard
     .getByRole('button', { name: '메시지 수정', exact: true })

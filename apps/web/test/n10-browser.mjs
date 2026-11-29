@@ -594,6 +594,12 @@ try {
   assert.equal(conversations[0].systemPrompt, '유지할 초안');
   assert.equal(conversations[0].titleSource, 'default');
   assert.equal(conversations[0].titleStatus, 'pending');
+  assert.match(await page.locator('.job-status').innerText(), /대화 제목/);
+  assert(
+    await page
+      .locator('.job-status')
+      .evaluate((el) => el.getBoundingClientRect().height >= 24),
+  );
   assert.ok(
     requests
       .filter(
@@ -636,6 +642,13 @@ try {
   assert.equal(conversations[0].title, '첫 번째 대화');
   assert.equal(conversations[0].titleSource, 'manual');
   assert.equal(conversations[0].titleStatus, 'none');
+  assert.equal(await page.locator('.job-status').innerText(), '');
+  assert.equal(
+    await page
+      .locator('.job-status')
+      .evaluate((el) => el.getBoundingClientRect().height),
+    0,
+  );
   await composer.fill('연결이 끊겨도 계속되는 질문');
   await page.getByRole('button', { name: '보내기', exact: true }).click();
   await page.getByRole('button', { name: '답변 중지' }).waitFor();
@@ -643,6 +656,11 @@ try {
     document.querySelector('.job-status')?.textContent?.includes('생성 중'),
   );
   assert.equal(starts, 1);
+  assert(
+    await page
+      .locator('.job-status')
+      .evaluate((el) => el.getBoundingClientRect().height >= 24),
+  );
   assert.equal(await page.locator('.model-picker-trigger').isDisabled(), true);
   const job = jobs.get('job-1');
   emit(job, 'append', '부분 본문');
@@ -916,7 +934,11 @@ try {
       await page
         .getByRole('button', { name: '대화 목록', exact: true })
         .click();
-    await page.locator('.theme-control-inline select').selectOption(theme);
+    await page.getByLabel('계정 메뉴', { exact: true }).click();
+    await page
+      .locator('.workspace-account-menu .theme-control-inline select')
+      .selectOption(theme);
+    await page.getByLabel('계정 메뉴', { exact: true }).press('Escape');
     const colors = await page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);
       return Object.fromEntries(

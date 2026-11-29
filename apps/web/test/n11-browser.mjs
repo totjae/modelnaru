@@ -1779,6 +1779,7 @@ try {
     before,
   );
   guestEnabled = true;
+  await page.getByLabel('대화 더보기', { exact: true }).click();
   await page.getByRole('button', { name: '로그아웃', exact: true }).click();
   await page.getByRole('heading', { name: '사용자 로그인' }).waitFor();
   assert.equal(await page.locator('#guest-experience').count(), 0);
@@ -1839,19 +1840,28 @@ try {
     }
   }
   await page.getByLabel('게스트 코드').fill('fixture-code');
+  const expectGuestWorkspace = async () => {
+    await page.locator('.user-shell .chat-workspace').waitFor();
+    await page.getByLabel('대화 더보기', { exact: true }).click();
+    await page
+      .locator('.chat-toolbar .workspace-menu-identity')
+      .filter({ hasText: '임시 게스트' })
+      .waitFor();
+    await page.getByLabel('대화 더보기', { exact: true }).press('Escape');
+  };
   await page.getByRole('button', { name: '게스트로 체험하기' }).click();
-  await page.getByRole('heading', { name: '게스트 체험 공간' }).waitFor();
+  await expectGuestWorkspace();
   await page.waitForURL(origin + '/');
   await page.goto(origin + '/guest');
   await page.waitForURL(origin + '/');
-  await page.getByRole('heading', { name: '게스트 체험 공간' }).waitFor();
+  await expectGuestWorkspace();
   const beforeGuestAdmin = requests.filter((r) =>
     r.path.startsWith('/api/admin/'),
   ).length;
   for (const path of ['/admin', '/admin/login']) {
     await page.goto(origin + path);
     await page.waitForURL(origin + '/');
-    await page.getByRole('heading', { name: '게스트 체험 공간' }).waitFor();
+    await expectGuestWorkspace();
     assert.equal(await page.locator('.admin-workspace').count(), 0);
   }
   assert.equal(

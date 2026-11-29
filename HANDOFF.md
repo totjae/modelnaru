@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-H 로컬 구현·검증 완료 (2026-11-29)
+
+사용자가 대화 높이를 확보하는 수정 시안을 승인했으며 한 줄 입력창은 제외했다. 기존 두 줄 입력창을 유지한 채 상단 통합→빈 상태줄 제거→실패 안내 정리를 단계별 검증 후 완료했다. 첫 작업 계약은 IMPLEMENTATION_PLAN UI-H, 화면 계약은 WEB_UI_SPEC UI-H, 현황 원장은 IMPLEMENTATION_STATUS UI-H, 증거/한계는 TEST_PLAN UI-H를 읽는다. 기존 COMPOSER_UX_SPEC C4 계약은 유지한다.
+
+baseline6cbf2c7 clean부터 생긴 로컬 미커밋 변경을 보존한다. 기존 제품 entry-workspace/chat-workspace/chat-icons/styles4개와 새 chat-workspace-menu.tsx, 기존 R3/N10/N11 시험 및 관련 문서가 대상이다. Web42·타입/build/lint/형식·브라우저360캡처/디자인359상태 위반0 통과. 실기기 Safari/Android 키보드·보조기술과 운영 배포는 미검증이다. 새 패키지/API/DB/설정 변경 없음.
+
+다음은 사용자 인수 또는 별도 배포 요청이다. 이번에 서버/운영데이터를 변경하지 않았고 Web8cf035d/API c978f24가 운영 상태다. 배포 요청을 받으면 새 baseline·백업/보존/사후 검증 계약을 작성하며 UI-C4D의 일회용 helper를 그대로 실행하지 않는다. GitHub 전송 제한과 Provider 하위 원인 미확정은 유지한다. 브라우저 수동 제어 반환 대기 없음. 아래 기록의 ‘최신’/미반영 표현은 각 시점 이력이다.
+
 ## 최신 UI-C4D 운영 배포 완료 (2026-11-29)
 
 사용자 요청한400px 통일/템플릿 제목·개요/기본접힘·고정버튼을 Web8cf035dc4215044fb3c72c45704b598a8a2cbc2e로 운영 반영했다. API c978f24 이미지·container 유지. 현재 원장은 IMPLEMENTATION_STATUS UI-C4D, 검증은 TEST_PLAN UI-C4D, 실행/복구는 DEPLOYMENT_RUNBOOK UI-C4D다. 다음은 사용자 피드백이며 추가 자동 재배포/실DB복원/유료Provider 재현은 하지 않는다.

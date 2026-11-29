@@ -295,27 +295,17 @@ export function EntryWorkspace({
       const isGuest = principal.type === 'guest';
       return (
         <main className="user-shell">
-          <header className="admin-header user-header">
-            <div className="admin-brand">
-              <div className="mark compact-mark" aria-hidden="true" />
-              <div>
-                <p className="eyebrow">MODELNARU · WORKSPACE</p>
-                <h1>
-                  {isGuest
-                    ? '게스트 체험 공간'
-                    : `${principal.displayName || principal.username}님의 공간`}
-                </h1>
-              </div>
-            </div>
-            <div className="admin-session">
-              <span>{isGuest ? '임시 게스트' : principal.username}</span>
-              <button type="button" onClick={logout} disabled={submitting}>
-                {submitting ? '처리 중…' : '로그아웃'}
-              </button>
-            </div>
-          </header>
           {error && <div className="banner error-banner">{error}</div>}
-          <ChatWorkspace isGuest={isGuest} />
+          <ChatWorkspace
+            isGuest={isGuest}
+            accountName={
+              isGuest
+                ? '임시 게스트'
+                : principal.displayName || principal.username
+            }
+            onLogout={() => void logout()}
+            loggingOut={submitting}
+          />
         </main>
       );
     }

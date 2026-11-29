@@ -1,5 +1,27 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-HD 운영 배포 계약 (2026-11-30, 진행 중)
+
+사용자가 UI-H 운영 배포를 승인했다. 메인이 직접 수행하며 기존 로컬16파일 변경을 보존한다. 서버 baseline6cbf2c751ddd6e7d406b8788ba03bdff9f01e84c clean, API/Web/DB/Gateway4서비스healthy·여유106GiB를 확인했다. 기준은 WEB_UI_SPEC UI-H, 로컬 검증은 TEST_PLAN UI-H, 기존 백업/복구 방식은 DEPLOYMENT_RUNBOOK UI-C4D다.
+
+허용 생성 scripts/deploy-ui-h.py, scripts/ui-h-deployment-browser.mjs: 기존 deploy-ui/backup 공통 함수·UI-C4 배포 절차·UI-C3 API smoke를 재사용하되 새 baseline/제품5파일/상단·계정 메뉴/검증 수량을 적용한다. 허용 수정 README/DEPLOYMENT_RUNBOOK/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/HANDOFF/TEST_PLAN/WEB_UI_SPEC/COMPOSER_UX_SPEC의 배포 기록. 제품/API/DB/migration/의존성/인증/운영 설정 변경 금지. 운영 API c978f24 image/container와 DB28migration·기존 데이터·설정·키·첨부를 유지한다.
+
+순서: 배포 helper/기존 로컬 증거 검사→제품 commit·tracked source/bundle을 승인된 서버 /tmp/modelnaru-ui-deploy-h-20261130로 전송/hash 대조→제한 Linux Web build(기존 서비스 유지)→유휴/maintenance lock/앱정지→새 백업 checksum·격리 복구 및 전환 전 모든 기존 행·보호파일/첨부 보존→ff-only/Web만 no-deps 교체/원래 API·Gateway 재개→임시 사용자 실제 API/UI32상태→배포 Web R3/비교/N11 모의API303상태→사후 중요8테이블/파일·container·migration/HTTP/TLS/로그 검증→임시자원 정리/기록 동기화. 각 gate 성공 후 다음 단계로 진행하며 실패 시 해당 gate에서 원인을 진단한다.
+
+private 증거 tmp/ui-h-deploy-20261130/state.json, rollback modelnaru-ui-h-rollback-web:20261130. 이전 백업과 rollback은 보존하고 전환 실패 시 기존 Web image를 복구하며 실제 DB를 되돌리지 않는다. 사후 사용자 활동이 있으면 실제 증거를 조사하고 이전 배포의 hash 예외를 재사용하지 않는다. 실제 비밀값은 출력하지 않으며 smoke는 임시 사용자·모의 Provider만 생성 후 제거하고 유료 호출0을 확인한다. GitHub push 없이 승인된 서버에 직접 bundle/ff-only 동기화한다. 실기기·실제 관리자 TOTP·외부 Provider 한계는 TEST_PLAN UI-HD에 구분한다.
+
+## UI-H 대화 중심 레이아웃 (2026-11-29, 구현·로컬 검증 완료)
+
+사용자가 수정 시안(기존 두 줄 입력창 유지)을 승인하고 구현을 요청했다. baseline6cbf2c7 clean, 운영 Web8cf035d/API c978f24. 메인이 직접 수행한다. 기준은 WEB_UI_SPEC UI-H와 DESIGN_SYSTEM, 작성창/템플릿 상태는 COMPOSER_UX_SPEC C4다. 기존 데이터·설정·초안·인증·Provider 호출 계약을 보존한다.
+
+허용 수정: apps/web/app/{entry-workspace.tsx,chat-workspace.tsx,chat-icons.tsx,styles.css}, 허용 생성 apps/web/app/chat-workspace-menu.tsx. 검증은 기존 apps/web/test/{r3-browser.mjs,n10-browser.mjs,n11-browser.mjs,comparison-browser.mjs} 중 영향받는 흐름을 보완한다. 문서 WEB_UI_SPEC/DESIGN_SYSTEM/COMPOSER_UX_SPEC/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF/README 갱신. API/DB/migration/의존성/관리자 인증/운영 서버·배포 변경 금지. 범위 추가가 필요하면 먼저 원인을 기록한다.
+
+순차 gate: ① 계약→상단 통합/사이드바 계정·더보기/메뉴 접근성→타입/build·R3 브라우저 검증 ② 빈 상태줄 제거→타입 및 생성/재연결/제목 생성 표시 검증 ③ 실패 안내·재생성 정리→Web 시험/타입/lint/build·R3/N10/N11/비교 회귀→문서/diff. 각 gate 검증 완료 후 다음 작업에 착수한다. 실패 시 다음 gate를 중단하고 원인을 수정한다. 기존 helper의 직접 내보내기/로그아웃 접근은 새 실제 메뉴 경로로 바꾸며 인수 검사를 생략하지 않는다.
+
+완료 기준: 사용자/게스트의 상단 중복 헤더 제거·56px 도구줄, 접힘/모바일에서도 계정·테마·내보내기 접근/키보드 복귀, 기존 두 줄 textarea56px/자동높이 상한160px 및44px 클릭영역 유지, 빈 상태줄0px/실제 진행상태 안내, 실패 부분본문·출처·분기·재생성 확인 보존,320~1440·낮은 화면·두 테마에서 넘침/겹침 없음. 이번 완료는 로컬 구현·검증이며 배포는 별도 요청 단계다.
+
+순차 완료: ① 타입/build·R3 77상태 통과 후 ② 빈 상태줄 구현 및 타입/build·N10 56상태 통과 후 ③ 실패 안내 구현·Web42/타입/build/lint/형식·R3 92/N10 56/N11 192/비교20캡처 통과. 최종 육안 확인에서 더보기 아이콘을 명확한 원형 점으로 보완한 뒤 build·범위 lint/형식·R3를 재검증했다. 테스트의 메뉴 경로/취소 답변 계약·viewport 측정 동기화 및 기존 tsx 실행 방법을 맞췄으며 기준 완화나 테스트 생략은 없다. 문서/diff와 한계는 TEST_PLAN UI-H에 기록한다. 미커밋 로컬 변경이며 운영은 그대로다.
+
 ## UI-C4D 운영 배포 계약 (2026-11-29, 배포·검증 완료)
 
 사용자가 UI-C4를 기존 데이터·설정 유지/사전 백업/사후 검증 조건으로 운영 배포하도록 승인했다. 메인이 baseline82e983795ad2b3ff4cdd665d13eac516385f6723에서 직접 수행한다. 기존 미커밋13파일과 UI-C3E 조사 기록을 보존한다. 선행 기준은 COMPOSER_UX_SPEC C4, TEST_PLAN UI-C4 및 DEPLOYMENT_RUNBOOK UI-C3D다. 로컬 Web42·타입/build/lint·R3 73/비교20 검증을 완료했다.

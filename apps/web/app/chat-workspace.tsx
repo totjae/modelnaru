@@ -34,7 +34,7 @@ import {
 } from './job-subscription';
 import { SafeMarkdown } from './safe-markdown';
 import { ModelPicker, type PickerModel } from './chat-model-picker';
-import { ThemeToggle } from './theme-toggle';
+import { ChatWorkspaceMenu } from './chat-workspace-menu';
 import { ChatDialog } from './chat-dialog';
 import { ChatTemplatePicker } from './chat-template-picker';
 import { ChatIcon } from './chat-icons';
@@ -370,7 +370,17 @@ function rememberResponse(messageId: string | null) {
   window.history.replaceState(null, '', url);
 }
 
-export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
+export function ChatWorkspace({
+  isGuest,
+  accountName,
+  onLogout,
+  loggingOut,
+}: {
+  isGuest: boolean;
+  accountName: string;
+  onLogout: () => void;
+  loggingOut: boolean;
+}) {
   const { confirm, confirmation } = useConfirmAction();
   const [models, setModels] = useState<AllowedModel[]>([]);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
@@ -2016,6 +2026,10 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
     >
       {confirmation}
       <aside className="chat-sidebar" hidden={!conversationListOpen}>
+        <div className="chat-sidebar-brand">
+          <span className="mark compact-mark" aria-hidden="true" />
+          <strong>ModelNaru</strong>
+        </div>
         <button
           className="new-chat-button"
           type="button"
@@ -2118,7 +2132,13 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
             이 대화는 현재 게스트 세션에만 보입니다.
           </p>
         )}
-        <ThemeToggle inline />
+        <ChatWorkspaceMenu
+          account
+          accountName={accountName}
+          isGuest={isGuest}
+          onLogout={onLogout}
+          loggingOut={loggingOut}
+        />
       </aside>
 
       <div className="chat-main">
@@ -2164,40 +2184,44 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
           <button
             className="panel-toggle conversation-panel-toggle"
             type="button"
+            aria-label="대화 목록"
+            title="대화 목록"
             aria-expanded={conversationListOpen}
             onClick={() => setConversationListOpen((current) => !current)}
           >
             <ChatIcon name="menu" />
-            대화 목록
           </button>
           <div className="chat-toolbar-context">
             <strong title={detail?.title ?? '대화 공간'}>
               {detail?.title ?? '대화 공간'}
             </strong>
-            <span>
-              {models.find((model) => model.id === selectedModel)
-                ?.displayName ||
-                models.find((model) => model.id === selectedModel)?.modelId ||
-                '모델 미선택'}
-            </span>
           </div>
-          {detail && (
-            <ChatExport
-              key={detail.id}
-              conversationId={detail.id}
-              busy={busy}
-            />
-          )}
           <button
             className="panel-toggle settings-panel-toggle"
             type="button"
+            aria-label="설정"
+            title="대화 설정"
             aria-expanded={settingsOpen}
             aria-haspopup="dialog"
             onClick={openSettings}
             disabled={!detail}
           >
-            <ChatIcon name="settings" /> 설정
+            <ChatIcon name="settings" />
           </button>
+          <ChatWorkspaceMenu
+            accountName={accountName}
+            isGuest={isGuest}
+            onLogout={onLogout}
+            loggingOut={loggingOut}
+          >
+            {detail && (
+              <ChatExport
+                key={detail.id}
+                conversationId={detail.id}
+                busy={busy}
+              />
+            )}
+          </ChatWorkspaceMenu>
         </div>
         {!detail ? (
           <div className="chat-welcome">
@@ -2340,10 +2364,7 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                         {message.role === 'assistant' && (
                           <ChatCitations
                             value={message.citations}
-                            empty={
-                              message.status !== 'pending' &&
-                              message.status !== 'streaming'
-                            }
+                            empty={message.status === 'completed'}
                           />
                         )}
                         {message.attachments.length > 0 && (
@@ -2385,14 +2406,15 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                               완료 답변을 기준으로 이어집니다.
                             </small>
                           )}
-                        {(message.status === 'failed' ||
-                          message.status === 'cancelled') && (
-                          <small className="message-state">
-                            {message.status === 'cancelled'
-                              ? '중지됨'
-                              : streamError(message.errorCode ?? '')}
-                          </small>
-                        )}
+                        {message.role !== 'assistant' &&
+                          (message.status === 'failed' ||
+                            message.status === 'cancelled') && (
+                            <small className="message-state">
+                              {message.status === 'cancelled'
+                                ? '중지됨'
+                                : streamError(message.errorCode ?? '')}
+                            </small>
+                          )}
                       </div>
                       {message.role === 'user' ? (
                         <div
@@ -2435,63 +2457,76 @@ export function ChatWorkspace({ isGuest }: { isGuest: boolean }) {
                         )
                       )}
 
-                      {messageIndex === messages.length - 1 &&
-                        message.role === 'assistant' && (
-                          <div className="message-actions">
-                            <div
-                              className="response-navigation"
-                              aria-label="답변 분기 탐색"
-                            >
-                              <button
-                                type="button"
-                                aria-label="이전 답변"
-                                title="이전 답변"
-                                onClick={() =>
-                                  selectResponse(activeAlternativeIndex - 1)
-                                }
-                                disabled={busy || activeAlternativeIndex <= 0}
+                      {message.role === 'assistant' && (
+                        <div
+                          className={`message-feedback${message.status === 'failed' || message.status === 'cancelled' ? ' message-feedback-error' : ''}`}
+                        >
+                          {(message.status === 'failed' ||
+                            message.status === 'cancelled') && (
+                            <small className="message-state" role="status">
+                              {message.status === 'cancelled'
+                                ? '중지됨'
+                                : streamError(message.errorCode ?? '')}
+                            </small>
+                          )}
+                          {messageIndex === messages.length - 1 && (
+                            <div className="message-actions">
+                              <div
+                                className="response-navigation"
+                                aria-label="답변 분기 탐색"
                               >
-                                <ChatIcon name="previous" />
-                              </button>
-                              <span>
-                                {activeAlternativeIndex >= 0
-                                  ? activeAlternativeIndex + 1
-                                  : 1}
-                                /{Math.max(alternatives.length, 1)}
-                              </span>
-                              <button
-                                type="button"
-                                aria-label="다음 답변"
-                                title="다음 답변"
-                                onClick={() =>
-                                  selectResponse(activeAlternativeIndex + 1)
-                                }
-                                disabled={
-                                  busy ||
-                                  activeAlternativeIndex < 0 ||
-                                  activeAlternativeIndex >=
-                                    alternatives.length - 1
-                                }
-                              >
-                                <ChatIcon name="next" />
-                              </button>
-                            </div>
-                            {message.status !== 'pending' &&
-                              message.status !== 'streaming' &&
-                              message.id === detail.messages.at(-1)?.id && (
                                 <button
-                                  className="regenerate-button"
                                   type="button"
-                                  onClick={() => regenerateMessage(message)}
-                                  disabled={busy || !selectedModel}
-                                  aria-label="답변 재생성"
-                                  title="답변 재생성"
+                                  aria-label="이전 답변"
+                                  title="이전 답변"
+                                  onClick={() =>
+                                    selectResponse(activeAlternativeIndex - 1)
+                                  }
+                                  disabled={busy || activeAlternativeIndex <= 0}
                                 >
-                                  <ChatIcon name="retry" />
+                                  <ChatIcon name="previous" />
                                 </button>
-                              )}
-                          </div>
-                        )}
+                                <span>
+                                  {activeAlternativeIndex >= 0
+                                    ? activeAlternativeIndex + 1
+                                    : 1}
+                                  /{Math.max(alternatives.length, 1)}
+                                </span>
+                                <button
+                                  type="button"
+                                  aria-label="다음 답변"
+                                  title="다음 답변"
+                                  onClick={() =>
+                                    selectResponse(activeAlternativeIndex + 1)
+                                  }
+                                  disabled={
+                                    busy ||
+                                    activeAlternativeIndex < 0 ||
+                                    activeAlternativeIndex >=
+                                      alternatives.length - 1
+                                  }
+                                >
+                                  <ChatIcon name="next" />
+                                </button>
+                              </div>
+                              {message.status !== 'pending' &&
+                                message.status !== 'streaming' &&
+                                message.id === detail.messages.at(-1)?.id && (
+                                  <button
+                                    className="regenerate-button"
+                                    type="button"
+                                    onClick={() => regenerateMessage(message)}
+                                    disabled={busy || !selectedModel}
+                                    aria-label="답변 재생성"
+                                    title="답변 재생성"
+                                  >
+                                    <ChatIcon name="retry" />
+                                  </button>
+                                )}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </article>
                   ))
               )}
