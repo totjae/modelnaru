@@ -1,5 +1,24 @@
 # ModelNaru 시험 계획·결과
 
+## UI-TD 두 신규 테마 운영 배포 검증 (2026-12-01, 완료)
+
+사용자 승인에 따라 baseline0ec71dd clean/Web92581ad·API c978f24에서 Web cd16a297ecfa60989f50cc2fb453d5aebb91da0d를 배포했다. 허용 범위/순차 gate는 IMPLEMENTATION_PLAN UI-TD, 화면 계약은 WEB_UI_SPEC UI-T3/T4R/HB/HR다. 실제 자격증명은 서버 private fixture와 브라우저 프로세스 메모리에서만 사용했다. 증거는 서버 tmp/ui-themes-deploy-20261201 및 로컬 ignored 동명 폴더, 실제 화면은 tmp/ui-themes-deployment-browser다.
+
+| 검사 | 실제 결과 |
+| --- | --- |
+| 릴리스/빌드 | 7개 Web 제품 파일 범위·413 archive 항목·데이터/설정/키 제외·전송 archive/bundle SHA256 일치. 기존 Web51시험/타입·build 통과 상태와 동일 제품, 서버 Linux build 통과 |
+| 사전 백업/복구 | backup-20261130T162026Z-c5cb8a41 생성·무결성 확인, 별도 network-none DB33테이블·credential 복호화·ready 첨부6 복구 통과. 기존 백업 삭제 없음 |
+| 보존 | 유휴·앱 정지 후32테이블 전체행 해시 대조 통과. 사후 중요8테이블·보호파일6·첨부6·API/DB container·API image·28migration 동일 |
+| 실제 API | 임시 계정과 로컬 mock Provider로 로그인/생성/비교/재생성/직접 추론/출력 한도 필드/검색/내보내기/수정/삭제·기본설정 보존 통과. mock5, 유료0. fixture/자격증명 정리 확인 |
+| 실제 운영 UI | 기존 light/dark와 신규 paper/soft,320/1440·1024 화면62캡처/62감사 위반0. 실제 선택 목록5개·폐기테마 없음·초안/선택 저장·새로고침·모델/추론/비교·설정·로그아웃/재로그인 통과 |
+| 배포 자산 회귀 | 운영 Web 자산+loopback fixture: R3 94캡처/94감사, 비교20/20, N11 192/191. 합계306캡처/305감사 위반0, 운영 API 요청0. 로그인/관리자/게스트/모바일·선택창·오류 상태 포함 |
+| HTTP/health/로그 | 공개HTTPS와 내부TLS에서 /,/admin/login,/api/health/live,/api/health/ready 200, 비인증 관리자/provider·대화401.4서비스healthy, API/Web 미처리·치명/framework 예외0 |
+| 정리 | build/restore/smoke container·임시 계정/Provider·시험 자격증명·전송 /tmp 소스 제거. 백업/rollback image·검증 기록 보존 |
+
+최종 화면 합계368캡처/367디자인 감사 위반0. 실제 운영 테마 화면을 육안으로도 확인했다. 수집 단계에서 과거 light/dark 하네스의 예상92와 신규2테마 R3의90이 달라 중단했다. 원인은 dark만 캡처하던2상태 조건이었다. 해당 메시지 버튼 검사를 paper/soft 모두 캡처하도록 넓히고 이름 충돌을 제거해 R3만 재실행, 최종94상태로 집계했다. 검사 기준/기대 동작을 완화하지 않았다. 새 helper의 기본 ESLint 실행은 기존 mjs 적용 목록 밖이라 타입 설정 오류가 났으며, 기존 deployment-browser와 동일한 stdin 파일명 규칙으로 실제 내용을 검사해 통과했다. Python AST/Node 구문·형식 검사도 통과했다.
+
+증거: final-summary.json, evidence-summary.json, transfer-hashes.json, package-check.json, 각 result/design-audit 및 public-http.json. 기존 사용자 실제 대화/키는 검사 출력이나 문서에 기록하지 않았다. 실기기 Safari/Android 키보드·스크린리더·실제 유료 Provider 연동은 미검증이며 기존 HA-01~03/HC-01 보류를 유지한다. 서버 설치/운영 명령과 API/DB는 변경하지 않았다.
+
 ## UI-T4R 포커스 폐기 검증 (2026-12-01, 로컬 완료)
 
 사용자 폐기 요청에 따라 포커스 비노출과 남은 페이퍼·소프트/기존모드 보존을 검증했다. 계약은 WEB_UI_SPEC/DESIGN_SYSTEM UI-T4R다. 증거 위치는 ignored tmp/ui-t4-retire-20261201이며 최신 Web build·loopback fixture만 사용했다.

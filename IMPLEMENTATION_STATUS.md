@@ -1,5 +1,13 @@
 # 구현 진행 현황
 
+## UI-TD 두 신규 테마 운영 배포 완료 (2026-12-01)
+
+사용자 승인으로 Web cd16a297ecfa60989f50cc2fb453d5aebb91da0d를 운영 반영했다. 페이퍼 스튜디오·소프트 포커스와 UI-HB/HR의 취소·더 보기·로그아웃·모바일 복귀 버튼이 포함되며 폐기한 포커스/미드나이트는 선택 목록에 없다. API c978f24 image/container와 DB/설정/키/첨부·28migration을 유지했다. 현행 시각/동작은 DESIGN_SYSTEM 및 WEB_UI_SPEC UI-T3/T4R·HB/HR, 실행 범위는 IMPLEMENTATION_PLAN UI-TD다.
+
+사전 백업 backup-20261130T162026Z-c5cb8a41 및33테이블/credential/첨부6 격리복구, 전환 전32테이블 전체행·사후 중요8테이블/보호파일6·첨부6 보존 통과. 실제 UI62/배포 자산305상태 감사 위반0, 임시 계정 실제 API mock5/유료0, 공개HTTPS/내부TLS6경로·4서비스healthy·미처리/치명 예외0 통과. 임시 source·fixture/자격증명·container를 정리했고 백업/rollback image와 서버 tmp/ui-themes-deploy-20261201 증거를 보존했다. 결과/한계는 TEST_PLAN UI-TD, 복구는 DEPLOYMENT_RUNBOOK UI-TD다.
+
+실기기 모바일 키보드/Safari·보조기술과 실제 유료 Provider는 검증하지 않았고 HA-01~03/HC-01 보류를 유지한다. GitHub push 없이 운영 서버에 직접 bundle로 반영했다. 아래 로컬 미반영/이전 버전 표기는 각 시점의 이력이다.
+
 ## UI-T4R 포커스 폐기 완료 (2026-12-01, 운영 미반영)
 
 사용자 요청으로 포커스/미드나이트 옵션과 전용 CSS·디자인 감사 예외를 제거했다. 신규 테마는 페이퍼 스튜디오·소프트 포커스2종이 구현되어 선택 가능하며 기존 시스템/라이트/다크도 유지한다. 기존 midnight 저장 원본은 변경하지 않고 기존 시스템 fallback으로 표시한다. UI-T4 이하의 포커스/글래스 구현은 폐기 이력이다.

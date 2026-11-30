@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-TD 운영 배포·검증 완료 (2026-12-01)
+
+사용자가 남은2테마를 포함한 운영 배포를 승인했고 Web cd16a297ecfa60989f50cc2fb453d5aebb91da0d를 배포했다. 페이퍼/소프트·UI-HB/HR 버튼을 포함하고 포커스/미드나이트는 폐기 상태다. API c978f24 image/container 유지. 상태 원장은 IMPLEMENTATION_STATUS UI-TD, 범위/순서는 IMPLEMENTATION_PLAN UI-TD, 결과/한계는 TEST_PLAN UI-TD, 실행/복구는 DEPLOYMENT_RUNBOOK UI-TD다.
+
+새 backup-20261130T162026Z-c5cb8a41 격리복구33테이블·credential·첨부6, 전환 전32테이블 전체행·사후 중요8테이블·보호파일6/첨부6/API·DB container/28migration 보존 통과. 실제 API mock5/유료0·실제 UI62+배포자산305감사 위반0·HTTP/TLS/4서비스healthy·치명/미처리 오류0 확인. 시험 source·fixture/자격증명·임시container 정리, 백업/rollback modelnaru-ui-themes-rollback-web:20261201·서버 tmp/ui-themes-deploy-20261201 증거 보존. 원본 데이터나 비밀값을 로컬로 가져오지 않았다.
+
+제품 이후 문서와 verify 집계만 직접 bundle/ff-only로 동기화한다. 새 배포를 자동 시작하지 않으며 이전 one-off helper는 baseline0ec71dd와 정리된 /tmp 소스를 전제로 하므로 재실행하지 않는다. 다음은 사용자 피드백이다. HA-01~03/HC-01 보류·실기기/유료 Provider 미검증과 GitHub 전송 제한은 유지한다. 수동 브라우저 인계 대기 없음. 아래의 미배포/이전버전 표현은 당시 이력이다.
+
 ## 최신 UI-T4R 포커스 폐기 완료 (2026-12-01, 운영 미반영)
 
 사용자가 새 콘셉트도 폐기하도록 요청했다. 포커스 옵션/midnight CSS·감사 예외를 제거했으며, 신규 페이퍼 스튜디오·소프트 포커스는 기존 구현 그대로 유지한다. 현행 목록은 시스템/라이트/다크/페이퍼/소프트다. 저장된 midnight 원본은 강제 변경하지 않고 기존 시스템 fallback으로 표시한다. 아래 UI-T4/T3G/A/B/F의 글래스·포커스 시안/지침은 폐기 이력이며 다시 적용하지 않는다.

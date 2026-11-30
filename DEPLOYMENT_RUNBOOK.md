@@ -1,5 +1,29 @@
 # ModelNaru 배포 실행서
 
+## UI-TD 두 신규 테마 운영 배포 완료 (2026-12-01)
+
+운영 Web cd16a297ecfa60989f50cc2fb453d5aebb91da0d에 페이퍼/소프트·보조 버튼 개선을 반영했다. API c978f24 image/container·DB·설정/키/첨부·28migration은 유지했다. 범위/gate는 IMPLEMENTATION_PLAN UI-TD, 실제 결과/한계는 TEST_PLAN UI-TD다. 일반 설치/업데이트 명령은 변경하지 않았다.
+
+서버 mihoservice_server /home/totquf4171/modelnaru-git. 새 백업 data/backups/backup-20261130T162026Z-c5cb8a41, private 증거 tmp/ui-themes-deploy-20261201. 새 image modelnaru-ui-themes-web:cd16a297ecfa, rollback modelnaru-ui-themes-rollback-web:20261201, 실행 태그 modelnaru-git-web. 기존 백업을 삭제하지 않았으며 새 백업의33테이블/credential/첨부6 격리복구를 통과한 후 Web을 전환했다.
+
+아래는 완료한 one-off 기록이다. baseline0ec71dd clean·유휴·4서비스healthy, code-only archive/bundle SHA256 일치·SSH/Docker 권한이 선행 조건이었다. 각 단계 성공 후 다음 단계로 진행했으며 deploy에서 백업/격리복구·전환 전 데이터 대조를 통과해야 Web을 바꾼다. smoke는 private 임시 계정과 로컬 mock Provider를 준비하고 별도 브라우저 시험 완료를 기다린다.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-themes-20261201/release/scripts/deploy-ui-themes.py build cd16a297ecfa60989f50cc2fb453d5aebb91da0d
+python3 /tmp/modelnaru-ui-deploy-themes-20261201/release/scripts/deploy-ui-themes.py deploy cd16a297ecfa60989f50cc2fb453d5aebb91da0d
+python3 /tmp/modelnaru-ui-deploy-themes-20261201/release/scripts/deploy-ui-themes.py smoke cd16a297ecfa60989f50cc2fb453d5aebb91da0d
+```
+
+smoke 준비 후 로컬 저장소 루트에서 설치된 Playwright와 SSH를 사용해 node scripts/ui-themes-deployment-browser.mjs를 실행했다(MODELNARU_BROWSER_MODULE은 설치된 playwright/index.mjs 경로). 이후 MODELNARU_WEB_ORIGIN=https://chat.mihoservice.xyz로 tmp/ui-themes-deploy-20261201의 r3/comparison/n11 하네스를 실행했다. 실제UI62·신규 테마 자산305감사/공개HTTP 증거를 서버에 저장한 뒤 아래 verify를 성공시켰다. 최종 verify의 집계는 기존 dark 전용 캡처 조건 보완 후 R3 94/비교20/N11 191이다.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-themes-20261201/release/scripts/deploy-ui-themes.py verify cd16a297ecfa60989f50cc2fb453d5aebb91da0d
+```
+
+원본32테이블 전체행 전환 전 보존·사후 중요8테이블/보호파일6/첨부6·API/DB container 및28migration 동일, 실제 API mock5/유료0·HTTP/TLS·4서비스healthy·치명/미처리 로그0을 확인했다. 소스/fixture와 임시container를 정리했으므로 위 명령을 그대로 재실행하지 않는다. 제품 이후 문서/검증 집계만 bundle/ff-only로 동기화하며 GitHub push는 하지 않는다.
+
+복구가 필요하면 private state.json의 이전 Web image와 modelnaru-ui-themes-rollback-web:20261201을 대조해 modelnaru-git-web에 태그하고 서버 저장소에서 docker compose up -d --no-deps --no-build --wait web을 실행한 뒤 health/HTTPS를 확인한다. API/DB를 재생성하거나 실제 DB를 백업으로 덮어쓰지 않는다. 새 배포는 새로운 baseline/백업/검증 계약으로 시작한다.
+
 ## UI-HD Web 운영 배포 완료 (2026-11-30)
 
 Web 제품92581ad76f0b205cc5ad331cc1868b6b25a408ea 반영, API c978f24 image/container 유지. 범위/순서는 IMPLEMENTATION_PLAN UI-HD, 증거/한계는 TEST_PLAN UI-HD를 따른다. 기존 데이터/계정/설정/키/첨부·28migration을 보존했으며 일반 설치·운영 명령 변경은 없다.

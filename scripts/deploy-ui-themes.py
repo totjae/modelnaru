@@ -161,7 +161,7 @@ def verify(release):
     actual_audit = json.loads((d.WORK / 'real-ui-design-audit.json').read_text())
     assert evidence['captures'] == 62 and len(actual_audit) == 62
     assert all(not item['issues'] for item in actual_audit)
-    for name, count in [('r3', 92), ('comparison', 20), ('n11', 191)]:
+    for name, count in [('r3', 94), ('comparison', 20), ('n11', 191)]:
         audit = json.loads((d.WORK / (name + '-design-audit.json')).read_text())
         result = json.loads((d.WORK / (name + '-result.json')).read_text())
         assert len(audit) == count and all(not item['issues'] for item in audit)
@@ -180,7 +180,7 @@ def verify(release):
     for service in ('web',):
         assert d.run(['docker', 'inspect', '--format', '{{.Image}}', 'modelnaru-git-' + service + '-1']) == d.run(
             ['docker', 'image', 'inspect', '--format', '{{.Id}}', 'modelnaru-ui-themes-' + service + ':' + release[:12]])
-    state.update(verified=True, browser={'realUiCaptures': evidence['captures'], 'fixtureUiStates': 303,
+    state.update(verified=True, browser={'realUiCaptures': evidence['captures'], 'fixtureUiStates': 305,
                  'fixtureProductionApiRequests': 0}, publicHttpPassed=True, localTlsPassed=True)
     d.save(state)
     d.announce(json.dumps({'verified': True, 'backup': state['backup'], 'restore': state['restore'],

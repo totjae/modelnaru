@@ -1,6 +1,6 @@
 # ModelNaru 새 버전 실행 계획
 
-## UI-TD 두 신규 테마 운영 배포 (2026-12-01, 진행 중)
+## UI-TD 두 신규 테마 운영 배포 (2026-12-01, 완료)
 
 사용자가 남은 페이퍼/소프트 테마를 포함한 개선사항의 운영 배포·사전 백업·사후 검증을 승인했다. 서버 mihoservice_server /home/totquf4171/modelnaru-git의 HEAD0ec71ddc40a4100e9490dac8bc4ed798ec659f7b clean·Web92581ad/API c978f24·4서비스healthy를 읽기 확인했다. 메인이 배포/검증을 수행한다. 기준은 WEB_UI_SPEC UI-HB/HR/T3/T4R, DESIGN_SYSTEM UI-T3/T4R, 기존 DEPLOYMENT_RUNBOOK UI-HD 및 백업 명세다.
 
@@ -9,6 +9,8 @@
 순서/gate: 변경 범위·기존51시험/build 확인→release 고정/해시 검증→운영을 유지한 Linux Web image build→유휴 확인/앱 일시 정지→새 DB/첨부/설정/키 백업 및 별도 DB 복구 검증→32테이블·보호파일/첨부·28migration·API/DB container 대조→Web만 교체→health/HTTP/TLS→임시 계정과 로컬 mock Provider로 실제 API/화면(기존2+신규2테마) 검증→배포 자산/모의API 신규2테마 회귀→임시 fixture 정리·보존 재확인·문서. 한 gate 실패 시 다음 단계로 진행하지 않는다. 배포 실패는 보존한 Web image로 복구하고 실제 DB를 덮어쓰지 않는다.
 
 완료 조건은 사전 백업/격리복구·새2테마/폐기테마 비노출·실제 로그인/대화/설정·모바일320/390·서버4서비스·데이터/설정 보존과 임시 자원 정리다. API의 유료 Provider 호출은 하지 않으며 HA-01~03/HC-01 보류 및 실기기/보조기술 한계를 유지한다. 백업/rollback image/비밀값 없는 검증 기록은 보존한다.
+
+완료: Web cd16a297ecfa60989f50cc2fb453d5aebb91da0d 배포/API c978f24 유지. 새 backup-20261130T162026Z-c5cb8a41의33테이블/자격증명/첨부6 격리복구, 전환 전32테이블 전체행 및 사후 중요8테이블·보호파일6/첨부6/API·DB container/28migration 보존 통과. 실제 UI62/배포자산305감사 위반0·실제 API mock5/유료0·HTTPS/health/로그 통과. 기존 R3의 dark 전용 캡처 조건을 신규2테마에도 적용해 최종94상태를 확인했다. 시험 자격증명·fixture·build/restore/smoke container·전송 소스 정리, 백업/rollback/증거 보존. 결과/한계는 TEST_PLAN UI-TD, 실행/복구는 DEPLOYMENT_RUNBOOK UI-TD. 제품 이후 문서와 검증 집계 수정만 직접 bundle/ff-only 동기화한다.
 
 ## UI-T4R 포커스 폐기 (2026-12-01, 로컬 완료)
 
