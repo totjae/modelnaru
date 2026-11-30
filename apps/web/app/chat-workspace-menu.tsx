@@ -76,7 +76,12 @@ export function ChatWorkspaceMenu({
         {children}
         <p className="workspace-menu-identity">{accountName}</p>
         {open && <ThemeToggle inline />}
-        <button type="button" onClick={onLogout} disabled={loggingOut}>
+        <button
+          className="quiet-button"
+          type="button"
+          onClick={onLogout}
+          disabled={loggingOut}
+        >
           {loggingOut ? '처리 중…' : '로그아웃'}
         </button>
       </div>

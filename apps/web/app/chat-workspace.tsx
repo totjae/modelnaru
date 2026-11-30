@@ -2040,7 +2040,7 @@ export function ChatWorkspace({
         </button>
         <button
           type="button"
-          className="mobile-list-close"
+          className="mobile-list-close quiet-button"
           onClick={() => setConversationListOpen(false)}
         >
           대화로 돌아가기
@@ -2120,6 +2120,7 @@ export function ChatWorkspace({
         </nav>
         {nextCursor && (
           <button
+            className="quiet-button"
             type="button"
             disabled={listLoading}
             onClick={() => void refreshConversations(nextCursor)}

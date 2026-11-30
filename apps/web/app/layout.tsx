@@ -3,24 +3,9 @@ import type { ReactNode } from 'react';
 import { headers } from 'next/headers';
 
 import './styles.css';
+import './themes.css';
 import { ThemeToggle } from './theme-toggle';
-
-const themeScript = `(() => {
-  try {
-    const stored = localStorage.getItem('modelnaru-theme');
-    const mode = stored === 'light' || stored === 'dark' ? stored : 'system';
-    const resolved = mode === 'system'
-      ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-      : mode;
-    document.documentElement.dataset.theme = resolved;
-    document.documentElement.dataset.themeMode = mode;
-  } catch {
-    document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
-    document.documentElement.dataset.themeMode = 'system';
-  }
-})();`;
+import { themeScript } from './theme';
 
 export const metadata: Metadata = {
   applicationName: 'ModelNaru',

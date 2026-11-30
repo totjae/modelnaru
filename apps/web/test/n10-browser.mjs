@@ -1,8 +1,10 @@
 // Run from the repository root with MODELNARU_BROWSER_MODULE pointing to an
 // existing playwright/index.mjs. Uses only a loopback fixture API and built Web.
+// MODELNARU_WEB_ORIGIN optionally reads deployed Web assets without API writes.
 import assert from 'node:assert/strict';
 import { installDesignAudit } from './design-system-audit.mjs';
 import { createServer, request as httpRequest } from 'node:http';
+import { request as httpsRequest } from 'node:https';
 import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -12,7 +14,13 @@ const { chromium } = await import(
   pathToFileURL(process.env.MODELNARU_BROWSER_MODULE).href
 );
 const root = resolve(import.meta.dirname, '../../..');
-const output = resolve(root, 'tmp/ui-feedback/n10');
+const deployedOrigin = process.env.MODELNARU_WEB_ORIGIN;
+assert(!deployedOrigin || deployedOrigin === 'https://chat.mihoservice.xyz');
+const productionRequests = [];
+const output = resolve(
+  root,
+  deployedOrigin ? 'tmp/ui-feedback/n10-deployed' : 'tmp/ui-feedback/n10',
+);
 const screenshots = [];
 async function capture(options) {
   await page.screenshot(options);
@@ -43,27 +51,29 @@ const listen = (server) =>
 const spare = createServer();
 const nextPort = await listen(spare);
 await new Promise((done) => spare.close(done));
-const next = spawn(
-  process.execPath,
-  [
-    resolve(root, 'apps/web/node_modules/next/dist/bin/next'),
-    'start',
-    '--hostname',
-    '127.0.0.1',
-    '--port',
-    String(nextPort),
-  ],
-  {
-    cwd: resolve(root, 'apps/web'),
-    windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  },
-);
+const next = deployedOrigin
+  ? null
+  : spawn(
+      process.execPath,
+      [
+        resolve(root, 'apps/web/node_modules/next/dist/bin/next'),
+        'start',
+        '--hostname',
+        '127.0.0.1',
+        '--port',
+        String(nextPort),
+      ],
+      {
+        cwd: resolve(root, 'apps/web'),
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
 let serverLog = '';
-next.stdout.on('data', (part) => {
+next?.stdout.on('data', (part) => {
   serverLog += part;
 });
-next.stderr.on('data', (part) => {
+next?.stderr.on('data', (part) => {
   serverLog += part;
 });
 const now = new Date().toISOString();
@@ -207,13 +217,24 @@ function emit(job, name, text = '') {
 const gateway = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://fixture');
   if (!url.pathname.startsWith('/api/')) {
-    const upstream = httpRequest(
+    if (deployedOrigin && !['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(405);
+      return res.end();
+    }
+    const target = new URL(deployedOrigin || `http://127.0.0.1:${nextPort}`);
+    const headers = { ...req.headers, host: target.host };
+    if (deployedOrigin) {
+      delete headers.cookie;
+      delete headers.authorization;
+      productionRequests.push({ path: url.pathname, method: req.method });
+    }
+    const upstream = (deployedOrigin ? httpsRequest : httpRequest)(
       {
-        hostname: '127.0.0.1',
-        port: nextPort,
-        path: req.url,
+        hostname: target.hostname,
+        port: target.port || 443,
+        path: url.pathname + url.search,
         method: req.method,
-        headers: { ...req.headers, host: `127.0.0.1:${nextPort}` },
+        headers,
       },
       (response) => {
         res.writeHead(response.statusCode, response.headers);
@@ -403,7 +424,7 @@ const gateway = createServer(async (req, res) => {
 let browser;
 let page;
 try {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; !deployedOrigin && i < 100; i++) {
     if (
       await fetch(`http://127.0.0.1:${nextPort}`).then(
         (r) => r.ok,
@@ -418,7 +439,18 @@ try {
   browser = await chromium.launch({ channel: 'msedge', headless: true });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
+    serviceWorkers: 'block',
   });
+  if (deployedOrigin) {
+    await context.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) {
+        external.push(url.origin);
+        return route.abort();
+      }
+      return route.continue();
+    });
+  }
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await context.addCookies([
     { name: 'modelnaru_csrf', value: 'fixture-csrf', url: origin },
@@ -1354,6 +1386,12 @@ try {
     JSON.stringify(
       {
         status: 'passed',
+        apiMode: 'loopback-fixture',
+        webOrigin: deployedOrigin || origin,
+        productionApiRequests: productionRequests.filter((r) =>
+          r.path.startsWith('/api/'),
+        ).length,
+        productionRequests,
         starts,
         cancels,
         subscriptions,
@@ -1407,6 +1445,6 @@ try {
   await browser?.close();
   gateway.closeAllConnections();
   await new Promise((done) => gateway.close(() => done()));
-  next.kill();
+  next?.kill();
   await writeFile(resolve(output, 'next.log'), serverLog);
 }

@@ -1,5 +1,185 @@
 # ModelNaru 시험 계획·결과
 
+## UI-T4R 포커스 폐기 검증 (2026-12-01, 로컬 완료)
+
+사용자 폐기 요청에 따라 포커스 비노출과 남은 페이퍼·소프트/기존모드 보존을 검증했다. 계약은 WEB_UI_SPEC/DESIGN_SYSTEM UI-T4R다. 증거 위치는 ignored tmp/ui-t4-retire-20261201이며 최신 Web build·loopback fixture만 사용했다.
+
+- pnpm --filter @modelnaru/web test: 기존11파일/51시험 통과. 폐기 midnight는 유효값에서 제외되며 OS light/dark에 맞는 시스템 fallback을 확인한다.
+- Web build/타입과 theme.ts/theme.test.ts/design-system-audit.mjs lint, 수정4파일 형식 통과.
+- switching/result.json·design-audit.json: 실제 선택 목록5개, 페이퍼/소프트2종 전환·저장·새로고침·JS 로딩 전 첫 페인트, 작성 초안·키보드, 데스크톱1440/모바일390·320 및 라이트/다크8캡처/8감사 위반0. errors/external0. 기존 midnight 원본을 유지하면서 시스템 모드로 표시되는 것을 브라우저에서도 확인했다.
+- preservation.json: 이전5제품 파일 해시 동일 및 나머지2종 CSS 보존. 제거 대상은 테마 옵션/전용 CSS·감사 예외이며 상태/API/DB 변경 없음.
+
+실기기 키보드/Safari·보조기술·운영 화면은 이번에 재검증하지 않았다. 두 테마의 기존 로그인/관리자/선택창 전반 검사 결과는 UI-T3이며 새 전체 검사를 했다고 주장하지 않는다. HA-01~03/HC-01 보류 유지. 운영 배포는 수행하지 않았다.
+
+## UI-T4 포커스 검증 (2026-12-01, 로컬 완료)
+
+목적: DESIGN_SYSTEM UI-T4의 새 단색 콘셉트와 WEB_UI_SPEC UI-T4의 midnight 저장 호환·다른 테마/초안 보존을 확인한다. 사용자가 UI-T3F를 폐기한 요청이며 비교 대상은 작업 전 로컬 미커밋 상태다. 서버/실DB/유료 Provider를 사용하지 않고 최신 production Web build와 loopback fixture로 실행했다. 증거는 ignored tmp/ui-t4-focus-20261201이다.
+
+| 검사 | 실제 결과 |
+| --- | --- |
+| Web 단위·build | pnpm --filter @modelnaru/web test 51시험/11파일 통과, 최종 build/타입 통과 |
+| 범위 정적 검사 | theme.ts·design-system-audit.mjs lint 및 themes.css/theme.ts/audit 형식 통과 |
+| R3 대화/선택 패널 | 51캡처/51디자인 감사, errors/external/위반0 |
+| 두 모델 비교 | 11캡처/11감사, errors/external/위반0 |
+| N11 로그인/관리자/게스트 | 108캡처/107감사, errors/external/위반0 |
+| 테마 선택/복원 | 11최종 캡처/11감사, 기존5모드·시스템/잘못된 값·JS 로딩 전 첫 페인트·초안·키보드 통과 |
+| 포커스 형태/일반 모바일 | 작성창 최대880px·배경 image/filter/가상요소 없음·전송 버튼22px 곡률. 320/390px에서 작성창 양옆12px, 전송44px가 화면 안에 있으며 수평 넘침 없음 |
+| 보존 | chat-workspace-menu.tsx/chat-workspace.tsx/layout.tsx/styles.css/theme-toggle.tsx 작업 전5해시 동일. 다른 테마 CSS 동일. 제거한 black-grain/black-relief SVG의 백업 해시 일치 |
+| 한 가지 시안 | naru-focus.html 1080/390/320의3폭, 모델/추론/템플릿 조작·목록 복귀·초안 보존·수평 넘침 없음·JS errors0 |
+
+제품 브라우저 합계181캡처/180디자인 감사 위반0이며 실제 화면을 추가 육안 확인했다. 기존 대비 기준 본문4.5:1/컨트롤3:1·44px·400px/모바일12px를 완화하지 않았다. 첫 switching 실행은 Escape로 메뉴를 닫고 사라진 option을 조회한 하네스 오류로 실패했고, 메뉴가 열린 상태에서 이름을 검증하도록 수정했다. 이후 최종 result.json과 design-audit.json이 성공이다. failure.png/failure.json은 중간 실패 이력이며 최종 개수에 포함하지 않는다.
+
+최종 증거: r3/comparison/n11/switching의 result.json·design-audit.json, verification-summary.json, preview-result.json. 시안은 로컬 화면 예시이며 실제 API 전송을 하지 않는다. 실제 iOS Safari/Android 키보드·스크린리더·운영 화면은 미검증이다. 기존 HA-01~03 및 HC-01은 사용자 지정 보류이고 이번 수정으로 해결했다고 주장하지 않는다. 운영 배포 및 새 유료 Provider 재현은 범위 밖이다.
+
+## UI-T3F 배경 투과 글래스 검증 (2026-12-01, 로컬 완료)
+
+기준은 DESIGN_SYSTEM UI-T3F, 범위는 IMPLEMENTATION_PLAN UI-T3F다. 기존 UI-T3B 결과와 구분하여 ignored tmp/ui-t3-realglass-20261201에 원본 하네스/캡처/JSON을 저장했다. 실제 API/DB/자격증명과 외부 Provider를 사용하지 않았다.
+
+- Web production build(타입 포함), CSS/감사 Prettier, 감사 ESLint, 자체 SVG XML 파싱 통과. 새 패키지/lockfile/런타임 변경 없음. CSS 중심 변경이므로 기존51개 Web 단위 시험은 이번에 다시 실행하지 않았다.
+- R3 51캡처/51감사, 비교11/11, N11 로그인·게스트·관리자108/107, 테마 전환12/12: 총182 UI 캡처/181감사 위반0. 각 최종 result/design-audit JSON, pageerror/외부 요청0 확인. 400px/12px 패널·초안/모바일·선택 저장/새로고침/OS/첫 화면·다른 테마 복귀를 검사했다.
+- 실제 작성창 뒤에5px 간격 밝고 어두운 패턴을 놓고 ::before 필터만 on/off했다. 중앙 빈 영역의 인접 픽셀 변화량은21.1712→0.01251, 두 화면 평균 차이는53.025/255였다. 즉 칠해진 gradient가 아니라 실제 뒤쪽 패턴이 확산된다. optical-filtered/unfiltered.png와 switching/result.json에 증거가 있다.
+- 검증 중 :is의 가장 높은 명시도가 작성창 배경을 불투명하게 덮는 결함(픽셀 차이0)을 발견하고 작성창 기본 스타일을 분리해 해결했다. 감사에 본체 투명/필터 없음·가상요소 필터/클릭 통과·그라데이션 없음 검사를 추가했다. 첫 테스트의 임시 스타일 삽입은 CSP에 차단되어 기존 nonce를 사용하는 모의 검사로 수정했으며 제품 CSP는 변경하지 않았다. failure 파일은 중간 시도이며 최종 result가 성공 근거다.
+- prefers-reduced-transparency를 CDP로 모의하고 forced-colors를 emulation하여 필터 none/불투명 표면 확인. CSS @supports 규칙을 일시 제외한 모의 상태에서5표면 모두 filter none/rgb(16,17,19), 검사 후 복원 확인. 실제 구형 브라우저 시험은 아니다.
+- 배경1440×900/390×844/320×568 전체 픽셀을 분석했다. 초기 판재 선에서 경계2.87:1이 나와 선 밝기를 낮췄다. 최종 최저 본문10.50:1·보조6.47:1·골드6.57:1·컨트롤 경계3.10:1. 실제 사진/유동 콘텐츠를 배경으로 쓰는 테마가 아니며 명도 상한을 자체 SVG로 제한한다.
+- baseline.json 대비 기존 제품7파일 hash 일치, themes.css의 paper/soft/공통·기존 light/dark CSS 동일. 검사 종료 후 서버/브라우저 프로세스 정리. verification-summary.json에 집계한다.
+- glass-materials.html 시안은 스모크/검은 판재, 프로스트/직조, 클리어/리브드 메탈3종×1080/390/320px 총9뷰 overflow0/pageerror0, 실제 carousel 전환/초안 포커스 통과. 화면을 직접 확인했다. 제품에는 첫 방향만 적용했으며 나머지2종은 시안이다. 세 가지 모두 실제 backdrop-filter를 사용한다. 시각화 플러그인 버전 경로가 작업 중 바뀌어 이전 검증의 standalone wrapper를 재사용했고 새 fragment를 삽입해 검사했다.
+
+한계: Windows headless Edge/모의 API·viewport 검사이며 실제 iOS Safari/Android·모바일 GPU 비용/배터리·보조기술/Apple Liquid Glass의 물리적 굴절 동일성은 검증하지 않았다. 운영 배포·실DB 변경 없음. 기존 HA-01~03 극단 비율/HC-01 경합 보류는 유지한다.
+
+## UI-T3B 검은 면적·선택적 글래스 검증 (2026-12-01, 로컬 완료)
+
+대상은 DESIGN_SYSTEM UI-T3B의 midnight CSS·자체 제작 질감 SVG·효과 감사 선택자다. Web production build(TypeScript/standalone 포함), themes.css/design-system-audit.mjs Prettier, 감사 파일 ESLint, SVG XML 파싱 통과. 새 asset은 기존 Dockerfile의 public 전체 복사 대상이며 실제 로컬 HTTP200/image/svg+xml과 렌더링을 확인했다. 새 의존성·동작 로직은 없어 기존 단위시험을 반복하지 않고 렌더링/상태 회귀를 수행했다.
+
+R3 51캡처/51감사·207HTTP, N11 108캡처/107감사·358HTTP, 비교11캡처/11감사·57HTTP, 전환11캡처/11감사 합계181캡처/180감사 위반0. 모든 하네스 pageerror/외부요청0이다. 모델·추론·템플릿/비교/로그인·게스트·관리자/설정·오류 및 실제 테마 선택·초안/저장·첫 화면·OS/키보드·320×568/390×844/1440×900을 확인했다. 상단/사이드바는 gradient/blur 없음, 작성창은 반사만 있고 filter 없음, 말풍선/활성 카드/새 대화·첨부 버튼은 반사/12px blur임을7선택자에서 명시 검증했다. 더 좁은 gradient/blur 감사 예외가 다른 화면도 검사한다.
+
+별도 질감3장을 실제 렌더링해 모든 픽셀을 조사한 최대 밝기 RGB11/11/12에서 text17.56, text-soft13.81, muted10.82, accent10.99, control-line5.18로 기준을 통과했다. switching/result.json의 skyContrast 필드명은 기존 검사 재사용 명칭이며 현재 내용은 우주가 아닌 무광 질감이다. baseline.json의 기존 제품6파일 해시 동일, 다른 테마 CSS 보존을 확인했다. 증거는 ignored tmp/ui-t3-black-20261201/{r3,n11,comparison,switching}, verification-summary.json과 기존/새 CSS다.
+
+배경 비교 시안 black-gold-backgrounds.html은 제품과 구분한 대화용 시안이다. 1080/390px에서3후보 총6화면의 실제 순환 이전/다음·보이는 variant·가로 넘침 없음·입력/포커스 및 pageerror0을 검증하고 육안 확인했다. preview-result.json/preview-*.png가 증거다. 중간 검증은 캐러셀 끝에서 이전 버튼이 비활성화된다고 가정해 순환했으므로 종료하고, 실제 active variant를 최대3회 이내에 확인하는 검사로 수정했다. 시안은 금속/석재 배경을 제품에 저장하거나 서버에 쓰지 않는다. 원본 재질 이미지는 복사하지 않았고 출처/디자인 판단은 DESIGN_SYSTEM에 구분했다.
+
+한계: 로컬 headless Edge·모의 API 결과다. 실제 모바일 기기/키보드·보조기술, blur 미지원 브라우저, 실제 Docker 배포·운영/실 Provider 호출은 수행하지 않았다. 기존 극단 비율 HA-01~03·HC-01 경합은 범위 밖이다. 배경 최종 취향은 사용자 피드백 대상이며 검증 완료가 사용자의 배경 선택을 뜻하지 않는다.
+
+## UI-T3A 앰버·골드 검증 (2026-11-30, 로컬 완료)
+
+DESIGN_SYSTEM UI-T3A의 midnight 색상값만 변경했다. 최종 Web production build(TypeScript/standalone 포함), themes.css Prettier 통과. 동작 코드·의존성/시험 기준은 그대로이며 기존 단위시험을 재실행하지 않고 영향받는 브라우저 렌더링을 검증했다. 모든 생성/실행은 로컬 모의 API이며 pageerror/외부요청0이다.
+
+R3 midnight51캡처/51감사·207HTTP(모델/추론/템플릿·모바일 패널), N11 midnight 및 고정 모드108캡처/107감사·358HTTP(로그인/게스트/관리자·Provider·모델·오류/설정), 전환11캡처/11감사(신규3종·기존3모드/초안/복원·OS·첫 화면/키보드·320×568/390×844/1440×900) 통과. 합계170캡처/169감사 위반0. 조건부 메뉴의 저장값 effect가 적용되기 전에 읽는 하네스 경합은 dark 복원 완료 대기를 추가해 동기화했으며 제품 동작·기대값은 변경하지 않았다.
+
+별도 배경3장을 캔버스로 읽어 모든 픽셀의 최대 상대 휘도에서 대비를 계산했다. 최종1440에서 RGB100/85/53 기준 text6.61, text-soft5.53, muted4.66, accent4.80, control-line3.30이며390/320은 이보다 높다. 초기 muted4.20/control-line2.98 실패를 밝기 보완 후 재검증한 결과다. 실제 데스크톱 화면도 육안 확인했다. 증거는 ignored tmp/ui-t3-amber-20261130/{r3,n11,switching}, verification-summary.json, switching/result.json의 skyContrast이며 failure 파일은 중간 실행 이력이다.
+
+baseline.json으로 기존 제품/감사7파일 해시 동일을 확인했고 themes-before.css와 현재 CSS의 색상 리터럴을 제거한 구조가 완전히 같다. 다른 테마/형태·배치·저장 상태 변경 없음. 이전 UI-T3G의 비교/글래스 좌표 검증은 구조가 동일한 범위에서 유지하되 이번에 비교 하네스를 별도 재실행했다고 주장하지 않는다. 한계는 headless Edge·모의 API·대표3크기이며 실제 모바일 기기/키보드·보조기술·모든 해상도/브라우저·운영 배포는 미검증이다. HA-01~03/HC-01은 범위 밖이다.
+
+## UI-T3G 우주 배경 글래스 검증 (2026-11-30, 로컬 완료)
+
+DESIGN_SYSTEM UI-T3G의 midnight CSS와 해당 명세에 따른 감사 허용 선택자/blur값만 변경했다. 최종 production build(TypeScript/standalone 포함), themes.css·design-system-audit.mjs Prettier와 감사 파일 ESLint 통과. 선택/저장 로직과 단위시험 대상은 변경하지 않아 UI-T3의 Web51시험 결과를 유지하고, 이번에는 영향받는 실제 렌더링을 검증했다.
+
+| 검사                           | 최종 결과                                                                                                                                                                                                                                                      |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R3 midnight                    | 51캡처/51감사·207HTTP, 대화/모델·추론/템플릿·모바일 패널 좌표 통과                                                                                                                                                                                             |
+| N11 midnight 및 기존 고정 모드 | 108캡처/107감사·358HTTP, 로그인·게스트·관리자/Provider·모델/설정·오류 상태 통과                                                                                                                                                                                |
+| 비교 midnight                  | 11캡처/11감사·57HTTP, 비교 작성·설정·결과 통과                                                                                                                                                                                                                 |
+| 테마 전환/보존                 | 11캡처/11감사, 신규3종·기존3모드의 메뉴 선택/초안/저장 복원·OS 변경·첫 화면·키보드·320×568/390×844/1440×900 통과                                                                                                                                               |
+| 실제 우주 배경 대비            | 별/성운을 동일 CSS로 렌더링한 배경3장을 캔버스로 읽어 모든 픽셀의 최대 상대 휘도를 조사. 1440의 가장 밝은 RGB52/80/110에서 text7.49, text-soft6.75, muted5.13, accent4.89, control-line3.36. 390/320은 이보다 높은 대비로 통과                                 |
+| 기존 변경 보존                 | styles.css/chat-workspace.tsx/chat-workspace-menu.tsx/theme.ts/theme-toggle.tsx/layout.tsx6파일 사전 해시 동일. 페이퍼/소프트 데스크톱·대표 모바일, 기존 다크 대표 PNG 바이트 동일. 기존 라이트는 전환/컨트롤/감사를 통과했으며 PNG 완전 동일 판정은 하지 않음 |
+
+UI181캡처/180감사 위반0이며 별도 배경3장이다. 모든 하네스 pageerror/외부요청0. 실제 화면 육안 확인도 완료했다. 증거/재현 하네스는 ignored tmp/ui-t3-glass-20261130/{r3,n11,comparison,switching}, 종합 verification-summary.json, 보존 baseline.json이다. switching/result.json의 skyContrast에 실제 픽셀 대비가 있다. 중간 failure 파일은 최종 result/design-audit와 구분한다.
+
+검사 중 chat-main의 기존 불투명 배경이 우주를 가리는 원인을 찾아 midnight에서만 투명하게 수정했다. 초기 별빛의 가장 밝은 픽셀이 muted2.35:1로 측정되어 별의 불투명도를 낮춘 뒤 위 수치로 재검증했다. 조건부 테마 메뉴의 effect 적용 전 값을 읽는 하네스 경합은 실제 선택 복원 완료 대기로 수정했으며 제품 로직이나 인수 기준은 완화하지 않았다.
+
+한계: 로컬 Windows headless Edge·모의 API 검증이며 운영/실제 Provider·실계정/실데이터에는 접근하지 않았다. 실제 iOS/Android 키보드·보조기술 및 backdrop-filter 미지원 브라우저의 육안 fallback은 미검증이다. 배경 대비 수치는 위3크기의 실제 렌더링 전체 픽셀에 대한 결과이며 임의의 모든 해상도/브라우저를 측정했다는 뜻은 아니다. 기존 HA-01~03 극단 비율/HC-01 경합은 범위 밖이며 운영 배포도 하지 않았다.
+
+## UI-T3 세 테마 검증 (2026-11-30, 로컬 완료)
+
+대상은 DESIGN_SYSTEM/WEB_UI_SPEC UI-T3의 새3테마와 기존 시스템·라이트·다크 호환이다. UI-HB/HR 등 이전 미커밋 변경을 포함한 로컬 production build를 사용했다. Web Vitest11파일51시험(초기 테마/저장 예외 신규9시험 포함), Next build/TypeScript/standalone, 변경 제품·시험 파일 ESLint/Prettier 통과. 기존 매트 감사는 유지하고 문서에 정의된 새 테마별 모서리와 미드나이트의 제한된 gradient/blur 허용만 명시했다.
+
+| 검사                 | 결과·증거                                                                                                                                                                                                                                              |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 새3테마 R3           | 129캡처/129감사·207HTTP, 대화/추론·직접 문자열/템플릿/모바일 선택창·관리 템플릿 회귀 통과. tmp/ui-t3-themes-20261130/r3                                                                                                                                |
+| 새3테마 N11          | 276캡처/275감사·726HTTP, 로그인/관리자·게스트/Provider·모델/설정·입력 오류 상태 통과. tmp/ui-t3-themes-20261130/n11                                                                                                                                    |
+| 새3테마 비교         | 29캡처/29감사·57HTTP, 비교 작성·모델별 설정·실행/결과 상태 통과. tmp/ui-t3-themes-20261130/comparison                                                                                                                                                  |
+| 기존 라이트·다크 N10 | 56캡처/56감사·150HTTP, 레이아웃·모델/설정·생성/취소/오류 회귀 통과. tmp/ui-feedback/n10                                                                                                                                                                |
+| 실제 테마 전환       | 11캡처/11감사, 1440×900 및320×568/390×844. 실제 메뉴에서6옵션 확인, 새3종 전환 중 초안 보존·새로고침 선택 복원·명시 테마의 OS 독립·system 추종·기존8px 컨트롤 복원·잘못된 저장값 fallback·Escape 포커스 복귀 통과. tmp/ui-t3-themes-20261130/switching |
+
+총501캡처/500디자인 감사 위반0, 모든 하네스 pageerror/외부요청0이다. 신규3테마는 별도 브라우저 context에서 Next JavaScript 자산을 차단해 React hydration 없이 저장된 테마·color-scheme이 초기 스크립트로 적용되는 것도 확인했다. 이 의도적인 자산 차단은 기능 실패로 집계하지 않았다. 저장 접근 실패는 theme.test.ts에서 검사했다. 실제 fixture의 대표 대화 화면3종과 모바일 화면을 육안 확인했다. 결과 JSON과 PNG는 위 ignored 경로에 있으며 초기 failure 파일은 중간 실행 이력이므로 최종 result/design-audit와 구분한다.
+
+검사 중 소프트 테마 보조 문구 대비4.44:1을 발견해 muted를 #626075로 진하게 조정했고, 미드나이트 작성창의 backdrop-filter가 자식 fixed 모델 선택창 기준점을 바꾸는 문제를 확인해 작성창은 반투명 배경만 남겼다. 이후 R3/N11을 strict 감사로 재실행해 통과했다. 테마 전환 probe의 조건부 메뉴 렌더링 대기도 실제 표시 완료를 기다리도록 수정했으며 제품 인수 기준을 완화하지 않았다. 기존 최대400px 선택창·모바일12px 여백·두 줄 입력창 및 기존 theme 저장 키를 유지한다.
+
+한계: Windows headless Edge와 loopback 모의 API 결과다. 운영 API/DB·실제 Provider/실계정·실첨부에 접근하지 않았으며 운영 배포, 실제 iOS Safari/Android 키보드·보조기술, 지원하지 않는 브라우저의 blur fallback 육안 검증은 미실시다. 사용자 지정으로 HA-01~03 극단 비율 대응은 보류하며 HC-01 초기 목록 경합도 범위 밖이다. 신규 의존성·서버 설정·설치 명령 변경 없음. 검증 원장에 기록한 이 한계를 전체 UI 결함 해소로 확대하지 않는다.
+
+## UI-HR 모바일 복귀 버튼 검증 (2026-11-30, 로컬 완료)
+
+사용자가 HC-02만 선택해 chat-workspace.tsx의 `mobile-list-close`에 `quiet-button`을 추가했다. Web build(타입/standalone 포함), 해당 TSX ESLint/Prettier 통과. 직전 UI-HC 제품 해시와 대조해 이 문자열 추가를 제외한 TSX 바이트가 동일하고 styles.css/chat-workspace-menu.tsx 해시도 동일함을 확인했다.
+
+기존 R3 fixture/디자인 감사를 재사용한 ignored `tmp/ui-hr-return-20261130/browser.mjs`에서 실제 테마 UI를 선택하고 light/dark×320×568/390×844/767×900 총6상태를 검사했다. border1px solid/radius8px/44px 이상/viewport·가로 넘침 없음·hover 배경/동일 문구색·focus-visible 통과. 클릭 또는 Enter로 복귀 후 선택 대화 제목과 작성 초안 유지, 두 테마에서768/1024/1440px의 CSS display none 확인. 디자인 위반/pageerror/외부 요청0, 다크390 캡처 육안 확인. 증거는 같은 폴더 results/{result,design-audit}.json 및6개 PNG다.
+
+모든 API는 로컬 fixture이며 운영/API/DB/설정에 접근하지 않았다. 한 줄 스타일 연결이므로 별도 단위시험/전체 UI 회귀를 추가 반복하지 않았다. 사용자 요청에 따라 극단적인 화면 비율과 다른 감사 결함은 수정·재검사하지 않았으며 실제 모바일 기기/키보드·운영 배포 검증으로 확대하지 않는다. 운영 미반영이다.
+
+## UI-HC 최신 로컬 UI 전체 검사 (2026-11-30, 검사 완료·미해결 5건)
+
+사용자의 UI-HB 이후 전체 검사 요청을 IMPLEMENTATION_PLAN UI-HC 범위로 수행했다. HEAD0ec71dd 이후 미커밋10파일과 UI-HB 제품3파일을 보존했다. 직전 UI-HB에서 성공한 production build를 사용했으며 제품 해시가 동일해 다시 빌드하지 않았다. 운영 Web92581ad는 UI-HB 미반영 상태다. 이번 확정 결함/원인/개선 제안은 UI_UX_AUDIT UI-HC가 원장이다.
+
+| 새 실행        | 캡처/감사 | 결과·범위                                                                                                                  | 최종 증거                                                       |
+| -------------- | --------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| R3             | 92/92     | 사용자 메뉴/설정·미저장/템플릿·검색·내보내기·추론·선택창·메시지 조작 인수 통과. HTTP206/pageerror0/외부0                   | `tmp/r3-browser`, 새 감사 폴더의 r3 result/design-audit 복사본  |
+| N11            | 192/191   | 사용자·관리자 로그인/TOTP 단계·게스트·관리자6탭·CRUD·실패/취소/오류 연결·키보드 인수 통과. HTTP542/pageerror0/외부0        | `tmp/ui-feedback/n11`, 새 감사 폴더의 n11 JSON 복사본           |
+| N10            | 56/56     | 대화 생성3/취소1/subscription6·첨부/복사/이전 메시지·반응형/테마/대비·reflow 인수 통과. HTTP150/pageerror0/외부0/CSP 위반0 | `tmp/ui-feedback/n10`, 새 감사 폴더의 n10 JSON 복사본           |
+| comparison     | 20/20     | 비교 작성/상세 설정·생성/취소/오류·결과 선택/복구 인수 통과. HTTP57/pageerror0/외부0                                       | `tmp/comparison-browser`, 새 감사 폴더의 comparison JSON 복사본 |
+| 첨부·낮은 높이 | 14/14     | 두 테마×7크기,6상태의 기존 하단 잘림 재현. pageerror/외부0                                                                 | `tmp/ui-hc-audit-20261130/attachments`                          |
+| 원인 집중 재현 | 11/11     | HA-01~03 재현,1첨부/없음 대조·visualViewport 모의·비교 B 스크롤·목록 높이. pageerror/외부0                                 | 같은 감사 폴더 focused                                          |
+| 버튼·목록 경합 | 12/12     | HC-01 초기 클릭3/3 취소·준비 후 클릭 성공, HC-02 복귀 버튼 스타일 확인. pageerror/외부0                                    | 같은 감사 폴더 controls                                         |
+
+합계397캡처/396전체 페이지 감사, 지정 디자인 규칙 위반0. N11 locator 캡처1개는 페이지 감사에서 제외된다. 최초4개 전체 회귀360캡처가 통과했어도 추가37캡처의 결함을 무시하지 않는다. HA-01 P1·HA-02/03 P2는 기존 미해결, HC-01 P2는 UI-HB 관찰의 재현 확정, HC-02 P3는 새 시각 불일치다. UI-HB의 직전30캡처/42측정은 동일 제품이므로 재사용하고 신규 수량에 더하지 않았다.
+
+방법·경계:
+
+- root에서 기존 `MODELNARU_BROWSER_MODULE`을 지정하고 `MODELNARU_WEB_ORIGIN`을 제거한 뒤 R3/N10/comparison은 `node apps/web/test/<이름>.mjs`, N11은 `pnpm --filter @modelnaru/api exec node --import tsx ../web/test/n11-browser.mjs` 실행. 각각 독립 loopback port/모의 API이며 운영 API·실키/실DB·유료 호출 없음. 서로 다른 결과 폴더를 사용하는 독립 검사만 병행했다.
+- 이전 UI-HA focused/attachment probes를 새 ignored 감사 폴더로 복사하고 출력 경로/로컬 build 사용만 변경했다. 집중 재현 비교latest404 4건은 fixture 미구현으로 기존 한계와 동일하다. 토스트를 닫고 좌표를 재며 운영 Provider 오류로 집계하지 않았다. 키보드 검사는 layout390×844/visual300·360 getter/event 모의이며 실제 휴대전화 검증이 아니다.
+- controls.mjs는 UI-HB의 R3 fixture를 재사용해 실제 테마 UI를 선택한 뒤 목록/메뉴/내보내기/미저장 확인의 버튼 computed style을 확인했다. 복귀 버튼만2px outset/radius0의 기본 스타일로 판정했다. 테두리 없는 pin/모델 선택은 의도된 예외로 구분했다. 현재 공통 감사는 radius>8만 실패하므로0px 네이티브 버튼을 놓칠 수 있다. 이 기준을 제품 완료의 전부로 보지 않는다.
+- 첫 목록 표시 직후 더 보기 클릭·cursor 응답800ms 지연을3회 실행했다. cursor 없는 초기250ms 갱신이 약200ms 뒤 발생해 cursor 요청이 모두 abort되고 추가 대화0건이었다. 실제 타이머/제품 코드 변조 없음. 초기 갱신 응답 후 클릭한 대조는 성공했다. API 실패 원인이 아닌 프런트의 요청 순서 경합이며 목록 준비 이후 기능 정상과 구분한다.
+- R3 light46/dark46, N11 light92/dark99, N10 light22/dark34, 비교 light9/dark11, 첨부 light7/dark7, focused light11, controls light4/dark8로 실제 dataset 기준 수량을 대조했다. 관리자 Provider320·게스트390·모바일 목록·첨부 가로를 추가 시각 확인했다.397개 전부를 육안 검토했다고 주장하지 않는다.
+
+기존 제품3파일 SHA256은 `tmp/ui-hc-audit-20261130/product-hashes.json`과 최종 값이 동일하다. 변경은 감사 문서5개와 ignored 계측뿐이며 기존 UI-HA/HB 구현/시험 수정은 보존했다. 이번에는 제품 수정이 없어 build/lint/단위시험을 중복 실행하지 않았다. 실기기 Safari/Android 키보드·주소창/IME/safe area·보조기술·실제 관리자 TOTP/외부 Provider·운영 배포 검증은 미실행이다. 자동 수정·배포 없이 미해결5건을 보고한다.
+
+## UI-HB 보조 버튼 검증 (2026-11-30, 로컬 완료)
+
+첨부 이미지의 대화 설정 취소·목록 추가 조회·메뉴 로그아웃 스타일만 변경했다. 제품 파일은 chat-workspace.tsx/chat-workspace-menu.tsx/styles.css3개이며 기존 UI-HA 미커밋6파일을 보존했다. 동작 계약은 WEB_UI_SPEC UI-HB.
+
+- 제품3파일 Prettier 및 TSX2파일 ESLint 통과. Web production build의 컴파일/TypeScript/페이지 생성/standalone 패키징 통과. 첫 sandbox 실행은 최종 symlink에서 Windows EPERM으로 실패했으며 같은 소스를 권한 있는 실행으로 재검증해 성공했다. 패키지/빌드 설정/검증 기준 변경 없음.
+- ignored `tmp/ui-hb-buttons-20261130/browser.mjs`는 기존 R3 로컬 API fixture/자산 프록시/디자인 감사를 재사용했다. 실제 테마 UI 선택 후 light/dark 각각320×568/390×844/1440×900, 총30캡처(테마별15)/42버튼 측정. 실제 dataset.theme도 각 측정에서 확인했다. 정상·hover·disabled·focus-visible,44px 이상/8px 모서리/1px 테두리/불투명 배경·화면 bounds 통과. 공통 디자인 위반0/pageerror0/외부 요청0/유료 호출0.
+- 초기 목록 갱신 완료 후 ‘대화 더 보기’는 cursor 요청1회·loading disabled/opacity0.5·다음 대화 표시/마지막 페이지 버튼 제거를 확인했다. 계정 메뉴/상단 더보기 로그아웃 두 위치를 검사하고 로그아웃 POST1회 후 로그인 화면 이동을 확인했다.
+- 설정 취소는 미저장 상태에서 ‘계속 편집’ 선택 시 입력 유지, 재취소→‘버리고 이동’ 후 저장 PATCH0회·다시 열었을 때 기존 값 복원 확인. 취소→설정 저장 순서, Primary/danger 색 구분과 모바일2열 footer는 유지됐다. 다크390 설정·다크320 메뉴·라이트1440 목록 등을 육안 확인했다.
+- 시험 보완: 처음에는 초기 목록 조회와 cursor 조회를 합산해 요청 수 검사가 실패했다. query를 함께 기록해 다음 페이지 요청을 분리했다. 이어 초기250ms 목록 갱신이 너무 이른 cursor 요청을 취소하는 경계를 관찰해 초기 갱신 완료를 시험 시작 조건으로 삼았다. 해당 요청 흐름은 이번 수정 대상이 아닌 기존 코드이며 **초기 로딩 직후 더 보기 경합은 해결됐다고 주장하지 않는다**. 별도 기능 개선 시 조사 대상이다.
+- 캡처 확인 중 dataset만 바꾸면 메뉴의 ThemeToggle mount가 저장된 system 테마를 다시 적용함을 확인했다. 시험을 실제 테마 선택 UI로 수정하고30상태 전부 재검사했다. 최종 design-audit.json의 light15/dark15와 각 실제 theme assertion을 근거로 삼는다. 제품 테마 동작은 변경하지 않았다.
+
+최종 증거: `tmp/ui-hb-buttons-20261130/results/{result,design-audit}.json` 및 이름에 테마/폭/상태를 포함한 PNG. 같은 폴더의 failure.json/png는 위 중간 실행 이력이며 최종 결과와 구분한다. 새 상호작용 로직을 만들지 않아 단위시험을 추가하거나 전체 API/DB 시험을 재실행하지 않았다. 운영 서버/실데이터·설정·파일은 접근·수정하지 않았고 로컬 fixture만 사용했다. UI-HA 높이3건·실기기 키보드/보조기술·운영 반영은 이번 완료에 포함되지 않는다.
+
+## UI-HA 운영 화면·모바일 감사 (2026-11-30, 검사 완료·결함 3건 미해결)
+
+IMPLEMENTATION_PLAN UI-HA에 따라 메인이 baseline0ec71dd clean/운영 Web92581ad·API c978f24/4서비스healthy를 확인하고 승인 시안과 운영 화면을 검사했다. 결함·원인·개선안·인수 기준의 원장은 [UI_UX_AUDIT.md](UI_UX_AUDIT.md) UI-HA다. 제품/API/DB/배포 설정은 변경하지 않았으며 검사 코드와 문서만 로컬 변경했다.
+
+| 실행                      | 결과·구분                                                                                                                                                                                                       | 증거                                                                                                                         |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| 실제 HTTPS 임시 사용자 UI | 기본 UI32+추가 모바일65=97캡처. 기존 두 줄 입력/56px 상단·계정/더보기·템플릿 등 확인. pageerror/외부 요청0. 낮은 높이 비교·목록 문제 재현                                                                       | `tmp/ui-ha-audit-20261130/real/{result,mobile-layout-audit,design-audit}.json`                                               |
+| 배포 자산 N10             | 56캡처, 생성3/취소1/재연결 subscription5, 기존 상호작용/상태/레이아웃 인수 통과. 운영API요청0, pageerror/외부 요청/CSP 위반0                                                                                    | `tmp/ui-feedback/n10-deployed/{result,design-audit}.json`                                                                    |
+| 긴 입력+첨부 경계         | 두 테마×7크기=14캡처. 844×390/768×360/320×280의6상태에서 하단 잘림. 다른4크기×2테마는 해당 경계 통과. pageerror/외부/운영API요청0                                                                               | `tmp/ui-ha-audit-20261130/attachments/attachment-layout-audit.json`                                                          |
+| 원인 집중 재현            | 11캡처. 상태줄 없는 첨부1개/없음 대조, 바깥 스크롤, visualViewport 단독 축소, 비교 B 내부 스크롤, 목록 높이 확인. pageerror/외부 요청0                                                                          | `tmp/ui-ha-audit-20261130/focused/focused-results.json`                                                                      |
+| 공개 진입 화면            | 실제 `/`·`/admin/login`·`/guest`×두 테마×320×568/390×844/844×390/390×360/320×280=30캡처. 가로 넘침0, 스크롤 후 입력/제출 버튼 전체 bounds·hit-test 통과, pageerror0                                             | `tmp/ui-ha-audit-20261130/public/{result,design-audit}.json`                                                                 |
+| 동일 배포 버전 기존 회귀  | R3 92/비교20/N11 192캡처(감사191) 결과 대조. 관리자 CRUD·미저장 이동·오류/TOTP 단계·게스트·설정 접근성·선택창400px 등 기존 인수 유지                                                                            | `tmp/r3-browser-deployed`, `tmp/comparison-browser-deployed`, `tmp/ui-feedback/n11-deployed`. 신규 실행 수량에 포함하지 않음 |
+| 실제 API·보존/정리        | 모의 Provider5/유료0. 로그인/생성/재생성/비교/편집·삭제/출처/검색·내보내기/추론 문자열·출력 필드·기본값 보존/잘못된 입력 통과. 중요8테이블/보호파일6/첨부6 검사 전후 동일. 임시 fixture/자격증명/container 제거 | 서버 private `tmp/ui-ha-audit-20261130/result.json`, `before.json`                                                           |
+
+새208캡처의 디자인 토큰 자동 위반은0이다. 이 검사는 버튼 크기·색상 등 지정 규칙을 확인하며, 잘린 조상의 실제 표시 영역까지 보장하지 않는다. 별도 좌표·hit-test·스크롤 검사로 **HA-01 P1 전송 버튼 잘림 / HA-02 P2 낮은 비교 영역 / HA-03 P2 목록 축소**를 확정했다. ‘208상태 전부 정상’으로 보고하지 않는다. 이전 UI-HD335상태는 당시 조합의 통과 기록이며 긴 입력+첨부+가로 화면이나 layout viewport와 visual viewport가 서로 다른 조건을 모두 검증한 것은 아니다.
+
+재현 품질·시험 자체 제한:
+
+- N10에 기존 R3/N11 방식의 선택적 `MODELNARU_WEB_ORIGIN=https://chat.mihoservice.xyz` 지원만 추가했다. 배포 자산 GET/HEAD 허용, cookie/authorization 제거, API는 loopback fixture, 비loopback 브라우저 요청 차단, service worker 차단. 환경변수가 없으면 기존 로컬 Next 경로 유지. 직접 실행 후 JS 구문·ESLint/Prettier/diff 확인. 제품 코드는 바꾸지 않아 전체 제품 build/단위시험을 중복 실행하지 않았다.
+- 임시 `real-audit.mjs`/`mobile-probes.mjs`/`attachment-probes.mjs`/`focused-probes.mjs`/`public-pages.mjs`/`server-audit.py`는 ignored `tmp/ui-ha-audit-20261130`에만 생성했다. 기존 실제API smoke와 디자인 감사 함수를 재사용했다. 실제 사용자의 대화 본문이나 비밀값을 보고서에 기록하지 않았다.
+- 모델 팝업844×390의 top8px는 자동 후보였으나 C4의12px 계약은 좌우이므로 결함에서 제외했다. 비교 모델 B는 처음 가려졌지만 내부 scrollTop26/87 후 hit-test가 통과해 ‘접근 불가’로 판정하지 않았다.
+- 집중 재현에서 N10 fixture가 지원하지 않는 `/api/conversations/a/comparisons/latest`에404 4회가 발생했다. fixture 한계로 기록하고 오류 토스트를 닫은 뒤 높이를 측정했다. 실제 운영API 오류로 집계하지 않았다. 별도의 실제 HTTPS97상태/API smoke는 정상 종료했다.
+- 공개 화면의 networkidle 대기가30초 timeout되어 `.n11-entry` 표시·font 준비를 기준으로 변경했다. 최초 경계 후보3건은 스크롤 종료 전 측정이었으며 즉시 스크롤+2 animation frame 후 동일 bounds 기준으로30상태 재검사해0건을 확인했다. 기준값을 완화하지 않았다.
+- visualViewport 재현은 layout390×844에서 height getter360/300과 resize 이벤트를 모의한 통제 시험이다. 실제 기기 키보드를 열었다고 주장하지 않는다. 실기기 Safari/Android 키보드·safe area·주소창·IME·보조기술/실제 관리자 TOTP·실키 Provider는 미검증이다.
+- 최종 JS 구문/ESLint/Prettier·diff 검사는 통과했다. 변경 문서5개 전체의 Prettier 검사는 기존 HEAD 원문에서도 모두 실패하는 형식 차이가 있어, 이번 추가 절만 포맷하고 과거 기록 전체를 재작성하지 않았다. 이를 새 제품 실패나 문서 전체 형식 통과로 보고하지 않는다.
+
+대표 실제 모바일390×844·데스크톱, 낮은 비교/사이드바, 첨부 가로·키보드 모의 및 관리자 로그인 화면을 육안 확인했다. 전208개를 모두 육안 검사했다고 주장하지 않는다. 기존 데이터/설정 보존과 임시 자원 정리를 마친 감사 완료이며, 개선3건은 별도 구현·검증이 필요하다. 새 제품 배포는 수행하지 않았다.
+
 ## UI-HD 운영 배포 검증 (2026-11-30 완료)
 
 사용자 배포 승인 및 IMPLEMENTATION_PLAN UI-HD 계약에 따라 단계별 검증 후 진행했다. 서버 baseline6cbf2c7 clean/4서비스healthy/여유106GiB 확인, 로컬 UI-H16파일을 보존하고 제품92581ad76f0b205cc5ad331cc1868b6b25a408ea로 확정했다. API c978f24는 유지하며 Web만 교체했다. 제품·DB·의존성 추가 변경 없음.

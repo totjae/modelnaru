@@ -1,5 +1,111 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-TD 두 신규 테마 운영 배포 (2026-12-01, 진행 중)
+
+사용자가 남은 페이퍼/소프트 테마를 포함한 개선사항의 운영 배포·사전 백업·사후 검증을 승인했다. 서버 mihoservice_server /home/totquf4171/modelnaru-git의 HEAD0ec71ddc40a4100e9490dac8bc4ed798ec659f7b clean·Web92581ad/API c978f24·4서비스healthy를 읽기 확인했다. 메인이 배포/검증을 수행한다. 기준은 WEB_UI_SPEC UI-HB/HR/T3/T4R, DESIGN_SYSTEM UI-T3/T4R, 기존 DEPLOYMENT_RUNBOOK UI-HD 및 백업 명세다.
+
+제품 허용 변경은 apps/web/app의 chat-workspace-menu.tsx/chat-workspace.tsx/layout.tsx/styles.css/theme-toggle.tsx/theme.ts/themes.css 7개다. 기존 미커밋 검사/문서도 함께 버전으로 고정하되 API/DB/migration/의존성/런타임 설정/운영 자격증명은 변경하지 않는다. 허용 생성 scripts/deploy-ui-themes.py 및 scripts/ui-themes-deployment-browser.mjs(기존 Web 전용 배포와 실제 임시 계정 검증을 새 baseline/테마 범위로 갱신), tmp/ui-themes-deploy-20261201 검증 자료. 문서 PLAN/STATUS/HANDOFF/TEST_PLAN/DEPLOYMENT_RUNBOOK/README를 갱신한다. GitHub 전송 없이 승인된 운영 서버로 코드 전용 archive/bundle을 직접 전송한다.
+
+순서/gate: 변경 범위·기존51시험/build 확인→release 고정/해시 검증→운영을 유지한 Linux Web image build→유휴 확인/앱 일시 정지→새 DB/첨부/설정/키 백업 및 별도 DB 복구 검증→32테이블·보호파일/첨부·28migration·API/DB container 대조→Web만 교체→health/HTTP/TLS→임시 계정과 로컬 mock Provider로 실제 API/화면(기존2+신규2테마) 검증→배포 자산/모의API 신규2테마 회귀→임시 fixture 정리·보존 재확인·문서. 한 gate 실패 시 다음 단계로 진행하지 않는다. 배포 실패는 보존한 Web image로 복구하고 실제 DB를 덮어쓰지 않는다.
+
+완료 조건은 사전 백업/격리복구·새2테마/폐기테마 비노출·실제 로그인/대화/설정·모바일320/390·서버4서비스·데이터/설정 보존과 임시 자원 정리다. API의 유료 Provider 호출은 하지 않으며 HA-01~03/HC-01 보류 및 실기기/보조기술 한계를 유지한다. 백업/rollback image/비밀값 없는 검증 기록은 보존한다.
+
+## UI-T4R 포커스 폐기 (2026-12-01, 로컬 완료)
+
+사용자가 UI-T4 콘셉트를 폐기하고 나머지 신규2종 구현 여부를 확인하도록 요청했다. 메인이 theme.ts의 midnight 옵션, themes.css의 midnight 전용 스타일/공유 선택자, 디자인 감사의 해당 테마 예외만 제거한다. 기존 theme.test.ts의 허용값/폐기값 시험을 갱신한다. 다른 테마·TSX/상태·대화/초안·저장 원본·API/DB/의존성/배포는 변경하지 않는다. 폐기된 midnight 저장값은 기존 미지원 값 처리대로 시스템 테마로 표시되며 저장값 자체를 지우거나 덮어쓰지 않는다.
+
+문서 허용: DESIGN_SYSTEM/WEB_UI_SPEC/README/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF. 검증 자료는 tmp/ui-t4-retire-20261201에 생성한다. 순서: 계약→포커스 제거→단위/build/범위 정적 검사·페이퍼/소프트/기존모드 전환/초안 검증→기록. 완료는 포커스 비노출·잔여2종과 기존3모드 보존 확인이며 운영 배포는 제외한다. 실패 시 후속 단계 전에 원인을 수정한다.
+
+완료: 포커스 옵션/전용 CSS·감사 예외를 제거했다. Web51시험·build/타입·lint/형식, 남은2테마/기존모드 전환8캡처/8감사 위반0, 저장/초안/폐기 ID fallback 및 기존5제품 파일/나머지 CSS 보존을 확인했다. 실제 결과는 TEST_PLAN UI-T4R, 운영 미반영이다.
+
+## UI-T4 포커스 콘셉트 교체 (2026-12-01, 로컬 구현·검증 완료)
+
+사용자가 UI-T3F를 포함한 기존 글래스 콘셉트를 폐기하고 Android AI Glasses 디자인 원칙을 기준으로 새 콘셉트 하나를 요청했다. 메인이 공식 원칙/스타일/색상/구성요소와 시각 예시를 읽고 웹 채팅용 포커스로 재설계한다. UI-T3F의 블랙·골드/질감/유리 방향은 현행 기준에서 폐기하지만 기존5테마·기능/설정·미커밋 작업은 보존한다. 시각 원장은 DESIGN_SYSTEM UI-T4, 상태/호환은 WEB_UI_SPEC UI-T4다.
+
+수정 허용: apps/web/app/themes.css의 midnight 범위, app/theme.ts의 표시 이름, test/design-system-audit.mjs의 명시된 새 형태 검사, DESIGN_SYSTEM/WEB_UI_SPEC/README/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF. 폐기 허용 자산: apps/web/public/textures/black-grain.svg 및 black-relief.svg(이전 작업 자체 제작, 백업 후 삭제). ignored tmp/ui-t4-focus-20261201 검증 자료와 승인된 시각화 폴더 naru-focus.html 생성 허용. TSX/상태 로직/API/DB/의존성/런타임/운영 배포 변경 금지.
+
+순서: 새 콘셉트 계약→단색/읽기 폭/타이포·조작 형태 교체→build/기존 단위 검사→실제 채팅/모바일/선택 패널/관리자/테마 복원·초안·대비 검증→한 가지 인터랙티브 시안/문서. 저장 ID midnight와 기존 modelnaru-theme를 유지하여 기존 선택이 포커스를 표시하도록 한다. 2줄 입력창·400px/모바일12px·44px·HA/HC 보류를 유지한다. 대비/패널/조작 접근성이 깨지면 다음 단계 전에 수정한다. 완료는 로컬 새 콘셉트/시안·검증이며 운영 배포는 범위 밖이다.
+
+완료: 기존 효과/자산을 제거하고 단색 포커스·880px 읽기/작성 폭·둥근 조작 형태와 표시 이름을 적용했다. Web51시험·build/타입·범위 lint/형식, 실제 UI181캡처/180감사 위반0, 시안3폭/조작·기존5제품 파일/다른 테마 CSS 보존 통과. 저장 ID midnight는 호환을 위해 유지했다. 최종 증거와 한계는 TEST_PLAN UI-T4, 운영 미반영이다.
+
+## UI-T3F 실제 배경 투과 글래스 (2026-12-01, 로컬 구현·검증 완료)
+
+사용자가 실제 글래스 UI 사례 조사와 제작 방식을 반영한 구현을 요청했다. 메인이 Apple regular/clear와 Microsoft Acrylic의 공식 시각 예제·재료 레이어를 확인하고 직접 구현한다. 선행 UI-T3B의 검은색/골드·선택적 적용 범위와 기존 미커밋 작업을 보존한다. 시각 원장은 DESIGN_SYSTEM UI-T3F, 상태/보존은 WEB_UI_SPEC UI-T3이다.
+
+허용 수정은 apps/web/app/themes.css의 midnight 범위, apps/web/test/design-system-audit.mjs의 해당 효과 검사, DESIGN_SYSTEM/WEB_UI_SPEC/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF이다. 자체 배경 apps/web/public/textures/black-relief.svg와 ignored tmp/ui-t3-realglass-20261201 검증 자료, 승인된 시각화 폴더의 glass-materials.html 생성을 허용한다. 다른 테마/레이아웃/상태/TSX/API/DB/의존성/운영 배포 변경은 금지한다.
+
+순서: 공식 사례/제작 원리와 계약→실제 backdrop-filter와 별도 작성창 배경 층/자체 검은 판재 질감→build/형식→실제 UI·모바일/패널 좌표/클릭/초안·픽셀 기반 흐림 비교/불투명 대체 검증→시안/문서. 작성창 본체에는 filter/transform을 적용하지 않는다. 400px/12px·44px 및 기존 HA/HC 보류를 유지한다. 흐림이 실제 배경을 바꾸지 않거나 패널 위치·대비가 깨지면 완료하지 않고 수정한다. 완료는 로컬 구현/검증과 출처·시안을 제공하는 것이며 운영 배포는 별도 요청 대상이다.
+
+완료: 공식 regular/clear/Acrylic 시각 사례를 확인하고 CSS/자체 SVG로 실제 배경 투과를 구현했다. Web build/타입·형식/lint, 182 UI 캡처/181감사 위반0, 실제 on/off 픽셀 흐림·미지원 규칙 모의·투명도 감소/강제 색상·배경 대비·기존7파일/다른 테마 CSS 보존 통과. 비교 시안3종×3폭도 검증했다. 검증 중 :is 최고 명시도로 불투명 배경이 남는 문제를 수정하고 검사에 추가했다. 결과/한계는 TEST_PLAN UI-T3F, 운영 미반영이다.
+
+## UI-T3B 블랙 면적·선택적 글래스·배경 후보 (2026-12-01, 로컬 구현·검증 완료)
+
+사용자가 midnight의 검은 면적/골드 분리감을 늘리고 글래스를 입력창·일부 버튼·대화 카드에 한정하며 우주 그라데이션 대신 어울리는 배경을 조사하도록 요청했다. 메인이 기존 미커밋 변경을 보존한다. 기준은 DESIGN_SYSTEM UI-T3B, 선택/저장 계약은 WEB_UI_SPEC UI-T3다. 무광 미세 질감을 기본 제안으로 구현하고 헤어라인 메탈/절제한 석재 결을 비교 시안으로만 제공한다.
+
+허용 수정 themes.css의 midnight 범위, design-system-audit.mjs의 해당 효과 허용 선택자; 허용 생성 apps/web/public/textures/black-grain.svg. 문서 DESIGN_SYSTEM/WEB_UI_SPEC/README/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF 갱신, 임시 검증 tmp/ui-t3-black-20261201 및 승인된 시각화 폴더 black-gold-backgrounds.html. 레이아웃·다른5모드·상태·API/DB/의존성/서버/배포 변경 금지. 입력창 본체 filter 금지와 기존400px/모바일12px·44px 조작영역 보존.
+
+순서: 소재 조사/시각 계약→검은 바탕·효과 제한/자체 제작 미세 SVG 질감→build/형식→실제 대화/모바일/선택창·로그인/관리자·대비/보존 검증→비교 시안/문서. 실패하면 다음 단계 전에 원인을 수정한다. 완료는 선택적 글래스 실화면과 출처가 있는 배경 후보/검증 한계 제공이며, 배경 최종 취향 선택 및 운영 반영은 후속이다.
+
+완료: 소재3종 조사/출처와 배경 비교 시안을 제공하고, 제품은 무광 미세 질감을 기본 제안으로 반영했다. themes.css의 midnight·751byte SVG·더 좁은 감사 예외만 수정했다. Web build/타입·형식/lint, UI181캡처/180감사 위반0·실제 질감3장 픽셀 대비·자산200/MIME·효과 적용7곳·기존6제품 파일 보존 통과. 별도 비교 시안6화면/실제 이전·다음/입력 포커스 검증 통과. 결과/한계는 TEST_PLAN UI-T3B다. 운영 미반영이며 금속/석재는 후보로만 남긴다.
+
+## UI-T3A 앰버·골드 팔레트 (2026-11-30, 로컬 구현·검증 완료)
+
+사용자가 midnight 글래스의 새 색으로 앰버·골드를 선택했다. 메인이 현재 미커밋 변경을 보존하고 apps/web/app/themes.css의 midnight 색상값만 수정한다. 형태/68% 반투명/18px blur·우주 배경 구조·다른5모드/선택 저장 키·초안·API/DB/의존성·서버/배포는 변경하지 않는다. 기준은 DESIGN_SYSTEM UI-T3A(팔레트), UI-T3G(표면/배치), WEB_UI_SPEC UI-T3(상태)다. 문서 DESIGN_SYSTEM/WEB_UI_SPEC/README/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF를 갱신하고 ignored tmp/ui-t3-amber-20261130에 기존 하네스·증거를 생성한다.
+
+순서: 팔레트 계약→색상 변경→형식/build→실제 대화·선택/모바일/로그인·관리자 및 픽셀 대비→문서/보존 확인. 본문4.5:1·컨트롤3:1 기준에 못 미치면 밝기를 조정한 뒤 재검증한다. 완료는 차콜·금빛 실화면과 기존 기능/설정 보존을 검증한 로컬 결과다.
+
+완료: midnight 색상값만 변경했다. 최종 Web build/타입·CSS 형식, R3/N11/전환170캡처·169감사 위반0, 배경3장 모든 픽셀 대비 통과. 첫 팔레트의 muted4.20:1/컨트롤2.98:1을 밝게 보완해 최종 최소4.66:1/3.30:1로 검증했다. 기존 제품/감사7파일 해시 동일, CSS 색상 외 구조 동일. 검증/한계는 TEST_PLAN UI-T3A, 운영 미반영이다.
+
+## UI-T3G 우주 배경·글래스 보강 (2026-11-30, 로컬 구현·검증 완료)
+
+사용자가 미드나이트를 첨부 참고처럼 더 유리답게 표현하고 universe 분위기의 배경을 추가하도록 요청했다. 메인이 UI-T3 완료 상태와 기존 미커밋18파일을 보존한다. 시각 기준은 DESIGN_SYSTEM UI-T3G, 상태/선택은 WEB_UI_SPEC UI-T3를 따른다. 제품 수정은 apps/web/app/themes.css의 midnight 범위만 허용하고, 시험은 apps/web/test/design-system-audit.mjs의 명시적인 midnight 표면 gradient/blur 규칙만 갱신한다. 문서 DESIGN_SYSTEM/WEB_UI_SPEC/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF를 갱신하며 ignored tmp/ui-t3-glass-20261130 아래 기존 브라우저 하네스/증거를 재사용한다.
+
+CSS 별빛·성운 배경→반투명 유리/경계 하이라이트→build/형식/lint→데스크톱·일반 모바일/선택창·비교·로그인/관리자·대비·기존 테마 회귀→문서 순서로 검증 후 진행한다. 작성창 본체 filter/transform, 레이아웃·저장 키/초안·API/DB·의존성·외부 자산/애니메이션/운영 배포 변경은 금지한다. 새 배경과 반투명이 본문·컨트롤 대비를 해치면 색/불투명도를 수정한 뒤 재검증한다. 완료는 실제 화면에서 우주·유리 표현이 보이며 기존 기능·400px/모바일12px 여백이 보존된 로컬 결과다.
+
+완료: themes.css의 midnight 범위와 문서화된 감사 허용 규칙만 수정했다. Web build/타입·범위 lint/형식, R3/N11/비교/전환181캡처·180디자인 감사 위반0, 추가 배경3장의 전체 픽셀 대비를 검증했다. 별빛의 초기 과한 밝기를 낮춰 대표3크기에서 본문 최소7.49:1·보조5.13:1·강조4.89:1·컨트롤3.36:1을 확보했다. 기존 제품6파일 해시 동일, 페이퍼/소프트 대표 화면의 PNG 동일을 확인했다. 증거/한계는 TEST_PLAN UI-T3G이며 운영 미반영이다.
+
+## UI-T3 세 가지 독립 테마 (2026-11-30, 로컬 구현·검증 완료)
+
+사용자가 페이퍼 스튜디오·미드나이트 글래스·소프트 포커스 모두를 실제 선택 가능한 테마로 요청했다. 메인이 기존 미커밋10파일을 보존하며 수행한다. 기준은 DESIGN_SYSTEM UI-T3와 WEB_UI_SPEC UI-T3다. 시스템/라이트/다크와 localStorage의 기존 modelnaru-theme 값·대화/설정/초안·UI-HB/HR를 유지한다. 극단 비율 최적화·감사 HC-01 경합·운영 배포는 범위 밖이다.
+
+허용 수정: apps/web/app/{layout.tsx,theme-toggle.tsx}, 기존 apps/web/test/design-system-audit.mjs의 명시적 새 테마별 시각 규칙; 허용 생성: apps/web/app/{theme.ts,themes.css}, apps/web/test/theme.test.ts. 문서 DESIGN_SYSTEM/WEB_UI_SPEC/README/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF를 갱신한다. 별도 브라우저 계측은 ignored tmp/ui-t3-themes-20261130에 기존 R3/N11 fixture를 재사용한다. 기존 styles.css나 UI-HB/HR 제품 변경을 다시 덮어쓰지 않는다. 새 의존성/외부 폰트·이미지/API/DB/인증 정책/서버 설정 변경 금지.
+
+순서: 테마별 시각·저장 계약→공유 선택/첫 페인트 초기화·독립 CSS→단위/형식/lint/build→새3테마의 로그인·대화·설정·관리자/게스트 및 일반 모바일·키보드·대비/초안/재시작 검증→기존3모드 회귀/문서·시각 확인. 단계별 실패는 원인을 확인하고 통과 후 진행한다. 기존 매트 감사 기준은 라이트/다크에 그대로 적용하고 새 테마 예외는 명세한 모서리·그림자·허용 영역의 blur/gradient에만 한정한다. 완료는3테마 로컬 구현·검증이며 운영 반영은 별도다.
+
+완료: 공유 선택 목록/첫 화면 초기화와 독립 themes.css를 추가했다. Web51시험·타입/build·범위 lint/형식 및 새 테마 R3/N11/비교, 기존 라이트·다크 N10, 전환·저장·첫 화면 검증을 통과했다. 총501캡처/500디자인 감사 위반0. 소프트 보조 글자 대비와 미드나이트 작성창 blur로 인한 fixed 패널 좌표 문제를 수정하고 재검증했다. 실제 실행·한계는 TEST_PLAN UI-T3, 상태는 IMPLEMENTATION_STATUS UI-T3다. 기존 미커밋 변경/데이터·설정을 유지했으며 운영 미반영이다.
+
+## UI-HR 모바일 복귀 버튼 (2026-11-30, 로컬 구현·검증 완료)
+
+사용자가 HC-02만 수정하고 극단적인 화면 비율은 대응하지 않도록 지정했다. 메인이 기존 미커밋10파일을 보존하고 chat-workspace.tsx의 mobile-list-close에 기존 quiet-button만 연결한다. 기준은 WEB_UI_SPEC UI-HR와 DESIGN_SYSTEM 보조 버튼 규칙이다. 허용 문서는 WEB_UI_SPEC/UI_UX_AUDIT/TEST_PLAN/IMPLEMENTATION_STATUS/IMPLEMENTATION_PLAN/HANDOFF, 임시 검증은 ignored tmp/ui-hr-return-20261130이다. 새 CSS/동작·의존성/API/DB/설정/운영 배포, HA-01~03 및 HC-01 수정은 제외한다. 계약→한 줄 클래스 수정→범위 형식/lint/build·일반 모바일 두 테마의 모양/키보드/복귀·초안 보존/데스크톱 숨김 검증→기록 순으로 진행한다. 완료는 HC-02 로컬 해결이며 극단 비율 대응은 사용자 요청으로 보류한다.
+
+완료: 클래스 한 곳만 추가한 것을 이전 제품 해시 대조로 확인했다. Web build/타입·범위 lint/형식·모바일6상태/데스크톱768·1024·1440 숨김·클릭/Enter·초안 보존 통과. 운영 미반영, 자세한 증거는 TEST_PLAN UI-HR.
+
+## UI-HC 최신 로컬 UI 전체 검사 (2026-11-30, 검사 완료·미해결 5건)
+
+사용자가 UI-HB 버튼 수정 후 전체 UI 검사를 요청했다. 메인이 HEAD0ec71dd와 기존 미커밋10파일을 보존하며 최신 로컬 Web build를 대상으로 검사한다. 운영 Web92581ad에는 UI-HB가 아직 배포되지 않았다. 기준은 DESIGN_SYSTEM/WEB_UI_SPEC UI-H·HB/COMPOSER_UX_SPEC C4와 UI_UX_AUDIT UI-HA다.
+
+허용 변경은 UI_UX_AUDIT/TEST_PLAN/IMPLEMENTATION_STATUS/IMPLEMENTATION_PLAN/HANDOFF의 검사 기록과 ignored tmp/ui-hc-audit-20261130의 임시 계측뿐이다. 기존 R3/N10/N11/비교 하네스를 로컬 모의API로 실행하고 결과를 새 감사 폴더에 보존한다. 최신 build에 대한 기존 UI-HB 검증을 재사용하되 전체 화면 회귀와 추가 잔여 기본 버튼/초기 목록 경합/낮은 높이를 확인한다. 제품·기존 시험 기준/의존성/API/DB/설정/운영 서버 수정·배포·유료 호출 금지. 순서는 실행 범위/보존 확인→전체 회귀→실패·의심 항목 재현/소스 대조→기존/신규 결함과 한계 문서화다. 완료는 전체 검사 결과와 개선 우선순위 보고이며 자동 수정으로 확대하지 않는다.
+
+완료: 전체 회귀360캡처 통과 후 추가37캡처로 기존 HA-01~03 잔존·HC-01 초기 더 보기 경합·HC-02 모바일 복귀 버튼 스타일을 확정했다. 총397캡처/396페이지 감사, 제품 해시 보존/운영 접근0. 미해결5건의 우선순위·원인·인수/한계는 UI_UX_AUDIT/TEST_PLAN UI-HC에 기록했다. 추가 제품 변경·배포 없이 감사만 완료했다.
+
+## UI-HB 보조 버튼 스타일 정리 (2026-11-30, 로컬 구현·검증 완료)
+
+사용자 요청은 첨부 이미지의 대화 설정 하단 ‘취소’ 가시성, 목록 ‘대화 더 보기’, 계정/상단 메뉴 ‘로그아웃’의 매트 디자인 정리다. 파일 첨부 삭제 버튼 변경 요청으로 해석하지 않는다. 메인이 직접 수행하며 baseline0ec71dd 이후 UI-HA 미커밋6파일을 보존한다. 기준은 DESIGN_SYSTEM 7/9/12절과 WEB_UI_SPEC UI-HB다.
+
+허용 수정은 apps/web/app/{chat-workspace.tsx,chat-workspace-menu.tsx,styles.css} 및 WEB_UI_SPEC/TEST_PLAN/IMPLEMENTATION_STATUS/IMPLEMENTATION_PLAN/HANDOFF 문서다. 임시 브라우저 검증은 ignored tmp/ui-hb-buttons-20261130에 기존 R3 fixture를 재사용해 생성한다. 새 의존성/공개 API/DB/데이터·설정/인증·페이지네이션·취소 동작 변경, UI-HA 높이 문제 수정, 운영 배포 금지. 순서: 계약→기존 quiet-button 재사용·CSS 범위 조정→형식/lint/build 및 로컬 두 테마·모바일/데스크톱 가시성·키보드·취소/더보기/로그아웃 검증→문서 기록. 완료는 로컬 변경·검증이며 미해결 UI-HA3건과 미배포 상태를 구분한다.
+
+완료: 제품3파일에 quiet-button 연결과 대화 범위의 중립 surface/control-line/text·hover/disabled 스타일을 적용했다. Web build(타입 포함)·범위 ESLint/Prettier 및 두 테마×3크기의30캡처/42버튼 측정·기존 동작 검사 통과. UI-HA 변경 보존, 운영 미반영. 실행 한계와 초기 목록 갱신 경계는 TEST_PLAN UI-HB를 따른다.
+
+## UI-HA 운영 화면·모바일 전체 검사 (2026-11-30, 검사 완료·개선 미구현)
+
+사용자가 운영 화면의 시안 일치 및 모바일 대화/입력창 잘림을 포함한 전체 UI/UX 검사를 요청했다. 메인이 직접 수행한다. baseline0ec71dd clean, 운영 Web92581ad/API c978f24·4서비스healthy 확인. 기준은 승인된 ‘대화 중심·기존 입력창’ 시안, WEB_UI_SPEC UI-H, COMPOSER_UX_SPEC C4, DESIGN_SYSTEM이다.
+
+허용 수정: 기존 apps/web/test/n10-browser.mjs의 배포 Web 자산 연결 지원(이미 R3/N11/비교에서 사용하는 loopback API 방식 재사용), UI_UX_AUDIT/TEST_PLAN/IMPLEMENTATION_STATUS/IMPLEMENTATION_PLAN/HANDOFF 검사 기록. 임시 재현 코드는 ignored tmp/ui-ha-audit-20261130 아래만 생성한다. 기존 배포 Web/R3/N11/비교 증거와 새 N10·모바일 경계 측정을 대조한다. 실제 HTTPS는 새로운 임시 검사 계정/로컬 mock Provider만 사용하며 기존 운영 계정/대화/설정은 건드리지 않는다. 서버 기존 UI-C3 smoke를 새 private tmp/ui-ha-audit-20261130에서 실행하고 종료 시 fixture/자격증명/container 정리 및 중요 데이터 보존을 확인한다. 이 임시 검사 외 제품/API/DB schema/의존성/운영 설정 변경·재배포·GitHub push·유료 호출 금지.
+
+순서: 기준/운영 버전 확인→기존 회귀 증거 및 시안 대조→배포 자산 N10/실제 운영 UI·추가 모바일 경계 검사→재현 시 screenshot/좌표/hit-test/관련 코드로 원인 확인→우선순위/검증 한계/인계 기록. 검사 결과가 실패해도 기준을 완화하지 않고 확정 결함과 추가 확인 필요를 구분한다. 필요한 개선은 보고하며 이 검사 요청을 제품 수정·재배포 승인으로 확대하지 않는다. 완료 기준은 시안 항목별 판정, 일반 모바일/낮은 높이/긴 입력·첨부/비교/설정·메뉴/로그인·관리자의 검증 범위와 미검증 실기기 항목, 결함별 재현·영향·개선안 기록이다.
+
+완료: 새208캡처와 동일 배포 버전 기존 R3/비교/N11 증거 대조. 시안 기본 배치 반영 확인, HA-01 P1/HA-02·03 P2 재현 및 코드 원인·개선안·인수 조건 기록. 결함 원장은 UI_UX_AUDIT UI-HA, 실행 증거/한계는 TEST_PLAN UI-HA. 실제API mock5/유료0·중요8테이블/보호파일6/첨부6 보존·임시 fixture/자격증명/container 정리 완료. 제품은 수정하지 않았다. 다음 구현 요청 시 HA-01 높이 배분→HA-02 비교 요약→HA-03 목록 접근 순으로 정확한 허용 파일과 단계별 검증 계약을 먼저 확정한다.
+
 ## UI-HD 운영 배포 계약 (2026-11-30, 배포·검증 완료)
 
 사용자가 UI-H 운영 배포를 승인했다. 메인이 직접 수행하며 기존 로컬16파일 변경을 보존한다. 서버 baseline6cbf2c751ddd6e7d406b8788ba03bdff9f01e84c clean, API/Web/DB/Gateway4서비스healthy·여유106GiB를 확인했다. 기준은 WEB_UI_SPEC UI-H, 로컬 검증은 TEST_PLAN UI-H, 기존 백업/복구 방식은 DEPLOYMENT_RUNBOOK UI-C4D다.

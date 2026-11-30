@@ -1,14 +1,12 @@
 'use client';
 
 import { useEffect, useState, type ChangeEvent } from 'react';
-
-type ThemeMode = 'dark' | 'light' | 'system';
-
-const STORAGE_KEY = 'modelnaru-theme';
-
-function isThemeMode(value: string | null): value is ThemeMode {
-  return value === 'dark' || value === 'light' || value === 'system';
-}
+import {
+  isThemeMode,
+  THEME_OPTIONS,
+  THEME_STORAGE_KEY,
+  type ThemeMode,
+} from './theme';
 
 function applyTheme(mode: ThemeMode): void {
   const resolved =
@@ -23,7 +21,7 @@ function applyTheme(mode: ThemeMode): void {
 
 function storedTheme(): ThemeMode {
   try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
     return isThemeMode(stored) ? stored : 'system';
   } catch {
     return 'system';
@@ -53,7 +51,7 @@ export function ThemeToggle({ inline = false }: { inline?: boolean }) {
     if (!isThemeMode(nextMode)) return;
     setMode(nextMode);
     try {
-      window.localStorage.setItem(STORAGE_KEY, nextMode);
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextMode);
     } catch {
       // The selected theme still applies for this page when storage is blocked.
     }
@@ -64,9 +62,11 @@ export function ThemeToggle({ inline = false }: { inline?: boolean }) {
     <label className={`theme-control${inline ? ' theme-control-inline' : ''}`}>
       <span>테마</span>
       <select value={mode} onChange={changeTheme} aria-label="화면 테마">
-        <option value="system">시스템</option>
-        <option value="light">라이트</option>
-        <option value="dark">다크</option>
+        {THEME_OPTIONS.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
       </select>
     </label>
   );

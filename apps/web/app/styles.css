@@ -5154,13 +5154,21 @@ body:has(> .n11-entry, > .admin-shell) > .theme-control select {
   color: var(--text);
   filter: none;
 }
+.chat-workspace .quiet-button,
 .chat-settings .settings-modal-actions .quiet-button {
-  background: transparent;
-  border-color: transparent;
-  color: var(--text-soft);
+  background: var(--surface);
+  border-color: var(--control-line);
+  color: var(--text);
 }
+.chat-workspace .quiet-button:hover:not(:disabled),
 .chat-settings .settings-modal-actions .quiet-button:hover:not(:disabled) {
-  background: var(--subtle-fill-strong);
+  background: var(--surface-strong);
+  border-color: var(--control-line);
+}
+.chat-workspace .quiet-button:disabled,
+.chat-settings .settings-modal-actions .quiet-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 .chat-settings .settings-modal-actions .danger-button {
   background: var(--danger-fill);

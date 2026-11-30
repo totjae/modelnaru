@@ -20,6 +20,12 @@ export function installDesignAudit(page, output) {
     const result = await page.evaluate(() => {
       const issues = [],
         seen = new Set();
+      const theme = document.documentElement.dataset.theme;
+      // UI-T3 defines explicit style variants; the original matte rules remain.
+      const style = {
+        paper: { control: 4, cardMin: 6, cardMax: 6, panel: 8 },
+        soft: { control: 16, cardMin: 24, cardMax: 24, panel: 24 },
+      }[theme] ?? { control: 8, cardMin: 12, cardMax: 16, panel: 16 };
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 1;
       const context = canvas.getContext('2d', { willReadFrequently: true });
@@ -161,9 +167,13 @@ export function installDesignAudit(page, output) {
         if (
           control &&
           !el.matches('input[type="range"]') &&
-          parseFloat(css.borderTopLeftRadius) > 8
+          parseFloat(css.borderTopLeftRadius) > style.control
         )
-          report(el, 'control-radius-8', css.borderTopLeftRadius);
+          report(
+            el,
+            `control-radius-${style.control}`,
+            css.borderTopLeftRadius,
+          );
         if (
           el.matches('input,select,textarea') &&
           !el.labels?.length &&
@@ -206,8 +216,8 @@ export function installDesignAudit(page, output) {
           el.matches('dialog[open]') &&
           !el.matches('.chat-settings-drawer')
         ) {
-          if (parseFloat(css.borderRadius) !== 16)
-            report(el, 'dialog-radius-16', css.borderRadius);
+          if (parseFloat(css.borderRadius) !== style.panel)
+            report(el, `dialog-radius-${style.panel}`, css.borderRadius);
           if (rect.height > innerHeight * 0.85 + 1)
             report(el, 'dialog-max-85dvh', Math.round(rect.height));
         }
@@ -215,10 +225,14 @@ export function installDesignAudit(page, output) {
           el.matches(
             '.auth-card,.guest-demo-card,.parameter-item,.provider-create-form,.usage-summary-grid',
           ) &&
-          (parseFloat(css.borderRadius) < 12 ||
-            parseFloat(css.borderRadius) > 16)
+          (parseFloat(css.borderRadius) < style.cardMin ||
+            parseFloat(css.borderRadius) > style.cardMax)
         )
-          report(el, 'card-radius-12-16', css.borderRadius);
+          report(
+            el,
+            `card-radius-${style.cardMin}-${style.cardMax}`,
+            css.borderRadius,
+          );
         if (css.backgroundImage.includes('gradient'))
           report(el, 'matte-no-gradient', css.backgroundImage);
         if (css.backdropFilter !== 'none')

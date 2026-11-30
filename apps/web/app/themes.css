@@ -1,0 +1,132 @@
+/* Optional UI-T3 styles. The original light/dark rules stay in styles.css. */
+:root[data-theme='paper'] {
+  color-scheme: light;
+  --background: #f7f2e8;
+  --surface: #fffdf7;
+  --surface-strong: #e9e6d7;
+  --field: #fffdf7;
+  --line: #d6cdbb;
+  --control-line: #847d6d;
+  --text: #29332d;
+  --text-soft: #424d43;
+  --muted: #656458;
+  --accent: #345e48;
+  --accent-hover: #254a36;
+  --accent-contrast: #ffffff;
+  --radius-control: 4px;
+  --radius-panel: 8px;
+  --theme-card-radius: 6px;
+  --theme-heading-font: Georgia, 'Batang', serif;
+  --theme-shadow: 3px 3px 0 #ded5c4;
+}
+
+:root[data-theme='soft'] {
+  color-scheme: light;
+  --background: #f3f4f9;
+  --surface: #ffffff;
+  --surface-strong: #e9e6f3;
+  --field: #faf9fd;
+  --line: #dcdce9;
+  --control-line: #85839b;
+  --text: #303447;
+  --text-soft: #4c4b63;
+  --muted: #626075;
+  --accent: #6b509e;
+  --accent-hover: #573c89;
+  --accent-contrast: #ffffff;
+  --radius-control: 16px;
+  --radius-panel: 24px;
+  --theme-card-radius: 24px;
+  --theme-heading-font: 'Arial Rounded MT Bold', 'Malgun Gothic', sans-serif;
+  --theme-shadow: 0 8px 24px #51436e0f;
+}
+
+:root:is([data-theme='paper'], [data-theme='soft']) {
+  --accent-muted: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 50%, transparent);
+  --selected-surface: var(--accent-muted);
+  --danger: var(--red);
+  --danger-border: color-mix(in srgb, var(--red) 28%, transparent);
+  --danger-fill: color-mix(in srgb, var(--red) 10%, transparent);
+  --warning: var(--orange);
+  --warning-border: color-mix(in srgb, var(--orange) 28%, transparent);
+  --warning-fill: color-mix(in srgb, var(--orange) 10%, transparent);
+}
+
+:root:is([data-theme='paper'], [data-theme='soft'])
+  :is(
+    button,
+    select,
+    input:not([type='checkbox']):not([type='radio']):not([type='range']),
+    textarea,
+    summary
+  ) {
+  border-radius: var(--radius-control);
+}
+
+:root:is([data-theme='paper'], [data-theme='soft'])
+  :is(
+    .auth-card,
+    .guest-demo-card,
+    .parameter-item,
+    .provider-create-form,
+    .usage-summary-grid,
+    .settings-card,
+    .showcase-frame
+  ) {
+  border-radius: var(--theme-card-radius);
+  box-shadow: var(--theme-shadow);
+}
+
+:root:is([data-theme='paper'], [data-theme='soft'])
+  :is(
+    .composer,
+    .composer-tool-panel,
+    .model-picker-menu,
+    .workspace-menu-panel,
+    .comparison-composer,
+    dialog:not(.chat-settings-drawer)
+  ) {
+  border-radius: var(--radius-panel);
+  box-shadow: var(--theme-shadow);
+}
+
+:root:is([data-theme='paper'], [data-theme='soft'])
+  :is(.conversation-list-item, .chat-message.user .message-bubble) {
+  border-radius: var(--theme-card-radius);
+}
+
+:root:is([data-theme='paper'], [data-theme='soft'])
+  :is(
+    .auth-card h1,
+    .auth-card h2,
+    .section-heading h2,
+    .guest-title,
+    .chat-welcome h2,
+    .chat-sidebar-brand
+  ) {
+  font-family: var(--theme-heading-font);
+}
+
+:root[data-theme='paper'] .conversation-list-item.active {
+  box-shadow: inset 3px 0 var(--accent);
+}
+
+:root[data-theme='paper'] .chat-message.user .message-bubble {
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+:root[data-theme='soft'] .conversation-list-item.active {
+  background: var(--surface-strong);
+  box-shadow: var(--theme-shadow);
+}
+
+:root[data-theme='soft'] .chat-message.user .message-bubble {
+  background: var(--surface-strong);
+  box-shadow: var(--theme-shadow);
+}
+
+:root:is([data-theme='paper'], [data-theme='soft']) .composer textarea {
+  border-radius: 0;
+}
