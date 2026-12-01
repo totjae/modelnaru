@@ -1,5 +1,15 @@
 # ModelNaru 배포 실행서
 
+## 대화 목록·생성 파라미터 Web 배포 (2026-12-01, 운영 검증 완료)
+
+기준 커밋 `beed119`에서 Web `a5566154465678e93aea4f1c8cd63c6c82052b7b`로 반영했다. 실행 이미지 ID는 `sha256:a650b6aa3b30d6fbc6385a031c112e14bd4eb421dabca77e0e4389fdef01095f`, 직전 Web의 복귀 태그는 `modelnaru-ui-density-rollback-web:20261201`이다. 최종 교체 직전 백업은 서버의 `data/backups/backup-20261201T133531Z-cd62c963`에 있다. 백업 복구·보존 대조·시험 결과는 TEST_PLAN의 같은 날짜 운영 검증 절을 따른다.
+
+첫 시도에서는 비공개 staging 안에 소스를 풀 때 적용된 umask 077 때문에 컨테이너의 node 사용자가 `/workspace/apps/web/public`을 읽을 수 없었다. Web 시작 검사 실패 후 이전 이미지로 자동 복귀하고 4개 서비스의 정상 상태를 확인했다. 첫 백업 `backup-20261201T133059Z-594bf54b`도 보존했다.
+
+재시도에서는 staging 상위 디렉터리를 0700으로 유지하고, 검증한 Git archive에만 `tar --same-permissions`를 적용했다. 기존 마이그레이션 파일 바이트를 다시 대조했다. 수정 이미지를 운영 네트워크·볼륨과 분리해 기본 node 사용자로 기동하고 루트 페이지·연결된 CSS의 HTTP 200과 public 항목 읽기를 확인했다. 이후 활성 작업 확인, 새 백업, 격리 복구, 원본 대조를 다시 통과한 뒤 Web을 전환했다. 향후 같은 방식으로 빌드할 때도 교체 전에 이 격리 기동 검사를 실행한다.
+
+서버 `tmp/ui-density-deploy-20261201`에 두 시도의 기록과 `verification-summary.json`이 있다. 일회용 계정·모의 Provider와 이번 임시 staging은 정리했다.
+
 ## UI-DFD UI 밀도·설정 개선 운영 배포 완료 (2026-12-01)
 
 UI-LC/UI-MC/UI-DF를 Web 1bf0e8152f039396e015d674cce7991500a7c024로 배포했다. API c978f24 image/container·DB/28migration·데이터·설정·키·첨부는 유지한다. 서버는 mihoservice_server의 /home/totquf4171/modelnaru-git이며 시작 baseline은 0f42ea8이었다. 계약/검증은 IMPLEMENTATION_PLAN 및 TEST_PLAN UI-DFD다. 일반 설치·운영 명령은 바뀌지 않았다.
