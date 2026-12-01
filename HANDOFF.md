@@ -1,5 +1,9 @@
 # ModelNaru 새 버전 구현 인계
 
+## 대화 목록·생성 설정 밀도 조정 (2026-12-01, 로컬 완료)
+
+운영 UI-DFD 이후 로컬에서 긴 제목과 우측 하단 고정·삭제, 생성 파라미터 단일 행을 구현했다. 최신 시각 기준은 DESIGN_SYSTEM의 ‘대화 목록과 생성 설정의 밀도’, 동작은 WEB_UI_SPEC, 검증 결과는 TEST_PLAN의 같은 날짜 절을 따른다. 이전 배포 기록의 62px 목록 카드와 122px 파라미터 카드는 배포 당시 치수다. 새 로컬 실측은 각각 67.5px와 54px이며 운영 반영은 별도다.
+
 ## 최신 UI-DFD 운영 배포 완료 (2026-12-01)
 
 사용자가 서버 반영·검증을 승인하여 UI-LC/UI-MC/UI-DF를 Web 1bf0e8152f039396e015d674cce7991500a7c024로 배포했다. API c978f24 image/container와 DB/28migration·기존 데이터·설정·키·첨부는 유지한다. 첫 기준은 IMPLEMENTATION_STATUS UI-DFD(상태), IMPLEMENTATION_PLAN UI-DFD(파일/순서/중단 계약), TEST_PLAN UI-DFD(결과·한계), DEPLOYMENT_RUNBOOK UI-DFD(백업·실행·복구), UI_UX_AUDIT UI-DFD(기존 대비 후속)다.

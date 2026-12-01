@@ -1288,7 +1288,28 @@ try {
     .all()) {
     const box = await button.boundingBox();
     assert(box.width >= 44 && box.height >= 44);
+    const icon = await button.locator('svg').boundingBox();
+    assert.equal(icon.width, 14);
+    assert.equal(icon.height, 14);
   }
+  assert(
+    await card.evaluate((element) => {
+      const title = element.querySelector('strong').getBoundingClientRect();
+      const pin = element
+        .querySelector('[aria-pressed]')
+        .getBoundingClientRect();
+      const rightEdge = document.elementFromPoint(
+        title.right - 2,
+        title.top + title.height / 2,
+      );
+      return (
+        title.right > pin.right &&
+        title.bottom <= pin.top &&
+        element.querySelector('.conversation-select').contains(rightEdge)
+      );
+    }),
+    'The right end of the title selects the conversation above the actions',
+  );
   await composer.fill('조합 중인 한글');
   const beforeIme = starts;
   await composer.evaluate((el) =>

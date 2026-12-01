@@ -1503,6 +1503,18 @@ try {
   );
   const outputTokenHelp = outputTokenItem.locator('.parameter-help');
   assert.equal(await outputTokenHelp.getAttribute('open'), null);
+  const summaryBox = await outputTokenHelp.locator('summary').boundingBox();
+  const toggleBox = await outputTokenItem
+    .locator('.parameter-toggle')
+    .boundingBox();
+  assert.equal(summaryBox.y, toggleBox.y);
+  assert(summaryBox.x + summaryBox.width <= toggleBox.x);
+  assert.equal(
+    await outputTokenItem
+      .getByRole('spinbutton', { name: '최대 출력 토큰', exact: true })
+      .inputValue(),
+    '16384',
+  );
   await outputTokenHelp.locator('summary').click();
   await outputTokenHelp.locator('summary').click();
   assert.equal(

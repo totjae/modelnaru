@@ -226,13 +226,11 @@ export function ProviderParameterFields({
           values,
           policy,
         );
-        const title = (
-          <label className="parameter-title" htmlFor={`${id}-${field.key}`}>
-            {policy.profile === 'novelai' && field.key === 'thinkingBudget'
-              ? '추론 사용 (0: 끄기, 1: 켜기)'
-              : (parameterLabels[field.key] ?? field.key)}
-          </label>
-        );
+        const title =
+          policy.profile === 'novelai' && field.key === 'thinkingBudget'
+            ? '추론 사용 (0: 끄기, 1: 켜기)'
+            : (parameterLabels[field.key] ?? field.key);
+        const titleId = `${id}-${field.key}-title`;
         const help = (
           <>
             <p id={`${id}-${field.key}-description`}>
@@ -272,19 +270,26 @@ export function ProviderParameterFields({
           >
             {compact ? (
               <div className="parameter-heading">
-                {title}
+                <details className="parameter-help">
+                  <summary aria-label={`${title} 설정 안내 및 기본값`}>
+                    <span className="parameter-title" id={titleId}>
+                      {title}
+                    </span>
+                  </summary>
+                  {help}
+                </details>
                 {toggle}
               </div>
             ) : (
-              title
-            )}
-            {compact ? (
-              <details className="parameter-help">
-                <summary>설정 안내 · 기본값</summary>
+              <>
+                <label
+                  className="parameter-title"
+                  htmlFor={`${id}-${field.key}`}
+                >
+                  {title}
+                </label>
                 {help}
-              </details>
-            ) : (
-              help
+              </>
             )}
             {unsetLabel && !configured && (
               <small className="template-value-state">{inactiveLabel}</small>
@@ -293,6 +298,7 @@ export function ProviderParameterFields({
             {field.type === 'select' ? (
               <select
                 hidden={compact && !configured}
+                aria-labelledby={compact ? titleId : undefined}
                 id={`${id}-${field.key}`}
                 aria-describedby={`${id}-${field.key}-description`}
                 value={value}
@@ -315,6 +321,7 @@ export function ProviderParameterFields({
             ) : field.type === 'string-list' ? (
               <textarea
                 hidden={compact && !configured}
+                aria-labelledby={compact ? titleId : undefined}
                 id={`${id}-${field.key}`}
                 aria-describedby={`${id}-${field.key}-description`}
                 rows={3}
@@ -332,6 +339,7 @@ export function ProviderParameterFields({
             ) : (
               <input
                 hidden={compact && !configured}
+                aria-labelledby={compact ? titleId : undefined}
                 id={`${id}-${field.key}`}
                 aria-describedby={`${id}-${field.key}-description`}
                 type="number"
