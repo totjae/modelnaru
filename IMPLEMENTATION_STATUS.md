@@ -1,8 +1,12 @@
 # 구현 진행 현황
 
-## UI-DFD 운영 배포 진행 (2026-12-01)
+## UI-DFD 운영 배포 완료 (2026-12-01)
 
-사용자 승인으로 UI-LC/UI-MC/UI-DF의 Web 7개 파일을 운영에 반영한다. 사전 서버 baseline 0f42ea8 clean/4서비스 healthy와 로컬 완료 게이트를 확인했다. 새 백업·격리 복구·Web 전용 전환·실제/모의 UI·데이터 보존 검증을 순서대로 진행한다. 상세 계약은 IMPLEMENTATION_PLAN UI-DFD이며 아직 배포 완료로 처리하지 않는다.
+사용자 승인으로 UI-LC/UI-MC/UI-DF의 Web 7개 파일을 제품 1bf0e8152f039396e015d674cce7991500a7c024에 배포했다. API c978f24의 image/container, DB와 28개 migration, 기존 데이터·설정·키·첨부를 유지했다. 로컬 미반영으로 표시된 아래 항목들은 각 작업 당시 이력이며 이번 배포에 포함됐다.
+
+새 backup-20261201T081122Z-08a5beeb의 checksum·격리 복구 33테이블/credential/첨부 6개, 전환 전 32테이블 전체 행 및 사후 중요 8테이블·보호파일 6개/첨부 6개 보존을 확인했다. 실제 HTTPS UI 70상태와 배포 자산/모의 API 355상태, 실제 API/local mock 5회·유료 0회, 공개/내부 TLS, 4서비스 healthy 및 API/Web 치명·미처리 로그 0을 검증했다. 기존 대비 문제 DF-X1/DF-X2는 결과에서 분리해 기록했으며 대상 기능 회귀는 없다.
+
+임시 계정·fixture·container·staging을 정리하고 백업/rollback image/private 증거를 서버에 보존했다. UI-DR 원본 178개는 로컬 및 서버에서 동일하다. 상세 근거·미검증 범위는 TEST_PLAN UI-DFD, 복구는 DEPLOYMENT_RUNBOOK UI-DFD를 따른다. 후속은 기존 대비 2종과 HA-01~03/HC-01의 별도 개선이며 추가 배포는 자동 실행하지 않는다.
 
 ## UI-DF 순차 개선 완료 (2026-12-01, 로컬 검증·운영 미반영)
 

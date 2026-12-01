@@ -1,5 +1,15 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-DFD 운영 배포 완료 (2026-12-01)
+
+사용자가 서버 반영·검증을 승인하여 UI-LC/UI-MC/UI-DF를 Web 1bf0e8152f039396e015d674cce7991500a7c024로 배포했다. API c978f24 image/container와 DB/28migration·기존 데이터·설정·키·첨부는 유지한다. 첫 기준은 IMPLEMENTATION_STATUS UI-DFD(상태), IMPLEMENTATION_PLAN UI-DFD(파일/순서/중단 계약), TEST_PLAN UI-DFD(결과·한계), DEPLOYMENT_RUNBOOK UI-DFD(백업·실행·복구), UI_UX_AUDIT UI-DFD(기존 대비 후속)다.
+
+backup-20261201T081122Z-08a5beeb의 33테이블 격리 복구·credential·첨부 6개, 전환 전 32테이블 전체 행 및 사후 중요 8테이블·보호파일 6개/첨부 6개·API/DB container 보존을 확인했다. 실제 UI 70상태 + 배포 자산/모의 API 355상태, 실제 API mock 5/유료 0·TLS·4서비스 healthy·API/Web 치명/미처리 오류 0이다. DF-X1(라이트 비활성 배지 3.91:1)과 DF-X2(소프트 파일 추가 호버 4.48:1)는 기존 CSS 대조를 통해 별도 후속으로 기록했다. 검사를 완화하지 않았고 제품 회귀와 구분한다.
+
+임시 계정·fixture·container 및 /tmp/modelnaru-ui-deploy-df-20261201을 정리했다. 백업·modelnaru-ui-df-rollback-web:20261201·private state/검증 증거는 서버에 보존한다. 원본 데이터/비밀값은 로컬로 가져오지 않았고 UI-DR 178개 자료의 로컬/Git/서버 해시를 보존했다. 증거는 tmp/ui-df-deploy-20261201 및 tmp/ui-df-deployment-browser다. 제품 이후 문서와 verify 분류만 bundle/ff-only로 동기화하며 Web 재빌드는 하지 않는다.
+
+다음은 사용자 피드백 또는 대비 2종의 별도 수정 요청이다. HA-01~03/HC-01 및 실기기/유료 Provider 미검증 한계를 유지한다. 이전 one-off helper는 정리된 staging과 baseline을 전제로 하므로 재실행하지 않는다. 자동 추가 배포·원본 조사 자료 덮어쓰기를 하지 않는다. 수동 브라우저 인계 대기는 없다. 아래 로컬 미반영/이전 버전 표현은 당시 기록이다.
+
 ## 최신 UI-DF 6개 순차 개선 완료 (2026-12-01, 운영 미반영)
 
 사용자는 조사에서 확인한 5개 항목과 BA-03 대화 설정 정리를 승인하고, 각 항목의 구현·검증을 마친 후 다음 항목으로 진행하도록 요청했다. BA-01 → DV-01 → DV-02 → DV-03 → BA-02 → BA-03 순서로 모두 로컬 구현·검증을 완료했다. 기준은 WEB_UI_SPEC/DESIGN_SYSTEM UI-DF(동작·시각), IMPLEMENTATION_PLAN UI-DF(파일·순서 계약), IMPLEMENTATION_STATUS/TEST_PLAN UI-DF(완료·검증), UI_UX_AUDIT UI-DF/DF-X1(해결·후속 관찰)이다.

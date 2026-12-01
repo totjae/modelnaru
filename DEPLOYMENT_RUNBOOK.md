@@ -1,5 +1,27 @@
 # ModelNaru 배포 실행서
 
+## UI-DFD UI 밀도·설정 개선 운영 배포 완료 (2026-12-01)
+
+UI-LC/UI-MC/UI-DF를 Web 1bf0e8152f039396e015d674cce7991500a7c024로 배포했다. API c978f24 image/container·DB/28migration·데이터·설정·키·첨부는 유지한다. 서버는 mihoservice_server의 /home/totquf4171/modelnaru-git이며 시작 baseline은 0f42ea8이었다. 계약/검증은 IMPLEMENTATION_PLAN 및 TEST_PLAN UI-DFD다. 일반 설치·운영 명령은 바뀌지 않았다.
+
+백업은 data/backups/backup-20261201T081122Z-08a5beeb, private 증거는 tmp/ui-df-deploy-20261201이다. 새 image는 modelnaru-ui-df-web:1bf0e8152f03, 실제 image는 sha256:fee1b726a3a5173d2bf00c88573ea4516aa4daf1a671d3a2a5f606681e36ba32, rollback은 modelnaru-ui-df-rollback-web:20261201, 실행 태그는 modelnaru-git-web이다. 백업 checksum·33테이블 격리 복구/credential/첨부 6개를 확인했다. 기존 백업을 삭제하지 않았다.
+
+아래는 완료한 일회성 실행 기록이며 그대로 재실행하지 않는다. 소스 전용 archive/bundle 601개 항목의 해시를 확인한 후 build → deploy → smoke → verify를 각각 성공한 뒤 진행했다.
+
+```bash
+RELEASE=1bf0e8152f039396e015d674cce7991500a7c024
+python3 /tmp/modelnaru-ui-deploy-df-20261201/release/scripts/deploy-ui-df.py build "$RELEASE"
+python3 /tmp/modelnaru-ui-deploy-df-20261201/release/scripts/deploy-ui-df.py deploy "$RELEASE"
+python3 /tmp/modelnaru-ui-deploy-df-20261201/release/scripts/deploy-ui-df.py smoke "$RELEASE"
+# smoke의 private fixture 준비 후 로컬에서 scripts/ui-df-deployment-browser.mjs 실행
+# 실제 UI/배포 자산/HTTP 증거를 해시 확인 후 서버 WORK에 보관
+python3 /tmp/modelnaru-ui-deploy-df-20261201/release/scripts/deploy-ui-df.py verify "$RELEASE"
+```
+
+실제 UI 70상태·배포 자산/모의 API 355상태, 실제 API mock 5/유료 0, 원본 데이터/설정·API/DB container 보존과 TLS·4서비스·로그 검증을 완료했다. 기존 대비 DF-X1/DF-X2만 전후 증거와 함께 별도 기록했다. 검증 helper의 기존 결함 분류와 완료 문서는 제품 이후 기록 commit으로 동기화하며 Web image는 그대로 유지한다.
+
+이번 /tmp staging·시험 자격증명·임시 container는 정리했다. 백업·rollback·private state/로그는 서버에 보존하며 외부로 복사하지 않는다. 복구가 필요하면 state의 이전 Web image와 rollback 태그를 대조해 modelnaru-git-web으로 태그한 뒤 서버 저장소에서 docker compose up -d --no-deps --no-build --wait web을 실행하고 health/HTTPS를 확인한다. API/DB를 재생성하거나 운영 DB를 백업으로 덮어쓰지 않는다. 새 배포에는 새 baseline/백업/전송 경로 계약을 만든다.
+
 ## UI-TBFD 안내 여백·관리자 버튼 배포 완료 (2026-12-01)
 
 WEB_UI_SPEC UI-TB/TBF의 Web3파일을 제품 f2ad25a668fc5875bf6a13db33a3566b28a5ad4a로 배포했다. API c978f24/image/container·DB/28migration·설정/키/첨부를 유지했다. 서버는 mihoservice_server의 /home/totquf4171/modelnaru-git, 시작 baseline a7faed2였다. 코드 전용 archive/bundle415개 항목을 새 staging에 전송하고 SHA256을 확인했다. 일반 설치·업데이트 명령은 변경하지 않았다.

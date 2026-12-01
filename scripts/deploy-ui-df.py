@@ -169,6 +169,7 @@ def verify(release):
               'stage-3':8, 'stage-4':64, 'stage-5':11, 'stage-6':11, 'stage-6-summary':8,
               'r3':92, 'comparison':20, 'n10':98}
     known_issues = []
+    hover_issues = []
     for name, count in counts.items():
         audit = json.loads((d.WORK / (name + '-design-audit.json')).read_text())
         result = json.loads((d.WORK / (name + '-result.json')).read_text())
@@ -180,11 +181,31 @@ def verify(release):
             assert result['passed']
         for item in audit:
             for issue in item['issues']:
-                assert name == 'stage-2-template' and item['theme'] == 'light'
-                assert issue['selector'] == 'span.account-status' and issue['rule'] == 'text-contrast'
-                assert issue['value']['ratio'] == 3.91
-                known_issues.append(issue)
+                if name == 'stage-2-template':
+                    assert item['theme'] == 'light'
+                    assert issue['selector'] == 'span.account-status' and issue['rule'] == 'text-contrast'
+                    assert issue['value']['ratio'] == 3.91
+                    known_issues.append(issue)
+                else:
+                    assert name == 'n10' and item['theme'] == 'soft' and item['name'] == 'soft-320.png'
+                    assert issue['selector'] == 'button.attachment-add-button' and issue['rule'] == 'text-contrast'
+                    assert issue['value']['ratio'] == 4.48
+                    hover_issues.append(issue)
     assert len(known_issues) == 4
+    assert len(hover_issues) == 1
+    # Record an existing hover defect, proven against the pre-deployment CSS.
+    # Keep the contrast threshold and raw audit failures unchanged.
+    diagnosis = json.loads((d.WORK / 'contrast-diagnosis-result.json').read_text())
+    comparison = json.loads((d.WORK / 'contrast-diagnosis-audit.json').read_text())
+    assert not diagnosis['errors'] and not diagnosis['external']
+    measured = {item['name']: item for item in diagnosis['diagnostic']}
+    for mode in ('normal', 'hover'):
+        current, baseline = measured['deployed-' + mode], measured['baseline-' + mode]
+        assert {k:v for k,v in current.items() if k != 'name'} == {k:v for k,v in baseline.items() if k != 'name'}
+        frames = {item['name']:item['issues'] for item in comparison}
+        assert frames['deployed-' + mode + '.png'] == frames['baseline-' + mode + '.png']
+    assert frames['deployed-hover.png'] == hover_issues
+    assert not frames['deployed-normal.png']
     expected_http = [('/', 200), ('/admin/login', 200), ('/api/health/live', 200), ('/api/health/ready', 200),
                      ('/api/admin/provider-connections', 401), ('/api/conversations', 401)]
     external = json.loads((d.WORK / 'public-http.json').read_text())
@@ -209,7 +230,7 @@ def verify(release):
         log_checks[service] = {'fatalOrUnhandledMatches': count}
         assert count == 0, 'Inspect private application log: ' + service
     state['logs'] = log_checks
-    state.update(verified=True, browser={'realUiCaptures': evidence['captures'], 'fixtureUiStates': 355, 'knownExistingContrastIssues': 1,
+    state.update(verified=True, browser={'realUiCaptures': evidence['captures'], 'fixtureUiStates': 355, 'knownExistingContrastIssues': 2,
                  'fixtureProductionApiRequests': 0}, publicHttpPassed=True, localTlsPassed=True)
     d.save(state)
     d.announce(json.dumps({'verified': True, 'backup': state['backup'], 'restore': state['restore'],
