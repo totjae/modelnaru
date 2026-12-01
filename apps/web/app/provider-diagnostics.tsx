@@ -130,6 +130,7 @@ export function ProviderDiagnostics({
             )}
             <button
               type="button"
+              className="quiet-button"
               disabled={
                 busy || !connection.isEnabled || (stage.id === 'chat' && !model)
               }

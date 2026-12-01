@@ -1,5 +1,31 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-TBFD 안내 여백·관리자 버튼 운영 배포 (2026-12-01, 진행 중)
+
+사용자가 기존 데이터/설정을 유지하는 배포·사전 백업·사후 검증을 승인했다. 메인이 운영 baseline a7faed2 clean/Web cd16a29·API c978f24와4서비스healthy·여유104GB를 읽기 확인했다. 선행 계약은 WEB_UI_SPEC UI-TB/TBF, 배포 기준은 DEPLOYMENT_RUNBOOK UI-TD와 기존 백업 명세다. 제품 변경은 apps/web/app/styles.css·provider-diagnostics.tsx·admin-log-viewer.tsx3개로 고정한다. 기존 미커밋 문서를 포함해 release로 기록하고 API/DB/migration/의존성/환경·설정/키는 변경하지 않는다.
+
+허용 생성 scripts/deploy-ui-buttons.py 및 scripts/ui-buttons-deployment-browser.mjs는 기존 Web 전용 배포/실제 임시 사용자 검증을 새 baseline과 경로로 재사용한다. 허용 임시 범위는 로컬 tmp/ui-buttons-deploy-20261201, 서버 /tmp/modelnaru-ui-deploy-buttons-20261201 및 저장소 tmp/ui-buttons-deploy-20261201이다. 문서 PLAN/STATUS/TEST_PLAN/HANDOFF/DEPLOYMENT_RUNBOOK/README/UI_UX_AUDIT 갱신을 허용한다. 코드 전용 Git archive/bundle을 승인된 서버에 직접 전송하며 GitHub에는 전송하지 않는다.
+
+순차 gate: release·전송 해시 확인→서비스 유지 상태 Linux Web build→유휴 확인/일시 정지→새 DB·첨부·설정·키 백업 및 별도 복구 시험→원본 전체행/보호파일/첨부·API/DB container/28migration 대조→Web만 교체/healthy·TLS→임시 계정+local mock의 실제 API/UI·배포 자산의6버튼/안내 여백 검사→시험 자원 정리 및 보존/로그/공개HTTP 최종 대조→결과 기록. 각 단계 실패 시 다음 단계로 진행하지 않으며 Web 전환 실패 시 이전 image로 복구한다. 완료 기준은 백업 복구와 기능·데이터/설정 보존 검증 완료이고 실기기/유료 Provider·HA-01~03/HC-01은 제외한다. 원본 데이터나 비밀값을 로컬로 복사하지 않는다.
+
+## UI-TBF 관리자 기본 버튼6개 수정 (2026-12-01, 로컬 구현·검증 완료)
+
+사용자가 UI-TB에서 확인한6개 기본 버튼 수정을 승인했다. 메인이 원인/기준을 확인하고 구현·검증한다. 기준은 UI_UX_AUDIT TB-01/02, DESIGN_SYSTEM의 Primary/Secondary·44px·포커스 규칙, WEB_UI_SPEC UI-TBF다. 선행 UI-TB 안내 여백과 기존 미커밋 문서를 보존한다. 제품 수정 허용은 apps/web/app/provider-diagnostics.tsx의 반복 진단 button class, admin-log-viewer.tsx의 페이지 이동 button class, styles.css의 기존 보조/Primary 스타일 연결과 관련 상태 규칙이다. API/DB/요청·권한·비용 확인/페이지 로직·테마값·의존성·배포 변경 금지. 문서 WEB_UI_SPEC/UI_UX_AUDIT/TEST_PLAN/IMPLEMENTATION_STATUS/HANDOFF 갱신과 tmp/ui-buttons-fix-20261201 검증 자료 생성을 허용한다.
+
+순서: 계약→기존 스타일 연결→범위 형식/lint·Web build→4테마/320·390·768·1440의 기본·hover·focus·disabled/진단·조회·페이지 이동 fixture 검증→문서/보존 확인. 실패 시 수정 후 동일 검증을 통과해야 완료한다. 완료는6개에서 기본 스킨이 제거되고 기존 동작을 보존한 로컬 결과이며 운영 배포는 별도다. 극단 비율/HA-01~03/HC-01은 계속 제외한다.
+
+완료: 진단/페이지 이동의5개 버튼에 quiet-button을 연결하고 로그 조회에 기존 Primary 크기/테두리·관리자 accent 채움을 적용했다. 비활성 보조 버튼의 hover를 제외하고 해당 진단/페이지 이동 비활성 표현을 연결했다. Web build/타입·제품 형식/TSX lint,4테마×4폭 및 활성 전환49상태/53캡처의 디자인/기본 스킨 검사·fixture 동작을 통과했다. 결과는 TEST_PLAN UI-TBF. 이전 안내 여백 및 미커밋 작업 보존, 운영 미반영이다.
+
+## UI-TB 운영 기본 버튼 검사·안내 여백 수정 (2026-12-01, 검사/로컬 수정 완료)
+
+추가 사용자 피드백: 생성 중 설정 잠금 안내 문구의 왼쪽 여백 누락을 이 작업에서 수정한다. 추가 허용 파일은 apps/web/app/styles.css의 해당 안내 선택자 한 곳과 WEB_UI_SPEC이다. 기존 settings-modal-body와 같은16px 좌우 여백을 적용하며 role=status·생성 중 비활성화·초안·버튼 동작은 보존한다. 운영 자산으로 누락을 재현한 후 로컬 수정/build·4테마/320·390·768·1440 확인을 순서대로 수행한다. 기본 버튼 조사에서 발견된 다른 항목의 수정/운영 재배포는 이번 추가 요청에 포함되지 않는다.
+
+사용자가 전체 UI를 검증하며 기본 브라우저 스타일로 남은 버튼을 확인하도록 요청했다. 운영 HEAD a7faed2/Web cd16a29·API c978f24 healthy와 로컬 clean을 확인했다. 메인이 운영 Web 자산에 loopback fixture를 연결해 사용자/로그인/관리자/게스트/비교·일반 모바일·4개 명시 테마를 검사한다. 실제 사용자 데이터·계정/키·운영 API 쓰기·유료 호출·배포 및 제품 수정은 제외한다. HA-01~03 극단 비율과 HC-01 보류는 유지한다.
+
+허용 생성은 tmp/ui-buttons-audit-20261201의 기존 하네스 사본·버튼 CSS 적용/계산값 수집기·증거다. 갱신 문서는 UI_UX_AUDIT/TEST_PLAN/IMPLEMENTATION_STATUS/IMPLEMENTATION_PLAN/HANDOFF. 시각 기준은 DESIGN_SYSTEM/WEB_UI_SPEC이며 단계는 배포 버전/범위 확인→정적 버튼 위치 조사→기존 전체 흐름+버튼 기본 스타일 계측→의심 항목 육안/재현 대조→결과/한계 기록이다. appearance:auto만으로 오류 판정하지 않으며 작성된 배경/테두리 CSS와 실제 브라우저 기본값을 함께 대조한다. 미완료 흐름은 원인과 미검증 범위를 명시하고 통과로 집계하지 않는다. 완료는 확인된 기본 버튼의 위치/근거 또는 검증 범위 내 미발견 결과이며 자동 수정/재배포하지 않는다.
+
+완료: 운영 자산+격리 fixture의 4개 전체 하네스에서 671상태를 검사하고 기본 버튼6개를 확인했다. 해당6개는 조사 결과로 남겼으며 수정하지 않았다. 추가 요청한 안내 문구는 CSS 선택자 한 곳에만 여백을 적용했다. 운영16상태에서 좌측0px를 재현하고 로컬 build 후 동일16상태에서 본문과 같은16px 정렬·줄바꿈·생성 중 비활성화를 확인했다. 범위/원인은 UI_UX_AUDIT UI-TB, 실제 검증과 한계는 TEST_PLAN UI-TB다. 운영 배포는 수행하지 않았다.
+
 ## UI-TD 두 신규 테마 운영 배포 (2026-12-01, 완료)
 
 사용자가 남은 페이퍼/소프트 테마를 포함한 개선사항의 운영 배포·사전 백업·사후 검증을 승인했다. 서버 mihoservice_server /home/totquf4171/modelnaru-git의 HEAD0ec71ddc40a4100e9490dac8bc4ed798ec659f7b clean·Web92581ad/API c978f24·4서비스healthy를 읽기 확인했다. 메인이 배포/검증을 수행한다. 기준은 WEB_UI_SPEC UI-HB/HR/T3/T4R, DESIGN_SYSTEM UI-T3/T4R, 기존 DEPLOYMENT_RUNBOOK UI-HD 및 백업 명세다.

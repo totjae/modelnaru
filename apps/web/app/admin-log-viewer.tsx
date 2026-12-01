@@ -399,6 +399,7 @@ export function AdminLogViewer() {
       <div className="log-pagination">
         <span>총 {data?.total ?? 0}건</span>
         <button
+          className="quiet-button"
           disabled={page <= 1}
           onClick={() => setPage((value) => value - 1)}
           type="button"
@@ -409,6 +410,7 @@ export function AdminLogViewer() {
           {page} / {lastPage}
         </span>
         <button
+          className="quiet-button"
           disabled={page >= lastPage}
           onClick={() => setPage((value) => value + 1)}
           type="button"

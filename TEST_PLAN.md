@@ -1,5 +1,36 @@
 # ModelNaru 시험 계획·결과
 
+## UI-TBF 관리자 기본 버튼6개 검증 (2026-12-01, 완료)
+
+선행 UI-TB 미커밋 안내 CSS·문서를 보존하고 Provider 진단/로그 페이지 button class3곳(렌더5개) 및 기존 CSS 연결만 수정했다. 기준은 IMPLEMENTATION_PLAN/WEB_UI_SPEC UI-TBF다. 운영 서버 접근·배포·실데이터/설정·의존성 변경 없음.
+
+- 제품3파일 Prettier, TSX2파일 ESLint --max-warnings=0, Web production build/타입 검사 통과. 초기 sandbox 빌드는 standalone mkdir EPERM으로 중단됐으며 승인된 동일 명령 재실행으로 정상 완료했다. 검증을 위해 제품/의존성을 우회 변경하지 않았다.
+- 이전 집중 fixture 하네스를 재사용하여 로컬 production Web + loopback mock API만 실행했다.4테마×320/390/768/1440px에서 진단3개, 로그 조회/이전/다음과1·2페이지를 검사하고 진단 전체 활성1상태를 더해49상태/53PNG를 저장했다. 디자인 감사 위반0, author CSS/기본 버튼 계산값 대조 후보0, CSSOM 접근 실패0, JS/외부 요청/운영 API 요청0.
+- 모든 대상의1px solid 테두리·44×44px 이상 조작영역·가로 잘림 없음, hover 크기 유지, 활성 버튼 키보드 focus-visible/2px outline을 검증했다. 비활성 버튼은 opacity0.5/금지 커서이며 hover 배경이 변하지 않는다. 소프트 진단/다크390 로그/페이퍼320 페이지 이동 화면을 육안 확인했다.
+- mock network 요청 중 진단3버튼 잠금→성공, models 오류 표시, 모델 선택 후 chat 비용 확인 취소 시 요청 없음→확인 후 실행을 검증했다. 진단 단계는 network/models/chat 각1회다. 로그 조회 요청과1→2→1 페이지 전환·경계 비활성화도 확인했다. 실제 Provider를 호출하지 않았다.
+
+증거는 ignored tmp/ui-buttons-fix-20261201/results의 result/design-audit/button-audit.json 및 PNG다. 저장소 root에서 기존 MODELNARU_BROWSER_MODULE을 지정하고 MODELNARU_WEB_ORIGIN 없이 node tmp/ui-buttons-fix-20261201/browser.mjs로 재현한다. 하네스 첫 실행의 사용하지 않는 contextBudget TS import 해석 오류는 해당 불필요한 import를 제거해 해결했다. 제품 실패와 구분한다. 기존 전체 UI-TB671상태는 반복하지 않고 수정 영향 범위를 검증했다. 실기기 Safari·모바일 키보드/유료 Provider·운영 배포는 미검증이며 HA-01~03/HC-01 보류 유지. 새로운 단위시험/패키지 추가 없음.
+
+## UI-TB 기본 버튼 검사·생성 중 안내 여백 (2026-12-01, 완료)
+
+작업 계약은 IMPLEMENTATION_PLAN UI-TB, 시각 계약은 WEB_UI_SPEC UI-TB, 발견 항목 원장은 UI_UX_AUDIT UI-TB다. clean HEAD a7faed2에서 시작하여 운영 Web cd16a29/API c978f24 healthy를 읽기 확인했다. 아래 전체 검사는 운영 Web 정적 자산을 사용하고 API는 loopback fixture로만 연결했다. 실제 운영 API 요청/쓰기·유료 Provider 호출0이며 실제 계정/DB/설정·첨부에 접근하거나 변경하지 않았다.
+
+| 기존 하네스 | 저장된 PNG 파일 | 디자인/버튼 측정 상태 | 버튼 관측 수(중복 포함) | 기본 버튼 발견 |
+| --- | ---: | ---: | ---: | --- |
+| R3 대화·설정·선택 UI | 176 | 176 | 3,057 | 없음 |
+| 비교 작성 | 38 | 38 | 468 | 없음 |
+| N11 로그인·관리자·게스트 | 360 | 359 | 5,780 | 실제6개(TB-01/02) |
+| N10 사용자 대화 흐름 | 96 | 98 | 2,289 | 없음 |
+| 합계 | 670 | 671 | 11,594 | 실제6개 |
+
+상태는 측정 횟수이며 고유 화면 수가 아니다. 일부 같은 경로 재캡처와 별도 캡처가 있어 PNG 수와 다르다.4테마 전체 기존 하네스 통과, JS 오류/외부 요청0, 기존 디자인 감사 위반0, CSSOM 읽기 실패0. 임시 수집기로 적용되는 배경/테두리 author rule과 shadow root의 기본 button 계산값을 대조하고 후보를 육안 재현했다. 기존 감사가 기본 스킨 자체를 검사하지 않았으므로 위반0을 UI 무결함으로 해석하지 않는다. 정적26개 TSX/144개 button 위치도 대조했다.
+
+집중 재현: Provider 연결 진단3개와 로그3개를4테마×320/1440px에서 검사했다. focused/result.json의16개 측정 묶음에서 공통 스킨 누락/2px outset를 확인했으며28개 PNG(페이지24+진단 요소4)를 저장했다. JS/외부 요청/진단 실행/실제 운영 API 요청0. 해당6개는 수정하지 않았다.
+
+추가 요청한 안내 문구는 운영16상태(4테마×320/390/768/1440px, 높이900)에서 좌측 inset0px를 재현했다. styles.css의 form 직계 p[role=status] 규칙만 수정한 뒤 pnpm --filter @modelnaru/web build 및 CSS prettier 검사를 통과했다. 로컬 production build의 동일16상태에서 inset16px/본문 시작선 일치/가로 잘림 없음, 생성 중 fieldset·저장 비활성화를 확인했다. mock 생성1회/취소1회, JS/외부 요청0이며 실제 생성 상태 동작 코드는 변경하지 않았다. CSS만 바뀌므로 별도 단위시험 추가/전체 단위시험 반복은 하지 않았다.
+
+증거는 ignored tmp/ui-buttons-audit-20261201의 각 하네스 result/design-audit/button-audit JSON, summary.json, focused 및 notice-before/notice-after/result.json·PNG다. notice-before의 passed는 결함 재현 성공을 의미한다. 모든 검사는 데스크톱 Chromium의 viewport 모의이고 실기기 Safari/모바일 키보드·실제 권한/데이터 전체 조합·유료 응답은 미검증이다. HA-01~03/HC-01 보류 유지. 이번 제품 수정은 안내 CSS 한 곳뿐이며 운영 배포는 하지 않았다.
+
 ## UI-TD 두 신규 테마 운영 배포 검증 (2026-12-01, 완료)
 
 사용자 승인에 따라 baseline0ec71dd clean/Web92581ad·API c978f24에서 Web cd16a297ecfa60989f50cc2fb453d5aebb91da0d를 배포했다. 허용 범위/순차 gate는 IMPLEMENTATION_PLAN UI-TD, 화면 계약은 WEB_UI_SPEC UI-T3/T4R/HB/HR다. 실제 자격증명은 서버 private fixture와 브라우저 프로세스 메모리에서만 사용했다. 증거는 서버 tmp/ui-themes-deploy-20261201 및 로컬 ignored 동명 폴더, 실제 화면은 tmp/ui-themes-deployment-browser다.

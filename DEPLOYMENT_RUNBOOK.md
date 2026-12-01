@@ -1,5 +1,21 @@
 # ModelNaru 배포 실행서
 
+## UI-TBFD 안내 여백·관리자 버튼 배포 절차 (2026-12-01, 준비 중)
+
+이번 승인 범위는 WEB_UI_SPEC UI-TB/TBF의 Web3파일이며 API/DB/28migration·설정/키/첨부를 유지한다. 기준 서버는 mihoservice_server의 /home/totquf4171/modelnaru-git, baseline a7faed2다. 새 release를 Git으로 고정한 뒤 코드 전용 archive와 bundle을 /tmp/modelnaru-ui-deploy-buttons-20261201에 전송/해시 검증하고 release 하위에 푼다. 임시 소스/증거는0700이며 실제 설정/자격증명을 전송하지 않는다. 일반 설치·업데이트 명령은 변경하지 않는다.
+
+아래 명령은 서버 SSH shell에서 실행한다. RELEASE는 이번 제품40자리 commit이다. baseline clean·4서비스healthy·유휴, SSH/Docker 권한과 소스/bundle 해시 일치가 선행 조건이며 각 단계 성공 후에만 다음을 진행한다.
+
+```bash
+python3 /tmp/modelnaru-ui-deploy-buttons-20261201/release/scripts/deploy-ui-buttons.py build "$RELEASE"
+python3 /tmp/modelnaru-ui-deploy-buttons-20261201/release/scripts/deploy-ui-buttons.py deploy "$RELEASE"
+python3 /tmp/modelnaru-ui-deploy-buttons-20261201/release/scripts/deploy-ui-buttons.py smoke "$RELEASE"
+```
+
+build는 운영을 유지한 채 새 Web만 빌드한다. deploy는 새 백업/격리복구와 전체행·파일 대조를 통과한 뒤 Web만 교체하며 실패 시 기존 image로 복구한다. smoke는 임시 사용자/local mock Provider를 준비하고 브라우저 완료를 기다린다. 로컬 저장소 root에서 기존 MODELNARU_BROWSER_MODULE을 지정하고 node scripts/ui-buttons-deployment-browser.mjs를 실행한다. 실제 UI62상태 및 배포 자산의 버튼49/안내16 fixture 상태와 공개HTTP 증거를 서버 tmp/ui-buttons-deploy-20261201에 저장한 뒤 위 helper의 verify 모드를 같은 RELEASE로 실행한다.
+
+최종 검증 후 private 백업·state/증거·modelnaru-ui-buttons-rollback-web:20261201을 보존하고 이번 staging/시험 자격증명/임시container만 정리한다. 복구는 state의 이전 Web image와 rollback 태그 대조 후 modelnaru-git-web에 태그하고 서버 저장소에서 docker compose up -d --no-deps --no-build --wait web을 실행한다. API/DB를 재생성하거나 실제 DB를 백업으로 덮어쓰지 않는다. 이 one-off 절차는 완료 후 그대로 재실행하지 않으며 후속 배포에는 새 baseline 계약을 만든다. 결과는 TEST_PLAN/IMPLEMENTATION_STATUS UI-TBFD에 기록한다.
+
 ## UI-TD 두 신규 테마 운영 배포 완료 (2026-12-01)
 
 운영 Web cd16a297ecfa60989f50cc2fb453d5aebb91da0d에 페이퍼/소프트·보조 버튼 개선을 반영했다. API c978f24 image/container·DB·설정/키/첨부·28migration은 유지했다. 범위/gate는 IMPLEMENTATION_PLAN UI-TD, 실제 결과/한계는 TEST_PLAN UI-TD다. 일반 설치/업데이트 명령은 변경하지 않았다.

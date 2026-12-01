@@ -1,5 +1,19 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-TBF 관리자 기본 버튼6개 로컬 수정 완료 (2026-12-01)
+
+사용자의 ‘수정해’ 후속 요청으로 UI-TB의 기본 버튼6개를 수정했다. 첫 기준은 WEB_UI_SPEC UI-TBF(시각/보존), UI_UX_AUDIT UI-TBF(TB-01/02 로컬 해결), IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN UI-TBF(범위/결과)다. provider-diagnostics.tsx의 진단 반복 button과 admin-log-viewer.tsx의 이전/다음에 quiet-button을 추가했고 styles.css의 기존 Primary/보조 상태 규칙을 연결했다. 기존 UI-TB 안내 여백과 모든 미커밋 문서를 보존했다.
+
+Web build/타입·형식/TSX lint,4테마/4폭49상태·53PNG의 디자인/기본 스킨 후보0·hover/focus/disabled·mock 진단3단계/비용 확인/로그 조회·페이지 이동을 통과했다. 증거 tmp/ui-buttons-fix-20261201/results. 이번에는 서버 접근/배포/실데이터·설정·유료 호출/의존성 변경 없음. 안내 여백과6개 버튼은 모두 로컬 미커밋/운영 미반영이다. 후속 배포는 사용자 요청 시 진행하고 HA-01~03/HC-01은 계속 보류한다. 수동 브라우저 인계 대기 없음. 아래6개 미수정 표기는 이전 시점 기록이다.
+
+## 최신 UI-TB 기본 버튼 검사·안내 여백 수정 (2026-12-01)
+
+사용자가 전체 기본 버튼 검사를 요청했고 도중에 생성 중 설정 안내의 좌측 여백 누락 수정을 추가했다. 첫 작업 기준은 UI_UX_AUDIT UI-TB(확인된6개 기본 버튼/원인·미수정), WEB_UI_SPEC UI-TB(안내 여백 계약), IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN UI-TB(범위·상태·결과)다. 메인이 운영 자산+격리 fixture로4테마671상태를 검사했다. Provider 연결 진단3개와 관리자 로그 조회/이전/다음은 아직 기본 스킨이며 이번에 수정하지 않았다.
+
+제품 변경은 apps/web/app/styles.css의 .chat-settings form > p[role='status'] 규칙 하나다. 본문과 같은 좌우16px/상단12px·margin0/flex-shrink0이며 생성 중 잠금/role/status·데이터·설정은 그대로다. 운영16상태에서 여백0을 재현하고 로컬 build/타입·CSS 형식·동일16상태의16px 정렬/잘림/비활성화를 검증했다. 증거는 ignored tmp/ui-buttons-audit-20261201이며 전체 검사 PNG670/측정671, 집중28PNG, 안내 전후 각16상태다. 기존 감사의 위반0만으로 기본 스킨 부재를 판단하지 않는다.
+
+운영 HEAD a7faed2/Web cd16a29/API c978f24를 유지했고 이번에는 배포/실데이터 변경/유료 호출을 하지 않았다. 변경은 로컬 미커밋 상태다. 다음 사용자 지시 전 자동 배포하거나 발견된6개를 추가 수정하지 않는다. HC-02는 UI-TD에서 운영 해결, HA-01~03/HC-01은 보류다. 수동 브라우저 인계 대기 없음. 아래 미배포 표현은 각 작업 당시 이력이다.
+
 ## 최신 UI-TD 운영 배포·검증 완료 (2026-12-01)
 
 사용자가 남은2테마를 포함한 운영 배포를 승인했고 Web cd16a297ecfa60989f50cc2fb453d5aebb91da0d를 배포했다. 페이퍼/소프트·UI-HB/HR 버튼을 포함하고 포커스/미드나이트는 폐기 상태다. API c978f24 image/container 유지. 상태 원장은 IMPLEMENTATION_STATUS UI-TD, 범위/순서는 IMPLEMENTATION_PLAN UI-TD, 결과/한계는 TEST_PLAN UI-TD, 실행/복구는 DEPLOYMENT_RUNBOOK UI-TD다.
