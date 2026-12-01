@@ -1,5 +1,13 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-TBFD 안내 여백·관리자 버튼 운영 배포 완료 (2026-12-01)
+
+사용자 승인으로 UI-TB 안내 여백과 UI-TBF 기본 버튼6개를 Web f2ad25a668fc5875bf6a13db33a3566b28a5ad4a에 배포했다. API c978f24/image/container 유지. 첫 작업 기준은 IMPLEMENTATION_STATUS UI-TBFD(진행 원장), IMPLEMENTATION_PLAN UI-TBFD(범위/순서), WEB_UI_SPEC UI-TB/TBF 및 UI_UX_AUDIT UI-TBFD(계약/해결), TEST_PLAN UI-TBFD(검증/한계), DEPLOYMENT_RUNBOOK UI-TBFD(실행/복구)다.
+
+새 backup-20261201T032838Z-5affb4e1 격리복구33테이블·credential·첨부6, 원본32테이블 전환 전 전체행/사후 중요8테이블·보호파일6/첨부6·API/DB container/28migration 보존 통과. 실제 API mock5/유료0·실제 UI62+배포 자산65감사 위반0·기본 버튼 후보0/안내16px·HTTP/TLS/4서비스healthy·치명/미처리0을 확인했다. 서버 tmp/ui-buttons-deploy-20261201과 로컬 ignored 증거를 보존한다.
+
+staging/시험 자격증명/임시container를 정리했다. 백업·modelnaru-ui-buttons-rollback-web:20261201·private state/증거는 보존하며 원본 데이터/비밀값은 로컬로 가져오지 않았다. 제품 이후 문서만 직접 bundle/ff-only로 동기화한다. 이전 one-off helper는 baseline a7faed2와 정리된 staging을 전제로 하므로 다시 실행하지 않는다. 다음은 사용자 피드백이며 HA-01~03/HC-01 보류·실기기/유료 Provider 한계는 유지한다. 수동 브라우저 인계 대기 없음. 아래 미반영/미수정 표현은 이전 이력이다.
+
 ## 최신 UI-TBF 관리자 기본 버튼6개 로컬 수정 완료 (2026-12-01)
 
 사용자의 ‘수정해’ 후속 요청으로 UI-TB의 기본 버튼6개를 수정했다. 첫 기준은 WEB_UI_SPEC UI-TBF(시각/보존), UI_UX_AUDIT UI-TBF(TB-01/02 로컬 해결), IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN UI-TBF(범위/결과)다. provider-diagnostics.tsx의 진단 반복 button과 admin-log-viewer.tsx의 이전/다음에 quiet-button을 추가했고 styles.css의 기존 Primary/보조 상태 규칙을 연결했다. 기존 UI-TB 안내 여백과 모든 미커밋 문서를 보존했다.

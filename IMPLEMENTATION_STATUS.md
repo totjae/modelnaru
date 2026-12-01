@@ -1,5 +1,13 @@
 # 구현 진행 현황
 
+## UI-TBFD 안내 여백·관리자 버튼 운영 배포 완료 (2026-12-01)
+
+Web f2ad25a668fc5875bf6a13db33a3566b28a5ad4a를 운영에 반영했다. UI-TB 안내16px 여백과 UI-TBF 기본 버튼6개 모두 운영 해결 상태다. API c978f24/image/container·DB/설정/키/첨부·28migration을 유지했다. 계획/시각 기준은 IMPLEMENTATION_PLAN UI-TBFD 및 WEB_UI_SPEC UI-TB/TBF다.
+
+새 backup-20261201T032838Z-5affb4e1 격리복구33테이블·credential·첨부6, 전환 전32테이블/사후 중요8테이블·보호파일6/첨부6 보존 통과. 실제 API mock5/유료0, 실제 UI62+배포 자산65디자인 위반0·기본 버튼 후보0·안내 정렬/생성 잠금, 공개HTTP/TLS·4서비스healthy·API/Web 치명/미처리0을 확인했다. 검증은 TEST_PLAN UI-TBFD, 실행/복구는 DEPLOYMENT_RUNBOOK UI-TBFD다.
+
+staging/임시container/시험 자격증명은 정리하고 백업·rollback image·서버 증거를 보존했다. 원본 데이터/비밀값 로컬 복사 없음. 제품 이후 문서만 별도 동기화하며 다시 배포하지 않는다. HA-01~03/HC-01·실기기/유료 Provider 미검증은 유지한다. 아래 로컬 미반영 표기는 이전 시점 이력이다.
+
 ## UI-TBF 관리자 기본 버튼6개 로컬 수정 완료 (2026-12-01)
 
 사용자 후속 요청으로 UI_UX_AUDIT TB-01/02의 기본 버튼6개를 해결했다. 진단3개/페이지 이동2개는 quiet-button을 연결하고 조회는 기존 Primary 규칙과 관리자 accent 채움을 연결했다. 관련 비활성/hover·키보드 상태를 유지하며 요청/권한/페이지/비용 확인 로직은 변경하지 않았다.

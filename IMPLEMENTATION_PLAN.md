@@ -1,12 +1,14 @@
 # ModelNaru 새 버전 실행 계획
 
-## UI-TBFD 안내 여백·관리자 버튼 운영 배포 (2026-12-01, 진행 중)
+## UI-TBFD 안내 여백·관리자 버튼 운영 배포 (2026-12-01, 완료)
 
 사용자가 기존 데이터/설정을 유지하는 배포·사전 백업·사후 검증을 승인했다. 메인이 운영 baseline a7faed2 clean/Web cd16a29·API c978f24와4서비스healthy·여유104GB를 읽기 확인했다. 선행 계약은 WEB_UI_SPEC UI-TB/TBF, 배포 기준은 DEPLOYMENT_RUNBOOK UI-TD와 기존 백업 명세다. 제품 변경은 apps/web/app/styles.css·provider-diagnostics.tsx·admin-log-viewer.tsx3개로 고정한다. 기존 미커밋 문서를 포함해 release로 기록하고 API/DB/migration/의존성/환경·설정/키는 변경하지 않는다.
 
 허용 생성 scripts/deploy-ui-buttons.py 및 scripts/ui-buttons-deployment-browser.mjs는 기존 Web 전용 배포/실제 임시 사용자 검증을 새 baseline과 경로로 재사용한다. 허용 임시 범위는 로컬 tmp/ui-buttons-deploy-20261201, 서버 /tmp/modelnaru-ui-deploy-buttons-20261201 및 저장소 tmp/ui-buttons-deploy-20261201이다. 문서 PLAN/STATUS/TEST_PLAN/HANDOFF/DEPLOYMENT_RUNBOOK/README/UI_UX_AUDIT 갱신을 허용한다. 코드 전용 Git archive/bundle을 승인된 서버에 직접 전송하며 GitHub에는 전송하지 않는다.
 
 순차 gate: release·전송 해시 확인→서비스 유지 상태 Linux Web build→유휴 확인/일시 정지→새 DB·첨부·설정·키 백업 및 별도 복구 시험→원본 전체행/보호파일/첨부·API/DB container/28migration 대조→Web만 교체/healthy·TLS→임시 계정+local mock의 실제 API/UI·배포 자산의6버튼/안내 여백 검사→시험 자원 정리 및 보존/로그/공개HTTP 최종 대조→결과 기록. 각 단계 실패 시 다음 단계로 진행하지 않으며 Web 전환 실패 시 이전 image로 복구한다. 완료 기준은 백업 복구와 기능·데이터/설정 보존 검증 완료이고 실기기/유료 Provider·HA-01~03/HC-01은 제외한다. 원본 데이터나 비밀값을 로컬로 복사하지 않는다.
+
+완료: Web f2ad25a668fc5875bf6a13db33a3566b28a5ad4a 배포, API c978f24/image/container 유지. 새 backup-20261201T032838Z-5affb4e1 격리복구33테이블·credential·첨부6, 전환 전 원본32테이블 전체행/사후 중요8테이블·보호파일6/첨부6·28migration·API/DB container 보존 통과. 실제 API mock5/유료0·실제 UI62+배포 자산65감사 위반0·기본 버튼 후보0·안내16px·공개HTTP/TLS/4서비스healthy·치명/미처리 오류0 검증. staging/시험 자격증명·임시container를 정리하고 새 백업/rollback/서버 증거를 보존했다. 이후 문서만 직접 bundle/ff-only로 동기화하며 새 배포를 실행하지 않는다. 결과/한계는 TEST_PLAN UI-TBFD다.
 
 ## UI-TBF 관리자 기본 버튼6개 수정 (2026-12-01, 로컬 구현·검증 완료)
 

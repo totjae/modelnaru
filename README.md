@@ -1,8 +1,8 @@
 # ModelNaru
 
-## 안내 여백·관리자 버튼 배포 (UI-TBFD, 2026-12-01, 준비 중)
+## 안내 여백·관리자 버튼 배포 (UI-TBFD, 2026-12-01, 운영 반영·검증 완료)
 
-생성 중 대화 설정 안내의 좌우 여백과 Provider 진단3개·로그 조회/이전/다음의 버튼 디자인을 수정했습니다. 기존 데이터/설정·API를 유지하는 Web 전용 배포를 진행합니다. 일반 설치·운영 명령은 바뀌지 않으며 이번 백업/복구·배포 절차는 [DEPLOYMENT_RUNBOOK.md](./DEPLOYMENT_RUNBOOK.md)의 UI-TBFD를 따릅니다. 운영 반영 결과는 검증 완료 후 기록합니다.
+생성 중 대화 설정 안내의 좌우16px 여백과 Provider 진단3개·로그 조회/이전/다음의 공통 버튼 디자인을 Web f2ad25a로 [운영 서비스](https://chat.mihoservice.xyz)에 반영했습니다. 기존 데이터/설정·첨부와 API c978f24를 유지했고 사전 백업/격리복구·실제 API/UI·4테마/모바일·보존 검증을 완료했습니다. 일반 설치·운영 명령은 바뀌지 않았습니다. 백업/복구 기록은 [DEPLOYMENT_RUNBOOK.md](./DEPLOYMENT_RUNBOOK.md)의 UI-TBFD, 검증 범위/한계는 [TEST_PLAN.md](./TEST_PLAN.md)의 UI-TBFD를 따릅니다. 아래 배포 버전은 당시 이력입니다.
 
 ## 새 스타일 테마 2종 (UI-TD, 2026-12-01, 운영 반영·검증 완료)
 

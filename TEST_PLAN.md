@@ -1,5 +1,23 @@
 # ModelNaru 시험 계획·결과
 
+## UI-TBFD 안내 여백·관리자 버튼 운영 배포 검증 (2026-12-01, 완료)
+
+승인된 범위는 IMPLEMENTATION_PLAN UI-TBFD, 시각 계약은 WEB_UI_SPEC UI-TB/TBF다. 운영 baseline a7faed2 clean/Web cd16a29·API c978f24 healthy에서 Web 제품 f2ad25a668fc5875bf6a13db33a3566b28a5ad4a를 배포했다. 운영 제품 변경은 Web3파일뿐이며 API/DB/migration/의존성/설정·키를 변경하지 않았다. Git archive/bundle415항목에 실제 설정/키/데이터/임시 파일이 없는지 확인하고 전송 SHA256을 대조했다.
+
+| 순차 gate | 실제 결과 |
+| --- | --- |
+| 배포 전 검사 | Web51시험·제품3파일/새 브라우저 helper 형식·Python compile/Node 구문 검사 통과. 이전 UI-TBF build/타입·TSX lint/49상태를 재사용했다. 새 .mjs helper의 ESLint는 기존 저장소 type-aware 설정에 JS parserServices가 없어 실행 불가였으며 설정을 완화하지 않았다. 형식/구문과 실제62상태 실행으로 별도 검증했다. |
+| Linux build | 서비스 유지 상태 새 Web image 생성 성공, protected files 동일. 빌더 메모리3GB/CPU1.5 제한 유지. |
+| 사전 백업·복구 | backup-20261201T032838Z-5affb4e1 생성/무결성·격리복구33테이블·credential 복호화·ready 첨부6 검증. 기존 백업 보존. |
+| 전환·보존 | 유휴 확인/일시 정지 후 원본32테이블 전체행·보호파일6·첨부6·28migration·API/DB container 대조, Web만 교체.4서비스healthy·Nginx 설정 통과. |
+| 실제 API/UI | private 임시 사용자/local mock Provider로 로그인·생성/재생성·비교·수정/삭제·검색/내보내기·추론/출력 토큰·기본값 보존 검증. mock5회/유료0, actual browser62캡처/62디자인 위반0·JS/외부 요청0. 임시 사용자·Provider·대화/usage·자격증명 파일 제거 확인. |
+| 변경 UI | 배포 Web 자산+loopback fixture로4테마/320·390·768·1440px 버튼49상태·53PNG의 디자인 위반/기본 스킨 후보0. hover/focus/disabled·진단3단계/비용 확인·조회/페이지 이동 통과. 안내16상태/16PNG에서16px 정렬·잘림 없음·생성 잠금 확인. fixture의 운영 API 요청0. 대표 소프트 진단/390px 안내를 육안 확인. |
+| 최종 검증 | 중요8테이블·보호파일6/첨부6·API image/container·DB container·28migration 유지. 공개HTTPS/로컬TLS에서 /·/admin/login·health live/ready200, 비인증 Provider/대화API401. 새 Web image 대조·4서비스healthy·API/Web 치명/미처리 패턴0. |
+
+디자인 감사 합계127상태(실제62+fixture65), PNG131개(진단 요소 캡처4개 추가)다. 서버 private 증거 tmp/ui-buttons-deploy-20261201의 state/verification-summary·로그·백업/복구 정보, 로컬 ignored 동명 폴더의 buttons/notice·public-http·verification-summary와 tmp/ui-buttons-deployment-browser를 보존한다. staging/임시container/시험 자격증명은 정리했다. 원본 데이터/비밀값을 로컬로 복사하지 않았다. 소스 임시 경로가 제거됐으므로 one-off helper를 그대로 재실행하지 않는다.
+
+검증 한계: Chromium viewport 모의이며 실기기 Safari/키보드·유료 Provider/기존 운영 계정 전체 조합은 시험하지 않았다. HA-01~03/HC-01 보류 유지. 이전 미배포/미수정 표시는 각 작업 당시 기록이며 UI-TB/TBF 모두 이번 배포에서 반영됐다. 제품 이후 문서는 별도 commit/bundle로 동기화하며 실행 image는 그대로다.
+
 ## UI-TBF 관리자 기본 버튼6개 검증 (2026-12-01, 완료)
 
 선행 UI-TB 미커밋 안내 CSS·문서를 보존하고 Provider 진단/로그 페이지 button class3곳(렌더5개) 및 기존 CSS 연결만 수정했다. 기준은 IMPLEMENTATION_PLAN/WEB_UI_SPEC UI-TBF다. 운영 서버 접근·배포·실데이터/설정·의존성 변경 없음.
