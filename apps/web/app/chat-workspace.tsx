@@ -2072,25 +2072,26 @@ export function ChatWorkspace({
                 <button
                   className="conversation-select"
                   type="button"
+                  aria-label={conversation.title}
                   aria-describedby={`conversation-meta-${conversation.id}`}
                   onClick={() => selectConversation(conversation.id)}
                 >
                   <strong title={conversation.title}>
                     {conversation.title}
                   </strong>
+                  <small
+                    className="conversation-meta"
+                    id={`conversation-meta-${conversation.id}`}
+                  >
+                    {conversation.isPinned ? '고정 · ' : ''}
+                    {conversation.activeJob
+                      ? '생성 중'
+                      : `${conversation.messageCount}개 메시지`}
+                    {!conversation.activeJob &&
+                      jobStates[conversation.id] &&
+                      ` · ${{ completed: '완료', failed: '실패', cancelled: '중지', pending: '대기', streaming: '생성 중', unknown: '상태 확인 필요' }[jobStates[conversation.id]!] ?? ''}`}
+                  </small>
                 </button>
-                <small
-                  className="conversation-meta"
-                  id={`conversation-meta-${conversation.id}`}
-                >
-                  {conversation.isPinned ? '고정 · ' : ''}
-                  {conversation.activeJob
-                    ? '생성 중'
-                    : `${conversation.messageCount}개 메시지`}
-                  {!conversation.activeJob &&
-                    jobStates[conversation.id] &&
-                    ` · ${{ completed: '완료', failed: '실패', cancelled: '중지', pending: '대기', streaming: '생성 중', unknown: '상태 확인 필요' }[jobStates[conversation.id]!] ?? ''}`}
-                </small>
                 <button
                   type="button"
                   title="대화 고정"
@@ -3082,6 +3083,7 @@ export function ChatWorkspace({
                 <fieldset className="parameter-box">
                   <legend>생성 파라미터</legend>
                   <ProviderParameterFields
+                    compact
                     policy={
                       models.find((model) => model.id === selectedModel)
                         ?.parameterPolicy

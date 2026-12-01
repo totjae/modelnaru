@@ -1097,8 +1097,8 @@ try {
       assert(
         metrics.cards.every(
           ({ rect, controls }) =>
-            rect.height >= 104 &&
-            rect.height <= 112 &&
+            rect.height >= 60 &&
+            rect.height <= 68 &&
             controls.every(
               (r) =>
                 r.width >= 44 &&
@@ -1276,7 +1276,7 @@ try {
   const card = page.locator('.conversation-list-item').filter({
     has: page.getByRole('button', { name: longTitle, exact: true }),
   });
-  assert((await card.boundingBox()).height <= 112);
+  assert((await card.boundingBox()).height <= 68);
   assert.equal(
     await card
       .getByRole('button', { name: longTitle, exact: true })

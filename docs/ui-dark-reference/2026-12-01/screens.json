@@ -1,0 +1,3099 @@
+[
+  {
+    "id": "n10-001",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "유지되는 오류 알림",
+    "name": "persistent-error-toast.png",
+    "image": "images/n10__001-persistent-error-toast.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 170,
+    "issues": []
+  },
+  {
+    "id": "n10-002",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "다크 390",
+    "name": "dark-390.png",
+    "image": "images/n10__002-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 900
+    },
+    "elementCount": 66,
+    "issues": []
+  },
+  {
+    "id": "n10-003",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "대화 설정",
+    "name": "dark-390-settings.png",
+    "image": "images/n10__003-dark-390-settings.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 900
+    },
+    "elementCount": 111,
+    "issues": []
+  },
+  {
+    "id": "n10-004",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "다크 1440",
+    "name": "dark-1440.png",
+    "image": "images/n10__004-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 96,
+    "issues": []
+  },
+  {
+    "id": "n10-005",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "대화 설정",
+    "name": "dark-1440-settings.png",
+    "image": "images/n10__005-dark-1440-settings.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 141,
+    "issues": []
+  },
+  {
+    "id": "n10-006",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "대화 설정",
+    "name": "dark-1440-settings-picker.png",
+    "image": "images/n10__006-dark-1440-settings-picker.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 164,
+    "issues": []
+  },
+  {
+    "id": "n10-007",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "boundary · 390",
+    "name": "boundary-390.png",
+    "image": "images/n10__007-boundary-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 900
+    },
+    "elementCount": 112,
+    "issues": []
+  },
+  {
+    "id": "n10-008",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "boundary · 1440",
+    "name": "boundary-1440.png",
+    "image": "images/n10__008-boundary-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 112,
+    "issues": []
+  },
+  {
+    "id": "n10-009",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "확대 시 줄바꿈",
+    "name": "zoom-200.png",
+    "image": "images/n10__009-zoom-200.png",
+    "viewport": {
+      "width": 720,
+      "height": 500,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 720,
+      "h": 500
+    },
+    "elementCount": 66,
+    "issues": []
+  },
+  {
+    "id": "n10-010",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "키보드 높이 모의",
+    "name": "keyboard-viewport.png",
+    "image": "images/n10__010-keyboard-viewport.png",
+    "viewport": {
+      "width": 390,
+      "height": 450,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 450
+    },
+    "elementCount": 66,
+    "issues": []
+  },
+  {
+    "id": "n10-011",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "모델 선택",
+    "name": "stress-390-picker.png",
+    "image": "images/n10__011-stress-390-picker.png",
+    "viewport": {
+      "width": 390,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 600
+    },
+    "elementCount": 140,
+    "issues": []
+  },
+  {
+    "id": "n10-012",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "모델 선택",
+    "name": "stress-1440-picker.png",
+    "image": "images/n10__012-stress-1440-picker.png",
+    "viewport": {
+      "width": 1440,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 600
+    },
+    "elementCount": 140,
+    "issues": []
+  },
+  {
+    "id": "n10-013",
+    "group": "n10",
+    "category": "대화 · 기본/반응형",
+    "title": "긴 제목·첨부",
+    "name": "stress-long-title-attachments.png",
+    "image": "images/n10__013-stress-long-title-attachments.png",
+    "viewport": {
+      "width": 1440,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 600
+    },
+    "elementCount": 117,
+    "issues": []
+  },
+  {
+    "id": "n11-001",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "사용자 로그인",
+    "name": "dark-390-entry.png",
+    "image": "images/n11__001-dark-390-entry.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1066
+    },
+    "elementCount": 24,
+    "issues": []
+  },
+  {
+    "id": "n11-002",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "사용자 로그인",
+    "name": "dark-1440-entry.png",
+    "image": "images/n11__002-dark-1440-entry.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 24,
+    "issues": []
+  },
+  {
+    "id": "n11-003",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "사용자 로그인",
+    "name": "dark-390-user-stable.png",
+    "image": "images/n11__003-dark-390-user-stable.png",
+    "viewport": {
+      "width": 390,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1066
+    },
+    "elementCount": 23,
+    "issues": []
+  },
+  {
+    "id": "n11-004",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "관리자 로그인",
+    "name": "dark-390-admin-stable.png",
+    "image": "images/n11__004-dark-390-admin-stable.png",
+    "viewport": {
+      "width": 390,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 750
+    },
+    "elementCount": 17,
+    "issues": []
+  },
+  {
+    "id": "n11-005",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "관리자 TOTP",
+    "name": "dark-390-admin-totp.png",
+    "image": "images/n11__005-dark-390-admin-totp.png",
+    "viewport": {
+      "width": 390,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 713
+    },
+    "elementCount": 17,
+    "issues": []
+  },
+  {
+    "id": "n11-006",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "사용자 로그인",
+    "name": "dark-1440-user-stable.png",
+    "image": "images/n11__006-dark-1440-user-stable.png",
+    "viewport": {
+      "width": 1440,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 691
+    },
+    "elementCount": 23,
+    "issues": []
+  },
+  {
+    "id": "n11-007",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "관리자 로그인",
+    "name": "dark-1440-admin-stable.png",
+    "image": "images/n11__007-dark-1440-admin-stable.png",
+    "viewport": {
+      "width": 1440,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 843
+    },
+    "elementCount": 17,
+    "issues": []
+  },
+  {
+    "id": "n11-008",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "관리자 TOTP",
+    "name": "dark-1440-admin-totp.png",
+    "image": "images/n11__008-dark-1440-admin-totp.png",
+    "viewport": {
+      "width": 1440,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 806
+    },
+    "elementCount": 17,
+    "issues": []
+  },
+  {
+    "id": "n11-009",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "관리자 비밀번호 오류",
+    "name": "admin-login-invalid-password.png",
+    "image": "images/n11__009-admin-login-invalid-password.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 18,
+    "issues": []
+  },
+  {
+    "id": "n11-010",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "TOTP 오류",
+    "name": "admin-login-invalid-totp.png",
+    "image": "images/n11__010-admin-login-invalid-totp.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 18,
+    "issues": []
+  },
+  {
+    "id": "n11-011",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "TOTP 만료",
+    "name": "admin-login-expired-challenge.png",
+    "image": "images/n11__011-admin-login-expired-challenge.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 18,
+    "issues": []
+  },
+  {
+    "id": "n11-012",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "로그인 횟수 제한",
+    "name": "admin-login-rate-limited.png",
+    "image": "images/n11__012-admin-login-rate-limited.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 18,
+    "issues": []
+  },
+  {
+    "id": "n11-013",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "모델 활성/비활성",
+    "name": "model-status-off-dark-390.png",
+    "image": "images/n11__013-model-status-off-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2163
+    },
+    "elementCount": 139,
+    "issues": []
+  },
+  {
+    "id": "n11-014",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "모델 활성/비활성",
+    "name": "model-status-on-dark-390.png",
+    "image": "images/n11__014-model-status-on-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2102
+    },
+    "elementCount": 138,
+    "issues": []
+  },
+  {
+    "id": "n11-015",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "모델 활성/비활성",
+    "name": "model-status-off-dark-1440.png",
+    "image": "images/n11__015-model-status-off-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1512
+    },
+    "elementCount": 138,
+    "issues": []
+  },
+  {
+    "id": "n11-016",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "모델 활성/비활성",
+    "name": "model-status-on-dark-1440.png",
+    "image": "images/n11__016-model-status-on-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1512
+    },
+    "elementCount": 138,
+    "issues": []
+  },
+  {
+    "id": "n11-017",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "모델 이미지 입력",
+    "name": "image-capability-1440.png",
+    "image": "images/n11__017-image-capability-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1512
+    },
+    "elementCount": 138,
+    "issues": []
+  },
+  {
+    "id": "n11-018",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "모델 이미지 입력",
+    "name": "image-capability-390.png",
+    "image": "images/n11__018-image-capability-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2102
+    },
+    "elementCount": 138,
+    "issues": []
+  },
+  {
+    "id": "n11-019",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "모델 관리 버튼",
+    "name": "model-controls-dark-390.png",
+    "image": "images/n11__019-model-controls-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2102
+    },
+    "elementCount": 150,
+    "issues": []
+  },
+  {
+    "id": "n11-020",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "모델 관리 버튼",
+    "name": "model-controls-dark-1440.png",
+    "image": "images/n11__020-model-controls-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1512
+    },
+    "elementCount": 150,
+    "issues": []
+  },
+  {
+    "id": "n11-021",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "커스텀 모델",
+    "name": "custom-model-filter-dark-390.png",
+    "image": "images/n11__021-custom-model-filter-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2102
+    },
+    "elementCount": 84,
+    "issues": []
+  },
+  {
+    "id": "n11-022",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "커스텀 모델",
+    "name": "custom-model-edit-dark-390.png",
+    "image": "images/n11__022-custom-model-edit-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2102
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "n11-023",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "커스텀 모델",
+    "name": "custom-model-filter-dark-1440.png",
+    "image": "images/n11__023-custom-model-filter-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1512
+    },
+    "elementCount": 84,
+    "issues": []
+  },
+  {
+    "id": "n11-024",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "커스텀 모델",
+    "name": "custom-model-edit-dark-1440.png",
+    "image": "images/n11__024-custom-model-edit-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1512
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "n11-025",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "커스텀 Provider",
+    "name": "custom-provider-cancel-dark-390.png",
+    "image": "images/n11__025-custom-provider-cancel-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 4105
+    },
+    "elementCount": 190,
+    "issues": []
+  },
+  {
+    "id": "n11-026",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "커스텀 Provider",
+    "name": "custom-provider-cancel-dark-1440.png",
+    "image": "images/n11__026-custom-provider-cancel-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 2586
+    },
+    "elementCount": 190,
+    "issues": []
+  },
+  {
+    "id": "n11-027",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "일반 Provider",
+    "name": "builtin-provider-cancel-dark-390.png",
+    "image": "images/n11__027-builtin-provider-cancel-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 3068
+    },
+    "elementCount": 102,
+    "issues": []
+  },
+  {
+    "id": "n11-028",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "일반 Provider",
+    "name": "builtin-provider-cancel-dark-1440.png",
+    "image": "images/n11__028-builtin-provider-cancel-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1858
+    },
+    "elementCount": 102,
+    "issues": []
+  },
+  {
+    "id": "n11-029",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "삭제 확인",
+    "name": "delete-confirm-dark-390.png",
+    "image": "images/n11__029-delete-confirm-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2741
+    },
+    "elementCount": 99,
+    "issues": []
+  },
+  {
+    "id": "n11-030",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "삭제 확인",
+    "name": "delete-confirm-dark-1440.png",
+    "image": "images/n11__030-delete-confirm-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1671
+    },
+    "elementCount": 99,
+    "issues": []
+  },
+  {
+    "id": "n11-031",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "사용자 편집",
+    "name": "user-edit-dialog-dark-390.png",
+    "image": "images/n11__031-user-edit-dialog-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2969
+    },
+    "elementCount": 109,
+    "issues": []
+  },
+  {
+    "id": "n11-032",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "사용자 편집",
+    "name": "user-edit-dialog-dark-1440.png",
+    "image": "images/n11__032-user-edit-dialog-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 2098
+    },
+    "elementCount": 109,
+    "issues": []
+  },
+  {
+    "id": "n11-033",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "비밀번호 설정",
+    "name": "password-dialog-dark-390.png",
+    "image": "images/n11__033-password-dialog-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 3030
+    },
+    "elementCount": 109,
+    "issues": []
+  },
+  {
+    "id": "n11-034",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "비밀번호 설정",
+    "name": "password-dialog-dark-1440.png",
+    "image": "images/n11__034-password-dialog-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 2159
+    },
+    "elementCount": 109,
+    "issues": []
+  },
+  {
+    "id": "n11-035",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "로그 상세",
+    "name": "log-detail-dialog-dark-390.png",
+    "image": "images/n11__035-log-detail-dialog-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1134
+    },
+    "elementCount": 89,
+    "issues": []
+  },
+  {
+    "id": "n11-036",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "로그 상세",
+    "name": "log-detail-dialog-dark-1440.png",
+    "image": "images/n11__036-log-detail-dialog-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 89,
+    "issues": []
+  },
+  {
+    "id": "n11-037",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "로그 보관기간",
+    "name": "log-retention-dialog-dark-390.png",
+    "image": "images/n11__037-log-retention-dialog-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1134
+    },
+    "elementCount": 86,
+    "issues": []
+  },
+  {
+    "id": "n11-038",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "로그 보관기간",
+    "name": "log-retention-dialog-dark-1440.png",
+    "image": "images/n11__038-log-retention-dialog-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 86,
+    "issues": []
+  },
+  {
+    "id": "n11-039",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "200percent · equivalent · reflow",
+    "name": "200percent-equivalent-reflow.png",
+    "image": "images/n11__039-200percent-equivalent-reflow.png",
+    "viewport": {
+      "width": 720,
+      "height": 500,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 720,
+      "h": 874
+    },
+    "elementCount": 63,
+    "issues": []
+  },
+  {
+    "id": "n11-040",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 390 · 사용량",
+    "name": "dark-390-사용량.png",
+    "image": "images/n11__040-dark-390-사용량.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1730
+    },
+    "elementCount": 126,
+    "issues": []
+  },
+  {
+    "id": "n11-041",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 390 · Provider",
+    "name": "dark-390-Provider.png",
+    "image": "images/n11__041-dark-390-Provider.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1582
+    },
+    "elementCount": 59,
+    "issues": []
+  },
+  {
+    "id": "n11-042",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 390 · 접근·모델",
+    "name": "dark-390-접근·모델.png",
+    "image": "images/n11__042-dark-390-접근·모델.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2926
+    },
+    "elementCount": 95,
+    "issues": []
+  },
+  {
+    "id": "n11-043",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 390 · 로그",
+    "name": "dark-390-로그.png",
+    "image": "images/n11__043-dark-390-로그.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1134
+    },
+    "elementCount": 63,
+    "issues": []
+  },
+  {
+    "id": "n11-044",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 390 · 서버 설정",
+    "name": "dark-390-서버 설정.png",
+    "image": "images/n11__044-dark-390-서버 설정.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2545
+    },
+    "elementCount": 74,
+    "issues": []
+  },
+  {
+    "id": "n11-045",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 1440 · 사용량",
+    "name": "dark-1440-사용량.png",
+    "image": "images/n11__045-dark-1440-사용량.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1175
+    },
+    "elementCount": 126,
+    "issues": []
+  },
+  {
+    "id": "n11-046",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 1440 · Provider",
+    "name": "dark-1440-Provider.png",
+    "image": "images/n11__046-dark-1440-Provider.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 992
+    },
+    "elementCount": 59,
+    "issues": []
+  },
+  {
+    "id": "n11-047",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 1440 · 접근·모델",
+    "name": "dark-1440-접근·모델.png",
+    "image": "images/n11__047-dark-1440-접근·모델.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 2055
+    },
+    "elementCount": 95,
+    "issues": []
+  },
+  {
+    "id": "n11-048",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 1440 · 로그",
+    "name": "dark-1440-로그.png",
+    "image": "images/n11__048-dark-1440-로그.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 63,
+    "issues": []
+  },
+  {
+    "id": "n11-049",
+    "group": "n11",
+    "category": "관리자 · 기본/편집",
+    "title": "다크 1440 · 서버 설정",
+    "name": "dark-1440-서버 설정.png",
+    "image": "images/n11__049-dark-1440-서버 설정.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1806
+    },
+    "elementCount": 74,
+    "issues": []
+  },
+  {
+    "id": "n11-050",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "게스트 진입",
+    "name": "dark-390-guest-page.png",
+    "image": "images/n11__050-dark-390-guest-page.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 5670
+    },
+    "elementCount": 103,
+    "issues": []
+  },
+  {
+    "id": "n11-051",
+    "group": "n11",
+    "category": "로그인 · 게스트",
+    "title": "게스트 진입",
+    "name": "dark-1440-guest-page.png",
+    "image": "images/n11__051-dark-1440-guest-page.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 3548
+    },
+    "elementCount": 103,
+    "issues": []
+  },
+  {
+    "id": "r3-001",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "대화 전체 구성",
+    "name": "conversation-layout-dark.png",
+    "image": "images/r3__001-conversation-layout-dark.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 93,
+    "issues": []
+  },
+  {
+    "id": "r3-002",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "모바일 계정 메뉴",
+    "name": "account-menu-short-mobile.png",
+    "image": "images/r3__002-account-menu-short-mobile.png",
+    "viewport": {
+      "width": 320,
+      "height": 420,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 320,
+      "h": 420
+    },
+    "elementCount": 31,
+    "issues": []
+  },
+  {
+    "id": "r3-003",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "더보기 메뉴",
+    "name": "workspace-menu-dark-1440.png",
+    "image": "images/r3__003-workspace-menu-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 76,
+    "issues": []
+  },
+  {
+    "id": "r3-004",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "actions · 1440",
+    "name": "actions-1440.png",
+    "image": "images/r3__004-actions-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 70,
+    "issues": []
+  },
+  {
+    "id": "r3-005",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "모델 선택",
+    "name": "model-menu-dark-1440.png",
+    "image": "images/r3__005-model-menu-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 92,
+    "issues": []
+  },
+  {
+    "id": "r3-006",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "모델 선택",
+    "name": "model-menu-short-320.png",
+    "image": "images/r3__006-model-menu-short-320.png",
+    "viewport": {
+      "width": 320,
+      "height": 480,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 320,
+      "h": 480
+    },
+    "elementCount": 92,
+    "issues": []
+  },
+  {
+    "id": "r3-007",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "추론 설정",
+    "name": "reasoning-short-320.png",
+    "image": "images/r3__007-reasoning-short-320.png",
+    "viewport": {
+      "width": 320,
+      "height": 480,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 320,
+      "h": 480
+    },
+    "elementCount": 95,
+    "issues": []
+  },
+  {
+    "id": "r3-008",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "모델 선택",
+    "name": "model-menu-short-390.png",
+    "image": "images/r3__008-model-menu-short-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 420,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 420
+    },
+    "elementCount": 92,
+    "issues": []
+  },
+  {
+    "id": "r3-009",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "추론 설정",
+    "name": "reasoning-short-390.png",
+    "image": "images/r3__009-reasoning-short-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 420,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 420
+    },
+    "elementCount": 95,
+    "issues": []
+  },
+  {
+    "id": "r3-010",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "모델 선택",
+    "name": "model-menu-short-1440.png",
+    "image": "images/r3__010-model-menu-short-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 480,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 480
+    },
+    "elementCount": 92,
+    "issues": []
+  },
+  {
+    "id": "r3-011",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "추론 설정",
+    "name": "reasoning-short-1440.png",
+    "image": "images/r3__011-reasoning-short-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 480,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 480
+    },
+    "elementCount": 95,
+    "issues": []
+  },
+  {
+    "id": "r3-012",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "추론 설정",
+    "name": "reasoning-dark-1440.png",
+    "image": "images/r3__012-reasoning-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 98,
+    "issues": []
+  },
+  {
+    "id": "r3-013",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "추론 직접 문자열",
+    "name": "reasoning-direct-dark-390.png",
+    "image": "images/r3__013-reasoning-direct-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 800,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 800
+    },
+    "elementCount": 102,
+    "issues": []
+  },
+  {
+    "id": "r3-014",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "추론 직접 문자열",
+    "name": "reasoning-direct-dark-1440.png",
+    "image": "images/r3__014-reasoning-direct-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 800,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 800
+    },
+    "elementCount": 102,
+    "issues": []
+  },
+  {
+    "id": "r3-015",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "템플릿 선택",
+    "name": "template-compact-list-dark-1440.png",
+    "image": "images/r3__015-template-compact-list-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 94,
+    "issues": []
+  },
+  {
+    "id": "r3-016",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "템플릿 선택",
+    "name": "template-compact-long-collapsed-dark-1440.png",
+    "image": "images/r3__016-template-compact-long-collapsed-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 104,
+    "issues": []
+  },
+  {
+    "id": "r3-017",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "템플릿 선택",
+    "name": "template-compact-long-expanded-dark-1440.png",
+    "image": "images/r3__017-template-compact-long-expanded-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 124,
+    "issues": []
+  },
+  {
+    "id": "r3-018",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "템플릿 선택",
+    "name": "template-compact-preview-dark-1440.png",
+    "image": "images/r3__018-template-compact-preview-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 104,
+    "issues": []
+  },
+  {
+    "id": "r3-019",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "template · chooser",
+    "name": "template-chooser.png",
+    "image": "images/r3__019-template-chooser.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 104,
+    "issues": []
+  },
+  {
+    "id": "r3-020",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "대화 설정",
+    "name": "output-token-settings.png",
+    "image": "images/r3__020-output-token-settings.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 159,
+    "issues": []
+  },
+  {
+    "id": "r3-021",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "대화 설정",
+    "name": "image-settings-dark-390.png",
+    "image": "images/r3__021-image-settings-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1000
+    },
+    "elementCount": 136,
+    "issues": []
+  },
+  {
+    "id": "r3-022",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "대화 설정",
+    "name": "image-settings-dark-1440.png",
+    "image": "images/r3__022-image-settings-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 136,
+    "issues": []
+  },
+  {
+    "id": "r3-023",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "재생성 확인",
+    "name": "regeneration-confirm-alignment.png",
+    "image": "images/r3__023-regeneration-confirm-alignment.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 79,
+    "issues": []
+  },
+  {
+    "id": "r3-024",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "chat · 390 · dark",
+    "name": "chat-390-dark.png",
+    "image": "images/r3__024-chat-390-dark.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1000
+    },
+    "elementCount": 66,
+    "issues": []
+  },
+  {
+    "id": "r3-025",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "chat · 1440 · dark",
+    "name": "chat-1440-dark.png",
+    "image": "images/r3__025-chat-1440-dark.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 66,
+    "issues": []
+  },
+  {
+    "id": "r3-026",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "export · 다크 390",
+    "name": "export-dark-390.png",
+    "image": "images/r3__026-export-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 960,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 960
+    },
+    "elementCount": 83,
+    "issues": []
+  },
+  {
+    "id": "r3-027",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "export · 다크 1440",
+    "name": "export-dark-1440.png",
+    "image": "images/r3__027-export-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 960,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 960
+    },
+    "elementCount": 83,
+    "issues": []
+  },
+  {
+    "id": "r3-028",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "citations · 다크 390",
+    "name": "citations-dark-390.png",
+    "image": "images/r3__028-citations-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 960,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 960
+    },
+    "elementCount": 73,
+    "issues": []
+  },
+  {
+    "id": "r3-029",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "citations · 다크 1440",
+    "name": "citations-dark-1440.png",
+    "image": "images/r3__029-citations-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 960,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 960
+    },
+    "elementCount": 73,
+    "issues": []
+  },
+  {
+    "id": "r3-030",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "실패 · 빈 답변",
+    "name": "failed-empty-dark-390.png",
+    "image": "images/r3__030-failed-empty-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 900
+    },
+    "elementCount": 62,
+    "issues": []
+  },
+  {
+    "id": "r3-031",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "실패 · 빈 답변",
+    "name": "failed-empty-dark-1440.png",
+    "image": "images/r3__031-failed-empty-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 62,
+    "issues": []
+  },
+  {
+    "id": "r3-032",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "실패 · 부분 답변",
+    "name": "failed-partial-dark-390.png",
+    "image": "images/r3__032-failed-partial-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 900
+    },
+    "elementCount": 71,
+    "issues": []
+  },
+  {
+    "id": "r3-033",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "실패 · 부분 답변",
+    "name": "failed-partial-dark-1440.png",
+    "image": "images/r3__033-failed-partial-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 71,
+    "issues": []
+  },
+  {
+    "id": "r3-034",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "중지 · 부분 답변",
+    "name": "cancelled-partial-dark-390.png",
+    "image": "images/r3__034-cancelled-partial-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 900
+    },
+    "elementCount": 67,
+    "issues": []
+  },
+  {
+    "id": "r3-035",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "중지 · 부분 답변",
+    "name": "cancelled-partial-dark-1440.png",
+    "image": "images/r3__035-cancelled-partial-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 67,
+    "issues": []
+  },
+  {
+    "id": "r3-036",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "메시지 수정",
+    "name": "message-edit-dark-390.png",
+    "image": "images/r3__036-message-edit-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1000
+    },
+    "elementCount": 74,
+    "issues": []
+  },
+  {
+    "id": "r3-037",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "메시지 수정",
+    "name": "message-edit-dark-1440.png",
+    "image": "images/r3__037-message-edit-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 74,
+    "issues": []
+  },
+  {
+    "id": "r3-038",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "대화 본문 검색",
+    "name": "body-search-dark-390.png",
+    "image": "images/r3__038-body-search-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1000
+    },
+    "elementCount": 52,
+    "issues": []
+  },
+  {
+    "id": "r3-039",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "대화 본문 검색",
+    "name": "body-search-dark-1440.png",
+    "image": "images/r3__039-body-search-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 52,
+    "issues": []
+  },
+  {
+    "id": "r3-040",
+    "group": "r3",
+    "category": "대화 · 도구/메시지",
+    "title": "검색 원문",
+    "name": "search-context.png",
+    "image": "images/r3__040-search-context.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 48,
+    "issues": []
+  },
+  {
+    "id": "r3-041",
+    "group": "r3",
+    "category": "관리자 · 템플릿",
+    "title": "템플릿 관리자 · 모바일",
+    "name": "admin-mobile.png",
+    "image": "images/r3__041-admin-mobile.png",
+    "viewport": {
+      "width": 360,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 360,
+      "h": 3390
+    },
+    "elementCount": 111,
+    "issues": []
+  },
+  {
+    "id": "r3-042",
+    "group": "r3",
+    "category": "관리자 · 템플릿",
+    "title": "템플릿 관리자",
+    "name": "admin.png",
+    "image": "images/r3__042-admin.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 2834
+    },
+    "elementCount": 111,
+    "issues": []
+  },
+  {
+    "id": "comparison-001",
+    "group": "comparison",
+    "category": "대화 · 모델 비교",
+    "title": "확인·설정창",
+    "name": "dialog-dark-390.png",
+    "image": "images/comparison__001-dialog-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1000
+    },
+    "elementCount": 45,
+    "issues": []
+  },
+  {
+    "id": "comparison-002",
+    "group": "comparison",
+    "category": "대화 · 모델 비교",
+    "title": "확인·설정창",
+    "name": "dialog-dark-1440.png",
+    "image": "images/comparison__002-dialog-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 45,
+    "issues": []
+  },
+  {
+    "id": "comparison-003",
+    "group": "comparison",
+    "category": "대화 · 모델 비교",
+    "title": "compare · short · viewport",
+    "name": "compare-short-viewport.png",
+    "image": "images/comparison__003-compare-short-viewport.png",
+    "viewport": {
+      "width": 360,
+      "height": 600,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 360,
+      "h": 600
+    },
+    "elementCount": 69,
+    "issues": []
+  },
+  {
+    "id": "comparison-004",
+    "group": "comparison",
+    "category": "대화 · 모델 비교",
+    "title": "대화 설정",
+    "name": "compare-settings-dark.png",
+    "image": "images/comparison__004-compare-settings-dark.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 69,
+    "issues": []
+  },
+  {
+    "id": "comparison-005",
+    "group": "comparison",
+    "category": "대화 · 모델 비교",
+    "title": "compare · direct · effort",
+    "name": "compare-direct-effort.png",
+    "image": "images/comparison__005-compare-direct-effort.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 107,
+    "issues": []
+  },
+  {
+    "id": "comparison-006",
+    "group": "comparison",
+    "category": "대화 · 모델 비교",
+    "title": "비교 결과",
+    "name": "results-dark-390.png",
+    "image": "images/comparison__006-results-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1000
+    },
+    "elementCount": 72,
+    "issues": []
+  },
+  {
+    "id": "comparison-007",
+    "group": "comparison",
+    "category": "대화 · 모델 비교",
+    "title": "비교 결과",
+    "name": "results-dark-1440.png",
+    "image": "images/comparison__007-results-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 88,
+    "issues": []
+  },
+  {
+    "id": "comparison-008",
+    "group": "comparison",
+    "category": "대화 · 모델 비교",
+    "title": "comparison · cancelled",
+    "name": "comparison-cancelled.png",
+    "image": "images/comparison__008-comparison-cancelled.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 101,
+    "issues": []
+  },
+  {
+    "id": "comparison-009",
+    "group": "comparison",
+    "category": "대화 · 모델 비교",
+    "title": "comparison · error · expanded · details",
+    "name": "comparison-error-expanded-details.png",
+    "image": "images/comparison__009-comparison-error-expanded-details.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 103,
+    "issues": []
+  },
+  {
+    "id": "attachments-001",
+    "group": "attachments",
+    "category": "대화 · 첨부",
+    "title": "첨부와 여러 줄 입력",
+    "name": "attachments-dark-390x844.png",
+    "image": "images/attachments__001-attachments-dark-390x844.png",
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 844
+    },
+    "elementCount": 118,
+    "issues": []
+  },
+  {
+    "id": "attachments-002",
+    "group": "attachments",
+    "category": "대화 · 첨부",
+    "title": "첨부와 여러 줄 입력",
+    "name": "attachments-dark-1440x900.png",
+    "image": "images/attachments__002-attachments-dark-1440x900.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 118,
+    "issues": []
+  },
+  {
+    "id": "controls-001",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "기본 대화 · 비활성 전송",
+    "name": "chat-default-disabled-send.png",
+    "image": "images/controls__001-chat-default-disabled-send.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-002",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "주요 전송 버튼 · 기본",
+    "name": "primary-send-normal.png",
+    "image": "images/controls__002-primary-send-normal.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-003",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "주요 전송 버튼 · 호버",
+    "name": "primary-send-hover.png",
+    "image": "images/controls__003-primary-send-hover.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-004",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "주요 전송 버튼 · 포커스",
+    "name": "primary-send-focus.png",
+    "image": "images/controls__004-primary-send-focus.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-005",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "주요 전송 버튼 · 누름",
+    "name": "primary-send-active.png",
+    "image": "images/controls__005-primary-send-active.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-006",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "새 대화 버튼 · 기본",
+    "name": "secondary-new-normal.png",
+    "image": "images/controls__006-secondary-new-normal.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-007",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "새 대화 버튼 · 호버",
+    "name": "secondary-new-hover.png",
+    "image": "images/controls__007-secondary-new-hover.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-008",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "새 대화 버튼 · 포커스",
+    "name": "secondary-new-focus.png",
+    "image": "images/controls__008-secondary-new-focus.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-009",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "새 대화 버튼 · 누름",
+    "name": "secondary-new-active.png",
+    "image": "images/controls__009-secondary-new-active.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-010",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "대화 목록 아이콘 버튼 · 기본",
+    "name": "icon-settings-normal.png",
+    "image": "images/controls__010-icon-settings-normal.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-011",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "대화 목록 아이콘 버튼 · 호버",
+    "name": "icon-settings-hover.png",
+    "image": "images/controls__011-icon-settings-hover.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-012",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "대화 목록 아이콘 버튼 · 포커스",
+    "name": "icon-settings-focus.png",
+    "image": "images/controls__012-icon-settings-focus.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-013",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "대화 목록 아이콘 버튼 · 누름",
+    "name": "icon-settings-active.png",
+    "image": "images/controls__013-icon-settings-active.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 97,
+    "issues": []
+  },
+  {
+    "id": "controls-014",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "모델 검색 결과 없음",
+    "name": "model-empty-filter.png",
+    "image": "images/controls__014-model-empty-filter.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 114,
+    "issues": []
+  },
+  {
+    "id": "controls-015",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "설정 기본/체크박스",
+    "name": "settings-default-checkbox.png",
+    "image": "images/controls__015-settings-default-checkbox.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 163,
+    "issues": []
+  },
+  {
+    "id": "controls-016",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "설정 선택/숫자 입력",
+    "name": "settings-checked-enabled-number.png",
+    "image": "images/controls__016-settings-checked-enabled-number.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 164,
+    "issues": []
+  },
+  {
+    "id": "controls-017",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "전송 기록 없음",
+    "name": "request-trace-empty.png",
+    "image": "images/controls__017-request-trace-empty.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 180,
+    "issues": []
+  },
+  {
+    "id": "controls-018",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "전송 기록 상세",
+    "name": "request-trace-populated.png",
+    "image": "images/controls__018-request-trace-populated.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 200,
+    "issues": []
+  },
+  {
+    "id": "controls-019",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "시작 응답 확인 필요",
+    "name": "start-response-unknown.png",
+    "image": "images/controls__019-start-response-unknown.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 104,
+    "issues": []
+  },
+  {
+    "id": "controls-020",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "게스트 대화 안내",
+    "name": "guest-chat-isolation.png",
+    "image": "images/controls__020-guest-chat-isolation.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 98,
+    "issues": []
+  },
+  {
+    "id": "controls-021",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "대화 영역 로딩",
+    "name": "chat-workspace-loading.png",
+    "image": "images/controls__021-chat-workspace-loading.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 2,
+    "issues": []
+  },
+  {
+    "id": "controls-022",
+    "group": "controls",
+    "category": "공통 컨트롤 · 상태",
+    "title": "로딩 후 대화",
+    "name": "chat-after-loading.png",
+    "image": "images/controls__022-chat-after-loading.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 91,
+    "issues": []
+  },
+  {
+    "id": "generation-001",
+    "group": "generation",
+    "category": "대화 · 생성/충돌",
+    "title": "답변 생성 중 · 누름",
+    "name": "streaming-active.png",
+    "image": "images/generation__001-streaming-active.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 124,
+    "issues": []
+  },
+  {
+    "id": "generation-002",
+    "group": "generation",
+    "category": "대화 · 생성/충돌",
+    "title": "생성 중 설정 잠금",
+    "name": "notice-dark-390.png",
+    "image": "images/generation__002-notice-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 900
+    },
+    "elementCount": 139,
+    "issues": []
+  },
+  {
+    "id": "generation-003",
+    "group": "generation",
+    "category": "대화 · 생성/충돌",
+    "title": "생성 중 설정 잠금",
+    "name": "notice-dark-1440.png",
+    "image": "images/generation__003-notice-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 139,
+    "issues": []
+  },
+  {
+    "id": "generation-004",
+    "group": "generation",
+    "category": "대화 · 생성/충돌",
+    "title": "답변 중지됨",
+    "name": "cancelled-response.png",
+    "image": "images/generation__004-cancelled-response.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 96,
+    "issues": []
+  },
+  {
+    "id": "generation-005",
+    "group": "generation",
+    "category": "대화 · 생성/충돌",
+    "title": "설정 충돌",
+    "name": "settings-conflict.png",
+    "image": "images/generation__005-settings-conflict.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 147,
+    "issues": []
+  },
+  {
+    "id": "diagnostics-001",
+    "group": "diagnostics",
+    "category": "관리자 · 진단/로그",
+    "title": "연결 진단",
+    "name": "diagnostics-dark-390.png",
+    "image": "images/diagnostics__001-diagnostics-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1000
+    },
+    "elementCount": 71,
+    "issues": []
+  },
+  {
+    "id": "diagnostics-002",
+    "group": "diagnostics",
+    "category": "관리자 · 진단/로그",
+    "title": "연결 진단",
+    "name": "diagnostics-dark-1440.png",
+    "image": "images/diagnostics__002-diagnostics-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 71,
+    "issues": []
+  },
+  {
+    "id": "diagnostics-003",
+    "group": "diagnostics",
+    "category": "관리자 · 진단/로그",
+    "title": "진단 진행 중",
+    "name": "diagnosis-loading.png",
+    "image": "images/diagnostics__003-diagnosis-loading.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 72,
+    "issues": []
+  },
+  {
+    "id": "diagnostics-004",
+    "group": "diagnostics",
+    "category": "관리자 · 진단/로그",
+    "title": "진단 비용 확인",
+    "name": "diagnosis-cost-confirm.png",
+    "image": "images/diagnostics__004-diagnosis-cost-confirm.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 78,
+    "issues": []
+  },
+  {
+    "id": "diagnostics-005",
+    "group": "diagnostics",
+    "category": "관리자 · 진단/로그",
+    "title": "연결 진단",
+    "name": "diagnostics-enabled-soft-1440.png",
+    "image": "images/diagnostics__005-diagnostics-enabled-soft-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 72,
+    "issues": []
+  },
+  {
+    "id": "diagnostics-006",
+    "group": "diagnostics",
+    "category": "관리자 · 진단/로그",
+    "title": "로그 검색",
+    "name": "logs-dark-390.png",
+    "image": "images/diagnostics__006-logs-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1000
+    },
+    "elementCount": 63,
+    "issues": []
+  },
+  {
+    "id": "diagnostics-007",
+    "group": "diagnostics",
+    "category": "관리자 · 진단/로그",
+    "title": "로그 페이지 이동",
+    "name": "pagination-dark-390.png",
+    "image": "images/diagnostics__007-pagination-dark-390.png",
+    "viewport": {
+      "width": 390,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 1000
+    },
+    "elementCount": 63,
+    "issues": []
+  },
+  {
+    "id": "diagnostics-008",
+    "group": "diagnostics",
+    "category": "관리자 · 진단/로그",
+    "title": "로그 검색",
+    "name": "logs-dark-1440.png",
+    "image": "images/diagnostics__008-logs-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 63,
+    "issues": []
+  },
+  {
+    "id": "diagnostics-009",
+    "group": "diagnostics",
+    "category": "관리자 · 진단/로그",
+    "title": "로그 페이지 이동",
+    "name": "pagination-dark-1440.png",
+    "image": "images/diagnostics__009-pagination-dark-1440.png",
+    "viewport": {
+      "width": 1440,
+      "height": 1000,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1000
+    },
+    "elementCount": 63,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-001",
+    "group": "admin-extra",
+    "category": "관리자 · 고급/예외",
+    "title": "Provider 폼·고급 항목",
+    "name": "provider-all-sections-open.png",
+    "image": "images/admin-extra__001-provider-all-sections-open.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1197
+    },
+    "elementCount": 67,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-002",
+    "group": "admin-extra",
+    "category": "관리자 · 고급/예외",
+    "title": "미저장 변경 확인",
+    "name": "admin-unsaved-confirm.png",
+    "image": "images/admin-extra__002-admin-unsaved-confirm.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1197
+    },
+    "elementCount": 73,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-003",
+    "group": "admin-extra",
+    "category": "관리자 · 고급/예외",
+    "title": "관리자 조회 오류",
+    "name": "admin-usage-error.png",
+    "image": "images/admin-extra__003-admin-usage-error.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 34,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-004",
+    "group": "admin-extra",
+    "category": "관리자 · 고급/예외",
+    "title": "접근·모델 · expanded · desktop",
+    "name": "접근·모델-expanded-desktop.png",
+    "image": "images/admin-extra__004-접근·모델-expanded-desktop.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 2055
+    },
+    "elementCount": 96,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-005",
+    "group": "admin-extra",
+    "category": "관리자 · 고급/예외",
+    "title": "접근·모델 · expanded · mobile",
+    "name": "접근·모델-expanded-mobile.png",
+    "image": "images/admin-extra__005-접근·모델-expanded-mobile.png",
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2926
+    },
+    "elementCount": 96,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-006",
+    "group": "admin-extra",
+    "category": "관리자 · 고급/예외",
+    "title": "서버 설정 · expanded · desktop",
+    "name": "서버 설정-expanded-desktop.png",
+    "image": "images/admin-extra__006-서버 설정-expanded-desktop.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 1713
+    },
+    "elementCount": 69,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-007",
+    "group": "admin-extra",
+    "category": "관리자 · 고급/예외",
+    "title": "서버 설정 · expanded · mobile",
+    "name": "서버 설정-expanded-mobile.png",
+    "image": "images/admin-extra__007-서버 설정-expanded-mobile.png",
+    "viewport": {
+      "width": 390,
+      "height": 844,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 390,
+      "h": 2395
+    },
+    "elementCount": 69,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-008",
+    "group": "admin-extra",
+    "category": "로그인 · 게스트",
+    "title": "게스트 사용 불가",
+    "name": "guest-unavailable.png",
+    "image": "images/admin-extra__008-guest-unavailable.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 3391
+    },
+    "elementCount": 93,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-009",
+    "group": "admin-extra",
+    "category": "로그인 · 게스트",
+    "title": "초기 로딩",
+    "name": "entry-loading.png",
+    "image": "images/admin-extra__009-entry-loading.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 900
+    },
+    "elementCount": 3,
+    "issues": []
+  },
+  {
+    "id": "admin-extra-010",
+    "group": "admin-extra",
+    "category": "로그인 · 게스트",
+    "title": "게스트 안내",
+    "name": "guest-full-guide.png",
+    "image": "images/admin-extra__010-guest-full-guide.png",
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "dpr": 1
+    },
+    "imageSize": {
+      "w": 1440,
+      "h": 3522
+    },
+    "elementCount": 103,
+    "issues": []
+  }
+]

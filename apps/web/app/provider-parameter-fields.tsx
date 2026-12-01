@@ -188,6 +188,7 @@ export function ProviderParameterFields({
   minimumOverrides = {},
   unsetLabel,
   resetKeys = [],
+  compact = false,
 }: {
   onChange: (values: ParameterValues) => void;
   policy: ParameterPolicy | undefined;
@@ -196,6 +197,7 @@ export function ProviderParameterFields({
   values: ParameterValues;
   unsetLabel?: string;
   resetKeys?: string[];
+  compact?: boolean;
 }) {
   const id = useId();
   if (!policy)
@@ -205,7 +207,9 @@ export function ProviderParameterFields({
       </p>
     );
   return (
-    <div className="parameter-grid">
+    <div
+      className={`parameter-grid${compact ? ' parameter-grid-compact' : ''}`}
+    >
       {policy.fields.map((field) => {
         const required = requiredKeys.includes(field.key);
         const configured = required || values[field.key] !== undefined;
@@ -222,16 +226,15 @@ export function ProviderParameterFields({
           values,
           policy,
         );
-        return (
-          <div
-            className={`parameter-item${disabledReason ? ' parameter-item-disabled' : ''}`}
-            key={field.key}
-          >
-            <label className="parameter-title" htmlFor={`${id}-${field.key}`}>
-              {policy.profile === 'novelai' && field.key === 'thinkingBudget'
-                ? '추론 사용 (0: 끄기, 1: 켜기)'
-                : (parameterLabels[field.key] ?? field.key)}
-            </label>
+        const title = (
+          <label className="parameter-title" htmlFor={`${id}-${field.key}`}>
+            {policy.profile === 'novelai' && field.key === 'thinkingBudget'
+              ? '추론 사용 (0: 끄기, 1: 켜기)'
+              : (parameterLabels[field.key] ?? field.key)}
+          </label>
+        );
+        const help = (
+          <>
             <p id={`${id}-${field.key}-description`}>
               {policy.profile === 'novelai' && field.key === 'thinkingBudget'
                 ? '이 요청 형식에서는 추론 활성화 여부만 전송하며 토큰 예산은 지정하지 않습니다.'
@@ -239,32 +242,57 @@ export function ProviderParameterFields({
                   '이 Provider가 지원하는 생성 설정입니다.')}
             </p>
             <small>기본값: {defaults[field.key] ?? 'Provider 자동 설정'}</small>
+          </>
+        );
+        const toggle = !required && (
+          <label className="parameter-toggle">
+            <input
+              type="checkbox"
+              checked={configured}
+              disabled={Boolean(disabledReason)}
+              onChange={(event) =>
+                onChange({
+                  ...values,
+                  [field.key]: event.target.checked
+                    ? policy.profile === 'novelai' &&
+                      field.key === 'thinkingBudget'
+                      ? '1'
+                      : initialValue(field)
+                    : undefined,
+                })
+              }
+            />
+            직접 설정
+          </label>
+        );
+        return (
+          <div
+            className={`parameter-item${disabledReason ? ' parameter-item-disabled' : ''}`}
+            key={field.key}
+          >
+            {compact ? (
+              <div className="parameter-heading">
+                {title}
+                {toggle}
+              </div>
+            ) : (
+              title
+            )}
+            {compact ? (
+              <details className="parameter-help">
+                <summary>설정 안내 · 기본값</summary>
+                {help}
+              </details>
+            ) : (
+              help
+            )}
             {unsetLabel && !configured && (
               <small className="template-value-state">{inactiveLabel}</small>
             )}
-            {!required && (
-              <label className="parameter-toggle">
-                <input
-                  type="checkbox"
-                  checked={configured}
-                  disabled={Boolean(disabledReason)}
-                  onChange={(event) =>
-                    onChange({
-                      ...values,
-                      [field.key]: event.target.checked
-                        ? policy.profile === 'novelai' &&
-                          field.key === 'thinkingBudget'
-                          ? '1'
-                          : initialValue(field)
-                        : undefined,
-                    })
-                  }
-                />
-                직접 설정
-              </label>
-            )}
+            {!compact && toggle}
             {field.type === 'select' ? (
               <select
+                hidden={compact && !configured}
                 id={`${id}-${field.key}`}
                 aria-describedby={`${id}-${field.key}-description`}
                 value={value}
@@ -286,6 +314,7 @@ export function ProviderParameterFields({
               </select>
             ) : field.type === 'string-list' ? (
               <textarea
+                hidden={compact && !configured}
                 id={`${id}-${field.key}`}
                 aria-describedby={`${id}-${field.key}-description`}
                 rows={3}
@@ -302,6 +331,7 @@ export function ProviderParameterFields({
               />
             ) : (
               <input
+                hidden={compact && !configured}
                 id={`${id}-${field.key}`}
                 aria-describedby={`${id}-${field.key}-description`}
                 type="number"

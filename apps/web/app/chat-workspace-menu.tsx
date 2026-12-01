@@ -36,7 +36,10 @@ export function ChatWorkspaceMenu({
       className={`workspace-menu${account ? ' workspace-account-menu' : ''}`}
       onToggle={(event) => setOpen(event.currentTarget.open)}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget))
+        if (
+          !event.currentTarget.contains(event.relatedTarget) &&
+          !event.currentTarget.querySelector('dialog[open]')
+        )
           event.currentTarget.open = false;
       }}
       onKeyDown={(event) => {

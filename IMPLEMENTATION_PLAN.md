@@ -1,5 +1,80 @@
 # ModelNaru 새 버전 실행 계획
 
+## UI-DFD 운영 배포 계약 (2026-12-01, 진행 중)
+
+사용자가 UI-DF 완료 후 서버 반영·검증을 승인했다. 메인이 기존 UI-LC/UI-MC 및 UI-DF 제품 변경을 함께 배포한다. 기준은 WEB_UI_SPEC/DESIGN_SYSTEM UI-LC/UI-MC/UI-DF, TEST_PLAN의 로컬 게이트, DEPLOYMENT_RUNBOOK의 기존 Web 전용 백업/복구 절차다. 확인된 서버 baseline은 0f42ea808d32204e845fcaf38abc6842644d3bf5, Web f2ad25a/API c978f24, 4서비스 healthy다.
+
+제품 변경 범위는 apps/web/app의 styles.css, chat-workspace.tsx, chat-workspace-menu.tsx, chat-template-manager.tsx, custom-provider-form.tsx, custom-model-form.tsx, provider-parameter-fields.tsx 7개다. 이미 검증된 n10/r3 시험·조사 자료·관련 문서도 보존하여 릴리스에 기록한다. 새 일회성 scripts/deploy-ui-df.py와 scripts/ui-df-deployment-browser.mjs, tmp/ui-df-deploy-20261201의 시험/전송 자료, PLAN/STATUS/TEST_PLAN/HANDOFF/WEB_UI_SPEC/UI_UX_AUDIT/DEPLOYMENT_RUNBOOK 기록만 추가 허용한다. API/DB/의존성/배포 설정·실제 설정값은 변경하지 않는다. 일반 운영 명령은 기존 그대로라 README 변경은 불필요하다.
+
+순서: 변경 범위/로컬 게이트 확인 → 명시한 파일만 commit → 소스 전용 archive/bundle을 서버 새 /tmp/modelnaru-ui-deploy-df-20261201에 전송·해시 검증 → 운영을 유지하며 Linux Web 빌드 → 유휴/maintenance lock·앱 일시 정지 → 새 비공개 백업 및 격리 복구·원본 행/파일 검증 → Web만 교체 → 원래 API/Gateway 재개 → 임시 시험 계정/local mock으로 실제 HTTPS 로그인·대화·설정·내보내기·비교/UI 검사 → 배포 자산+모의 API의 집중 147기록과 R3/비교/N10 회귀 → 데이터/설정·컨테이너·migration·로그/HTTPS 대조 → 임시 자원 정리·문서 동기화. 각 gate 종료 후 다음 단계로 진행한다.
+
+백업·이전 Web rollback image·private 검증 state를 서버에 보존한다. 비밀값/원본 데이터는 로컬로 가져오거나 출력하지 않는다. 시험 계정 자격증명만 브라우저 프로세스 메모리에서 사용하고 종료 후 삭제한다. 실제 유료 Provider 호출은 하지 않는다. 유휴 아님/예상 밖 변경/백업·복구·보존 실패 시 교체를 중단한다. 교체 실패 시 이전 Web image만 복귀하고 실제 DB를 덮어쓰지 않는다. 사용자 활동이 사후 대조와 충돌하면 구분해 조사하며 되돌리지 않는다. 기존 DF-X1 대비 1종은 명시된 후속 항목으로 유지하고 새 위반은 허용하지 않는다. 완료 조건은 전 gate 통과 및 운영 적용 결과/한계 기록이다.
+
+## UI-DF 조사된 UI 개선의 순차 구현 (2026-12-01, 완료·운영 미반영)
+
+사용자가 UI-DV의5항목과 이전 BA-03 대화 설정 정리를 모두 구현하되 한 항목 구현→검증이 종료된 이후 다음 항목을 시작하도록 승인했다. 메인이 직접 수행한다. 선행 기준은 UI_UX_AUDIT UI-DV/UI-BA, DESIGN_SYSTEM 현행 공통 토큰, WEB_UI_SPEC UI-DF다. UI-LC/UI-MC와 기존 문서/미커밋 결과를 보존하며 UI-DR dated snapshot을 덮어쓰지 않는다.
+
+| 단계 | 범위·허용 제품 파일 | 검증 게이트 |
+| --- | --- | --- |
+| 1 | BA-01: styles.css의 웹 검색 안내 행 축소 방지 | Web build/형식 +4테마×1440/390의 내용 포함·설정 스크롤/고정 하단/생성 잠금 |
+| 2 | DV-01: chat-template-manager.tsx/custom-provider-form.tsx의 공통 banner 연결, styles.css 관리자 상태 글자색 | build/형식 +성공/실패/긴 문구의4테마×두 폭 여백·대비·role/aria-live |
+| 3 | DV-02: custom-model-form.tsx/styles.css의 설명 독립 행·저장/취소 동작 묶음 | build/형식 +4테마×두 폭 정렬·44px +모의 수정/취소/저장·실패 초안 보존 |
+| 4 | DV-03: styles.css의 커스텀 Provider submit 늘어남 방지 | build/형식 +4테마×두 폭×목적지/인증 조합44px·입력 비겹침·수정 폼 취소 |
+| 5 | BA-02: styles.css 내보내기 직계 margin 정리 | build/형식 +4테마×두 폭 치수·긴 안내/오류·다운로드/닫기/포커스 |
+| 6 | BA-03: provider-parameter-fields.tsx/chat-workspace.tsx/styles.css의 대화 설정 전용 접힌 안내·미설정 입력 숨김 | build/타입/lint/관련 단위시험 +4테마×두 폭 레이아웃·펼침·설정/해제/저장·기존값/0/문자열/정책 잠금·템플릿/비교/요약 기존 UI 보존 |
+
+각 게이트의 성공 기록을 TEST_PLAN/STATUS에 남긴 후 다음 제품 변경을 시작한다. 실패 시 해당 단계만 수정·재검증하고 원인/미검증을 기록한다. 각 단계의 tmp/ui-dark-fixes-20261201 모의 하네스·실제 캡처/JSON과 문서 DESIGN_SYSTEM/WEB_UI_SPEC/PLAN/STATUS/TEST_PLAN/UI_UX_AUDIT/HANDOFF를 허용한다. 단계6의 의미 있는 회귀는 기존 provider-parameter-fields.test.ts 또는 정식 브라우저 하네스 범위에 추가할 수 있다. API/DB/의존성/lockfile/배포 설정·실데이터/운영 서버는 변경하지 않는다. HA-01~03/HC-01 제외, 배포는 별도 요청 대상이다.
+
+5단계 검증 중 필수 보완: 다운로드 중 disabled 버튼의 blur가 상위 details를 닫아 실패 알림을 숨기는 기존 문제가 재현됐다(dialog.open=true/details.open=false/active=BODY). 오류 후 재시도 인수를 완료하기 위해 chat-workspace-menu.tsx의 blur 닫기만 수정 허용한다. 열린 dialog를 자식으로 가진 동안에는 메뉴를 blur로 닫지 않고, dialog 종료 후 기존 바깥 클릭/Escape/포커스 동작은 유지한다. 정식 r3-browser.mjs에 실패 후 재시도 회귀 검증을 추가할 수 있다.
+
+완료:1→6 순서의 구현/검증을 모두 종료했다(TEST_PLAN UI-DF).6단계의 최소 회귀는 정식r3-browser.mjs에 미설정 숨김·설명 토글 후 저장값 보존을 추가하고 기존 파라미터 변환51시험과비교/요약/템플릿 표시를 검증했다. 제품/문서 결과와새 이미지 자료를 검토하며 운영/실데이터는 변경하지 않는다. 다른 테마의 기존 비활성 배지 대비DF-X1은 이번6개 범위와 별도다.
+
+## UI-DV 다크 조사 자료의 어색한 UI 재검증 (2026-12-01, 완료·미수정)
+
+사용자 요청은 UI-DR에서 관찰한 차이 중 실제 어색함/결함인지 검증하고 결과를 보고하는 것이다. 메인이 UI_DARK_REFERENCE/dated snapshot, DESIGN_SYSTEM 현행 dark, UI_UX_AUDIT UI-BA를 기준으로 정적 자료→실제 캡처 육안 검토→의심 항목의 일반 데스크톱1440×900/모바일390×844 재현·실측 순서로 진행한다. 역할별 의도된 차이, 개선 제안, 재현된 결함을 구분한다.
+
+허용 변경은 본 계획과 UI_UX_AUDIT/TEST_PLAN/IMPLEMENTATION_STATUS/HANDOFF의 조사 기록이다. tmp/ui-dark-validation-20261201에 로컬 fixture/측정/실제 PNG를, 승인된 시각화 폴더에 주석 자료를 생성한다. 제품/정식 시험/의존성/빌드·운영 설정/기존 데이터/서버는 수정하지 않고 UI-DR dated snapshot과 기존 미커밋 변경을 보존한다. 기존 build+loopback 가짜 API만 사용한다. HA-01~03 극단 비율과 HC-01은 보류한다. 완료 조건은 의심 항목의 실제 재현 여부·치수/출처·검증 한계와 수정 여부를 문서 및 사용자에게 명시하고 제품 해시 보존을 확인하는 것이다. 검증 실패 시 하네스와 제품 원인을 분리하며 자동 수정/배포하지 않는다.
+
+완료:2하네스18측정/20최종 성공 캡처로 신규 DV-01~03과 기존 BA-01/02를 검증했다. 역할별 차이/모바일 정상 배치를 구분했고 실제 캡처 주석 이미지·보고서를 저장했다. 결과 원장은 UI_UX_AUDIT UI-DV, 검증/한계는 TEST_PLAN UI-DV다. 제품 및 dated snapshot 보존을 확인하고 구현·배포는 하지 않는다.
+
+## UI-DR 다크 테마 전체 요소 기준 자료 (2026-12-01, 조사·자료화 완료)
+
+사용자가 개선 구현 전에 버튼/아이콘/텍스트박스 등을 포함한 전체 UI를 다크 테마만 조사해 향후 테마 개선 자료로 보관하도록 요청했다. 메인이 기존 UI-LC/UI-MC 미커밋 로컬본을 보존한다. 기준은 HANDOFF UI-BA, DESIGN_SYSTEM의 현행 dark/공통 구성요소, WEB_UI_SPEC의 화면/상태이며 폐기된 midnight 기록은 적용하지 않는다. 범위는 사용자/관리자 로그인·TOTP·게스트·대화/첨부/메시지/선택/비교/설정과 관리자 전체 메뉴, 공통 컨트롤/글꼴/색/크기/간격/상태다.
+
+허용 수정은 AGENTS 문서 색인, IMPLEMENTATION_PLAN/STATUS/TEST_PLAN/HANDOFF/UI_UX_AUDIT의 조사 기록이다. 신규 UI_DARK_REFERENCE.md와 docs/ui-dark-reference/2026-12-01의 실제 캡처·정적/실측 inventory·HTML 열람 자료, tmp/ui-dark-reference-20261201의 로컬 fixture/수집·검증 스크립트, 승인된 시각화 폴더의 대표 PNG 생성을 허용한다. 제품/정식 시험/의존성/빌드·운영 설정·기존 데이터/설정·서버 변경/배포는 금지한다. 실API/키/사용자 데이터를 쓰지 않고 기존 production build+loopback fixture를 사용한다.
+
+순서: 정적 TSX/CSS/화면 목록과 보존 해시→다크 전용 화면/상태 캡처·계산값 수집→누락 기능/요소와 상호작용 상태 보충→현행 값/차이/제안·미검증 구분→검색 가능한 기준 자료와 대표 이미지→링크/JSON/가독성/제품 보존 검사. 완료 조건은 모든 기능 화면·요소 계열의 출처/치수/색/상태/대표 캡처를 연결하고, 동적 데이터의 모든 조합을 검증했다고 주장하지 않으며 미도달 상태를 표시하는 것이다. 실패는 조사 하네스와 제품 문제를 구분해 기록하고 실제 UI는 수정하지 않는다.
+
+완료: UI_DARK_REFERENCE.md를 AGENTS에 등록하고 docs/ui-dark-reference/2026-12-01에 독립 열람 HTML/대표 PNG·163실제 캡처·14,804관찰·1,130스타일/상태 패턴·47변수·40TSX/1,382JSX/144button/17아이콘 소스 색인을 저장했다.6개 소스 전용 클래스와 의미/미검증 상태를 명시했다. 전체 제품·정식 시험 보존과 JSON/CSV/링크/브라우저 열람을 확인하며 실제 UI 수정·배포는 하지 않는다. 다음은 자료를 바탕으로 사용자가 선택할 테마 개선 범위다.
+
+## UI-BA 박스 비율 실측·이미지 조사 (2026-12-01, 조사 완료·제안 미적용)
+
+사용자가 다른 박스의 비율을 조사해 이해할 수 있는 이미지로 보여달라고 요청했다. 메인이 현재 UI-LC/UI-MC 로컬 수정본과 기존 디자인 기준을 바탕으로 대화 화면의 카드/입력창·모델/추론/템플릿·비교·설정/확인창을 실측한다. 가짜 API만 사용하는 기존 브라우저 하네스를 재사용하며 실제 사용자 데이터/운영 서버에 접근하지 않는다. 구현/배포 요청이 아니므로 제품/테스트·설정·기존 미커밋 변경을 수정하지 않는다.
+
+허용 생성은 tmp/ui-box-audit-20261201의 계측/실제 캡처·도표 렌더러, 승인된 대화 시각화 폴더의 최종 PNG다. 문서 PLAN/UI_UX_AUDIT/TEST_PLAN/STATUS/HANDOFF에 적용 버전/측정 조건·추천과 미적용 상태를 기록한다. 순서는 기준/대상 확인→같은 viewport/배율 실제 캡처·실측→과도한 여백/적정 영역 구분→한국어 치수/추천 주석 이미지→육안/원본 보존 확인이다. 완료는 사용자에게 보이는 실측 이미지와 근거가 있는 우선순위 제안이며 자동 UI 수정/배포하지 않는다.
+
+완료: dark1440×900/390×844의26상태·기본28/보충3캡처·최종 주석 PNG2장. 제품/테스트4파일 해시 보존. 결과 원장은 UI_UX_AUDIT UI-BA이며 BA-01 안내 행 넘침, BA-02 내보내기 중복 여백, BA-03 설정 정보 축소 제안을 기록했다. 임시 DOM 시안은 제품에 반영하지 않았다. 검증/한계는 TEST_PLAN UI-BA, 다음은 사용자 피드백이다.
+
+## UI-MC 대화 더보기 메뉴 폭 축소 (2026-12-01, 로컬 구현·검증 완료)
+
+사용자가 첨부한 내보내기/테마/로그아웃 메뉴가 넓다고 지적해 소폭 축소를 요청했다. 메인이 UI-LC 미커밋 변경을 보존한다. 수정 허용은 apps/web/app/styles.css의 .workspace-menu-panel 최대 폭280→240px 한 곳이다. 기준은 DESIGN_SYSTEM/WEB_UI_SPEC UI-MC. 계정 메뉴의 기존 width100% override와 버튼44px·내부 padding12px/gap8px·모바일12px 제한·닫기/포커스/내보내기/테마·초안을 보존한다. API/DB/데이터/설정·TSX·의존성·배포·HA/HC 보류 변경 금지. 문서 DESIGN_SYSTEM/WEB_UI_SPEC/PLAN/STATUS/TEST_PLAN/HANDOFF와 tmp/ui-menu-compact-20261201 검증 자료만 추가 허용한다.
+
+순서: 계약→CSS 한 줄→형식/Web build→4테마/320·390·768·1440의 실제 메뉴 폭·가로 잘림/44px·계정 메뉴 보존·테마/닫기/포커스/내보내기 확인→문서. 실패 시 수정 후 검증하며 완료는 로컬 구현/검증이다. 운영 반영은 별도 요청 대상이다.
+
+검증 중 추가 확인:768px의 기존 계정 메뉴는 width100% override 때문에 이번 폭 변경의 영향을 받지 않지만, 내부 테마 줄이 줄바꿈 불가여서 가로로 넘친다. 동일 .workspace-menu-panel .theme-control-inline에 flex-wrap:wrap 한 속성 추가를 허용한다. 계정 메뉴 외곽 폭/위치는 유지하고 부족한 경우에만 선택 필드를 다음 줄로 보낸다. 이 경계를 그대로 검증하며 기준을 완화하지 않는다.
+
+완료: 최대 폭240px와 테마 줄 wrap 두 CSS 속성만 변경했다. Web build/타입·CSS 형식,4테마×4폭×상단/계정32상태의 디자인·가로 잘림/44px·테마/초안·내보내기 열기·Escape/포커스·바깥 클릭을 검증했다. UI-LC의 기존 미커밋 결과를 보존했으며 운영 접근/배포 없음. 상세는 TEST_PLAN UI-MC다.
+
+## UI-LC 대화 목록 카드 높이 축소 (2026-12-01, 로컬 구현·검증 완료)
+
+사용자가 한 줄 제목의 대화 목록 카드가 너무 높다고 지적해 축소를 요청했다. 메인이 UI-TBFD 배포 후 clean 상태에서 시작한다. 기준은 DESIGN_SYSTEM UI-LC/WEB_UI_SPEC UI-LC이며 원인은 제목44px+메타/아이콘44px+padding16px+border2px의106px 카드다. 제목과 메타를 선택 버튼 안의 왼쪽 정보 묶음으로 배치하고 오른쪽 고정/삭제44px 버튼을 한 행에 정렬하여 기본 높이를62px로 줄인다.
+
+허용 수정은 apps/web/app/chat-workspace.tsx의 목록 카드 내부 마크업/접근 가능한 이름, styles.css의 해당 카드 grid/선택 버튼 정렬, apps/web/test/n10-browser.mjs의 카드 높이 인수값뿐이다. 문서 DESIGN_SYSTEM/WEB_UI_SPEC/IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN/HANDOFF 갱신, tmp/ui-list-compact-20261201 검증 자료 생성을 허용한다. 제목 한 줄/전체 title·메타 설명·44px 클릭영역·선택/고정/삭제 확인·스크롤/테마/초안/데이터·설정은 보존한다. API/DB/테마 색상/다른 화면·의존성/배포 및 HA-01~03/HC-01 변경 금지.
+
+순서: 계약→최소 마크업/CSS·기존 높이 인수 갱신→형식/lint·Web build→4테마/일반 모바일·데스크톱의 높이/긴 제목·조작영역/비겹침·선택/고정/삭제 취소·초안 보존→문서 기록. 실패 시 원인 수정 후 재검증하며 완료는 로컬 구현/검증이다. 운영 배포는 별도 요청 대상이다.
+
+완료: 메타를 선택 버튼 안으로 옮기고 한 행 grid로 바꿔106→62px(약42% 축소)를 확인했다.44px 조작영역·접근 가능한 제목/메타·기존 핸들러 보존. Web build/타입·형식/lint,4테마 N10 회귀98상태와 목록을 연 집중20상태(320/390/768/1024/1440)의 디자인/높이·비겹침·초안/선택/고정/삭제 취소·모바일 복귀 통과. 결과/한계는 TEST_PLAN UI-LC. 운영 접근/배포 없이 로컬 완료다.
+
 ## UI-TBFD 안내 여백·관리자 버튼 운영 배포 (2026-12-01, 완료)
 
 사용자가 기존 데이터/설정을 유지하는 배포·사전 백업·사후 검증을 승인했다. 메인이 운영 baseline a7faed2 clean/Web cd16a29·API c978f24와4서비스healthy·여유104GB를 읽기 확인했다. 선행 계약은 WEB_UI_SPEC UI-TB/TBF, 배포 기준은 DEPLOYMENT_RUNBOOK UI-TD와 기존 백업 명세다. 제품 변경은 apps/web/app/styles.css·provider-diagnostics.tsx·admin-log-viewer.tsx3개로 고정한다. 기존 미커밋 문서를 포함해 release로 기록하고 API/DB/migration/의존성/환경·설정/키는 변경하지 않는다.

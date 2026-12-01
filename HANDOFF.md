@@ -1,5 +1,55 @@
 # ModelNaru 새 버전 구현 인계
 
+## 최신 UI-DF 6개 순차 개선 완료 (2026-12-01, 운영 미반영)
+
+사용자는 조사에서 확인한 5개 항목과 BA-03 대화 설정 정리를 승인하고, 각 항목의 구현·검증을 마친 후 다음 항목으로 진행하도록 요청했다. BA-01 → DV-01 → DV-02 → DV-03 → BA-02 → BA-03 순서로 모두 로컬 구현·검증을 완료했다. 기준은 WEB_UI_SPEC/DESIGN_SYSTEM UI-DF(동작·시각), IMPLEMENTATION_PLAN UI-DF(파일·순서 계약), IMPLEMENTATION_STATUS/TEST_PLAN UI-DF(완료·검증), UI_UX_AUDIT UI-DF/DF-X1(해결·후속 관찰)이다.
+
+이번 제품·정식 시험 변경은 styles.css, chat-template-manager.tsx, custom-provider-form.tsx, custom-model-form.tsx, provider-parameter-fields.tsx, chat-workspace.tsx, chat-workspace-menu.tsx, r3-browser.mjs의 8개 파일이다. 기존 UI-LC/UI-MC 및 n10 미커밋 결과를 보존했다. 5단계에서는 다운로드 실패 시 버튼 blur로 상위 메뉴가 닫혀 오류 안내를 숨기는 문제도 수정했다. 6단계의 compact 속성은 기본 false이며 대화 설정 한 곳만 true다. 명시된 설정값·직접 설정 해제 의미·API 변환·DB는 유지한다.
+
+집중 검증 147개 측정 기록/145개 성공 캡처, Web build·타입·형식·lint, 단위 시험 51개, 최종 R3 92상태/비교 20상태를 통과했다. 요약 관리 8상태는 집중 검증 집계에 포함한다. 최종 통합 상태에서 1단계 잠금·안내 검증 16상태도 다시 통과했다. 증거는 tmp/ui-dark-fixes-20261201이며 final-verification.json에 변경 범위와 원본 보존 검사를 기록한다. 이미지 요약은 승인된 시각화 폴더의 dark-ui-fixes-20261201/index.html 및 implemented-changes.png다. UI-DR dated 178개 아티팩트는 원본을 유지한다.
+
+DF-X1(기존 라이트 템플릿 비활성 배지 대비 3.91:1)은 이번 6개 대상 밖의 후속 관찰이다. 운영 Web f2ad25a/API c978f24에 접근하거나 배포하지 않았고 실제 데이터·설정·Provider 호출은 사용하지 않았다. 다음은 사용자 피드백 또는 별도 배포 요청이다. 배포 시 전체 미커밋 범위를 확인하고 기존 데이터·설정 백업 후 해당 배포의 검증을 수행한다. 원본 조사 자료를 새 상태로 덮어쓰지 않는다. HA-01~03/HC-01 보류 및 실기기 미검증 한계를 유지한다. 수동 브라우저 인계 대기는 없다.
+
+## 최신 UI-DV 다크 조사 후보 재검증 완료 (2026-12-01, 미수정)
+
+사용자는 UI-DR의 어색한 부분이 실제 문제인지 재검증해 결과만 보고하도록 요청했다. 첫 기준은 UI_UX_AUDIT UI-DV(판정/우선순위·출처), IMPLEMENTATION_PLAN/STATUS/TEST_PLAN UI-DV(계약/완료/검증)다. 신규 DV-01 관리자 알림 기본 스타일 누락·DV-02 데스크톱 모델 저장/취소 대각선·DV-03 Provider 저장 버튼 stretch,기존 BA-01/02 재현으로5항목을 보고했다. 로그인50px/일반44px·모바일1열/내부 아이콘 크기 등 역할 차이는 결함과 구분했다.
+
+dark1440×900/390×844의2개 로컬 모의 하네스18측정/20성공 캡처·임시 DOM 원인 분리 검증이며 제품/정식 시험273파일과 UI-DR dated178아티팩트를 보존한다. 증거는 tmp/ui-dark-validation-20261201,주석PNG/HTML은 승인된 시각화 폴더 dark-ui-validation-20261201이다. 실제 UI·운영/실데이터·Provider 호출/배포는 변경 없음. UI-LC/UI-MC는 여전히 로컬 미커밋/미배포,운영 버전은 아래 UI-DR 기록과 동일하다.
+
+다음은 사용자가 고칠 항목을 선택했을 때 정확한 변경 파일/보존·인수 계약을 작성하고 구현하는 것이다. 자동 수정/배포하지 않는다. 원본 UI_DARK_REFERENCE 및 dated snapshot을 새 값으로 덮어쓰지 않는다. BA-03/HA-01~03/HC-01 보류와 다른 테마/실기기 한계를 유지한다. 수동 브라우저 인계 대기 없음.
+
+## 최신 UI-DR 다크 전체 UI 기준 자료 완료 (2026-12-01, 제품 변경 없음)
+
+사용자는 실제 테마 개선 구현 전에 전체 UI 요소를 다크만 조사해 향후 자료로 남기도록 요청했다. 첫 기준은 UI_DARK_REFERENCE.md(자료 원장/범위·열람·6개 소스 전용 클래스), IMPLEMENTATION_PLAN/STATUS/TEST_PLAN UI-DR(계약/완료/검증), UI_UX_AUDIT UI-DR 및 UI-BA(관찰/기존 개선 후보)다. AGENTS에 새 문서를 등록했다. DESIGN_SYSTEM의 현행 다크 기준을 사용하며 폐기된 midnight 기록을 다시 적용하지 않는다.
+
+docs/ui-dark-reference/2026-12-01/index.html은 서버 없이 검색 가능한6탭 기준 자료다.163실제 캡처·14,804관찰/1,130스타일·상태 패턴·14계열·47CSS변수,40TSX/1,382JSX/144button/17아이콘 소스 색인·JSON/CSV/gzip·대표PNG를 함께 저장했다. metadata의 source hash와 버전으로 적용 시점을 확인한다. sourceHints/클래스 대조는 후보이며 모든 조건부 분기 실행 증명이 아니다. 원본·화면 링크와6개 미관찰/숨김/미사용 클래스를 보존하고 관찰값을 새 설계 계약으로 오인하지 않는다.
+
+제품/정식 시험·기존 미커밋 변경을 보존했다. 로컬 fixture9하네스·열람 자료 검증/실측·육안 검사 완료, 운영 접근/실API/실데이터·키·Provider 호출/배포/의존성 변경 없음. 현재 UI-LC/UI-MC는 로컬 미커밋/운영 미반영이며 운영 Web f2ad25a/API c978f24·서버 문서0f42ea8 그대로다. 이번 docs 폴더는 추후 작업 자료로 보관하며 임의 삭제/스냅샷 덮어쓰기를 하지 않는다.
+
+다음은 사용자가 선택할 테마 개선의 범위 확정이다. 원장 자료와 DESIGN_SYSTEM/WEB_UI_SPEC를 대조해 정확한 수정 대상·보존·인수 계약을 만든 후 구현하며 자동 수정/배포하지 않는다. BA-01~03·HA-01~03/HC-01 보류와 실기기/다른 테마 한계를 유지한다. 수동 브라우저 인계 대기는 없다.
+
+## 최신 UI-BA 박스 비율 실측·이미지 제공 (2026-12-01, 조사 완료)
+
+사용자가 다른 박스 비율을 조사해 이미지로 보여달라고 요청했다. 기존 UI-LC/UI-MC 로컬 수정본만 조사했으며 추가 제품 변경/배포하지 않았다. 첫 기준은 UI_UX_AUDIT UI-BA(측정 조건·BA-01~03/제안·보류), IMPLEMENTATION_PLAN/STATUS/TEST_PLAN UI-BA(범위·완료·검증)다. dark1440×900/390×844 loopback fixture26상태·정상 캡처31개(기본28+보충3)와 주석 PNG2장을 만들었다. 증거는 ignored tmp/ui-box-audit-20261201이며 최종 이미지는 승인된 시각화 폴더의 box-proportions-20261201이다.
+
+확인된 결함 BA-01: 웹 검색 안내의 flex-shrink1로 행44/내용58/상하7px 넘침. 임시 shrink0에서84px/넘침0을 확인했지만 제품 미수정. BA-02 내보내기 직계 제목/문단/라벨 margin 중복 제거 시440×436.2→440×347(임시 시안)이다. BA-03 설정 항목의 설명 접기/직접 설정 시 입력 노출은 아직 방향 제안이다. 모델/추론/템플릿400px·모바일12px 및 두 줄 입력창 유지 권장. 자동 구현하지 말고 다음 사용자 요청으로 정확한 수정 파일/보존·인수 계약을 세운다.
+
+제품/테스트4파일 해시 보존·JS/외부 요청0·생성/설정 적용0. 현재 UI-LC/UI-MC 미커밋/운영 미반영을 보존한다. 운영 Web f2ad25a/API c978f24·문서0f42ea8 유지, 서버/실데이터 접근 없음. HA-01~03/HC-01·다크2뷰포트/가짜 데이터에 한정된 조사 한계를 유지하며 수동 브라우저 인계 대기는 없다.
+
+## 최신 UI-MC 더보기 메뉴 축소 완료 (2026-12-01, 운영 미반영)
+
+사용자 첨부의 대화 더보기 메뉴 최대 폭을280→240px로 줄였다. 좁은 계정 메뉴의 기존 테마 줄 가로 넘침도 같은 메뉴에 flex-wrap:wrap을 추가해 해결했다. 제품 추가 변경은 styles.css 두 속성이며 계정 메뉴 외곽 폭100%·44px 컨트롤/여백·테마/동작은 유지한다. 이전 UI-LC 목록62px 및 모든 미커밋 결과를 보존한다.
+
+첫 기준은 DESIGN_SYSTEM/WEB_UI_SPEC UI-MC(시각/보존), IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN UI-MC(범위/결과)다. Web build/타입·CSS 형식,4테마×4폭×상단/계정32상태의 디자인/JS/외부 요청/오류 토스트0·폭/잘림/테마·초안·내보내기 열기/닫기·포커스 검증 완료. 증거 tmp/ui-menu-compact-20261201/results의 최종 JSON/PNG이며 failure 파일은 중간 시험 기록이다.
+
+UI-LC/UI-MC 모두 로컬 미커밋/운영 미반영. 운영 Web f2ad25a/API c978f24·서버 문서0f42ea8 유지, 이번 서버 접근/배포·실데이터/설정·유료 호출 없음. 다음은 사용자 피드백/별도 배포 요청이며 HA-01~03/HC-01과 실기기 한계는 유지한다. 수동 브라우저 인계 대기 없음.
+
+## 최신 UI-LC 대화 목록 카드 축소 완료 (2026-12-01, 운영 미반영)
+
+사용자가 첨부한 왼쪽 대화 목록의 과도한 높이를 축소했다. 첫 작업 기준은 DESIGN_SYSTEM/WEB_UI_SPEC UI-LC(62px·44px 클릭영역/이름·메타 보존), IMPLEMENTATION_PLAN/IMPLEMENTATION_STATUS/TEST_PLAN UI-LC(범위/결과)다. chat-workspace.tsx에서 메타를 제목 선택 button 안으로 옮기고 제목 aria-label을 유지했다. styles.css는 한 행 grid/세로 중심/2px 정보 간격으로 수정했다. 데이터/상태/핸들러·API/DB/테마 색은 그대로다.
+
+기존 N10 카드 높이 인수만60~68px로 갱신했다. Web build/타입·형식/lint,4테마 N10 회귀98상태·집중20상태에서 실제62px/세 버튼44px·비겹침·긴 제목/접근성·선택/고정/삭제 취소·초안·모바일 복귀를 확인했다. 증거 tmp/ui-list-compact-20261201, 디자인 위반/JS/외부 요청0. 변경은 로컬 미커밋 상태이며 운영 Web f2ad25a/API c978f24·서버 문서0f42ea8 유지. 이번 서버 접근/배포·실DB/유료 호출 없음. 후속 배포는 사용자 요청 시 진행하고 HA-01~03/HC-01은 보류한다. 수동 브라우저 인계 대기 없음.
+
 ## 최신 UI-TBFD 안내 여백·관리자 버튼 운영 배포 완료 (2026-12-01)
 
 사용자 승인으로 UI-TB 안내 여백과 UI-TBF 기본 버튼6개를 Web f2ad25a668fc5875bf6a13db33a3566b28a5ad4a에 배포했다. API c978f24/image/container 유지. 첫 작업 기준은 IMPLEMENTATION_STATUS UI-TBFD(진행 원장), IMPLEMENTATION_PLAN UI-TBFD(범위/순서), WEB_UI_SPEC UI-TB/TBF 및 UI_UX_AUDIT UI-TBFD(계약/해결), TEST_PLAN UI-TBFD(검증/한계), DEPLOYMENT_RUNBOOK UI-TBFD(실행/복구)다.

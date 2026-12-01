@@ -2362,6 +2362,32 @@ h1 {
   font-size: 14px;
   font-weight: 600;
 }
+.parameter-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.parameter-heading .parameter-title {
+  min-width: 0;
+}
+.parameter-heading .parameter-toggle {
+  flex-shrink: 0;
+}
+.parameter-help summary {
+  color: var(--muted);
+  cursor: pointer;
+}
+.parameter-help > :not(summary) {
+  display: block;
+  margin-top: 8px;
+}
+.parameter-help > small {
+  color: var(--text-soft);
+}
+.parameter-grid-compact [hidden] {
+  display: none;
+}
 
 .parameter-item p {
   margin: 0;
@@ -2809,6 +2835,7 @@ h1 {
 
 .chat-settings .settings-checkbox-row {
   display: flex;
+  flex-shrink: 0;
   align-items: flex-start;
   padding: 12px;
   border: 1px solid var(--line);
@@ -3827,7 +3854,7 @@ summary:focus-visible,
 .conversation-list-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 44px 44px;
-  grid-template-rows: minmax(44px, auto) 44px;
+  grid-template-rows: minmax(44px, auto);
   gap: 0;
   border-radius: 8px;
   padding: 8px;
@@ -3837,7 +3864,7 @@ summary:focus-visible,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  align-self: center;
+  align-self: stretch;
 }
 .conversation-list-item.active {
   background: var(--selected-surface);
@@ -3845,10 +3872,12 @@ summary:focus-visible,
   box-shadow: none;
 }
 .chat-sidebar .conversation-select {
-  grid-column: 1 / -1;
+  grid-column: 1;
   display: flex;
   align-items: start;
+  justify-content: center;
   flex-direction: column;
+  gap: 2px;
   text-align: left;
   min-width: 0;
 }
@@ -4939,9 +4968,18 @@ dialog::backdrop {
 .n11-admin .custom-provider > p {
   margin-inline: 16px;
 }
+.n11-admin .custom-provider button[type='submit'] {
+  align-self: end;
+}
 .n11-admin .banner {
   position: static;
   pointer-events: auto;
+}
+.n11-admin .error-banner {
+  color: var(--danger);
+}
+.n11-admin .success-banner {
+  color: var(--green);
 }
 @media (max-width: 1023px) {
   .n11-admin {
@@ -5140,6 +5178,12 @@ body:has(> .n11-entry, > .admin-shell) > .theme-control select {
 .n11-admin .custom-model-form small,
 .n11-admin .model-reasoning-settings small {
   white-space: normal;
+}
+.n11-admin .custom-model-form fieldset > :is(small, .row-actions) {
+  grid-column: 1 / -1;
+}
+.n11-admin .custom-model-form .row-actions {
+  justify-content: flex-end;
 }
 .n11-admin .model-reasoning-settings .provider-model-capability {
   display: flex;
@@ -5961,6 +6005,9 @@ body:has(.user-shell) > .theme-control {
 .chat-export {
   display: grid;
   gap: 16px;
+}
+.chat-confirm-dialog .chat-export > :is(h2, p, label) {
+  margin: 0;
 }
 .chat-export label {
   display: grid;
@@ -7002,7 +7049,7 @@ textarea {
   right: 0;
   display: grid;
   gap: 8px;
-  width: min(280px, calc(100vw - 24px));
+  width: min(240px, calc(100vw - 24px));
   max-height: calc(var(--chat-viewport, 100dvh) - 80px);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -7019,6 +7066,7 @@ textarea {
 .workspace-menu-panel .theme-control-inline {
   position: static;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   width: 100%;
   margin: 0;

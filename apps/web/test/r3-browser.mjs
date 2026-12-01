@@ -138,6 +138,7 @@ let reasoningSaveFail = false;
 let previewGate = null;
 let failAppliedRead = false;
 let templateConflict = false;
+let exportFail = false;
 const longTemplatePrompt =
   '두 번째 미리보기\n' +
   '긴 시스템 프롬프트를 생략 없이 확인합니다.\n'.repeat(100);
@@ -268,6 +269,8 @@ const server = createServer(async (req, res) => {
   if (url.pathname === '/api/auth/guest/status')
     return json(res, { enabled: true });
   if (url.pathname === '/api/conversations/chat/export') {
+    if (exportFail)
+      return json(res, { error: { code: 'CHAT_EXPORT_BUSY' } }, 503);
     const format = url.searchParams.get('format'),
       include = url.searchParams.get('includeSystemPrompt') === 'true';
     if (conv.activeJob)
@@ -1489,7 +1492,23 @@ try {
   const imageBudget = settings.locator('input[name=imageTokenEstimate]');
   assert.equal(await imageBudget.inputValue(), '4096');
   await imageBudget.fill('8192');
-  assert.equal(await reasoning.getByRole('combobox').isDisabled(), true);
+  assert.equal(await reasoning.locator('select').isDisabled(), true);
+  assert.equal(await reasoning.locator('select').isVisible(), false);
+  const outputTokenItem = settings.locator('.parameter-item').filter({
+    has: page.getByText('최대 출력 토큰', { exact: true }),
+  });
+  assert.equal(
+    await outputTokenItem.locator('input[type=number]').inputValue(),
+    '16384',
+  );
+  const outputTokenHelp = outputTokenItem.locator('.parameter-help');
+  assert.equal(await outputTokenHelp.getAttribute('open'), null);
+  await outputTokenHelp.locator('summary').click();
+  await outputTokenHelp.locator('summary').click();
+  assert.equal(
+    await outputTokenItem.locator('input[type=number]').inputValue(),
+    '16384',
+  );
   await reasoning.getByRole('checkbox', { name: '직접 설정' }).check();
   await reasoning.getByRole('combobox').selectOption('none');
   const outputTransport = settings
@@ -1737,6 +1756,15 @@ try {
   await page.getByRole('button', { name: '내보내기', exact: true }).click();
   let exportDialog = page.getByRole('dialog', { name: '대화 내보내기' });
   await exportDialog.getByRole('combobox').selectOption('json');
+  exportFail = true;
+  await exportDialog.getByRole('button', { name: '파일 내려받기' }).click();
+  await exportDialog.getByRole('alert').waitFor();
+  assert.equal(
+    await exportDialog.evaluate((node) => node.closest('details').open),
+    true,
+    'A disabled download button must not close the menu and hide its dialog',
+  );
+  exportFail = false;
   let downloading = page.waitForEvent('download');
   await exportDialog.getByRole('button', { name: '파일 내려받기' }).click();
   let downloaded = await downloading;

@@ -168,7 +168,7 @@ export function CustomProviderForm({
         </fieldset>
       </form>
       {error && (
-        <p className="error-banner" role="alert" aria-live="assertive">
+        <p className="banner error-banner" role="alert" aria-live="assertive">
           {error}
         </p>
       )}

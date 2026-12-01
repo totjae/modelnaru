@@ -238,7 +238,7 @@ export function ChatTemplateManager() {
       </p>
       {message && (
         <p
-          className={failed ? 'error-banner' : 'success-banner'}
+          className={`banner ${failed ? 'error-banner' : 'success-banner'}`}
           role={failed ? 'alert' : 'status'}
           aria-live={failed ? 'assertive' : 'polite'}
         >

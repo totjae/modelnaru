@@ -1,5 +1,84 @@
 # ModelNaru 시험 계획·결과
 
+## UI-DFD 배포 검증 (2026-12-01, 진행 중)
+
+선행 UI-LC/UI-MC/UI-DF 로컬 검증을 보존한다. 새 Linux Web 빌드, 사전 백업 checksum/격리 복구, 전환 전 원본 전체 행과 보호파일/첨부, 사후 중요 8테이블·API/DB container·28migration 보존을 확인한다. 임시 계정의 실제 API/local mock 및 운영 HTTPS UI, 배포 자산+모의 API의 집중 147기록·R3/비교/N10 회귀, 공개/내부 TLS 및 로그를 별도로 기록한다. DF-X1 기존 라이트 비활성 배지 대비 4회 관찰만 구분하며 새 위반은 실패다. 운영 실데이터나 실제 유료 Provider를 시험하지 않는다. 증거는 tmp/ui-df-deploy-20261201과 tmp/ui-df-deployment-browser다.
+
+## UI-DF 순차 구현 검증 (2026-12-01, 완료)
+
+IMPLEMENTATION_PLAN/WEB_UI_SPEC UI-DF의 단계별 게이트를 순서대로 수행했다. 각 단계의 수정·빌드·검증이 성공한 뒤에만 다음 제품 변경을 시작했다. 증거는 tmp/ui-dark-fixes-20261201/stage-N의 result.json, design-audit.json, PNG이며, 실제 운영/Provider/DB를 사용하지 않는 로컬 fixture다. 기존 미커밋 작업 및 UI-DR 원본 자료를 보존했다.
+
+1. **BA-01 완료:** 웹 검색 안내에 flex-shrink:0 적용 후 Web build·타입·CSS 형식 통과. 4테마 × 1440/390px × 일반/생성 잠금의 16상태에서 행 84px 안에 내용 58px와 상하 여백 12px가 포함됨을 확인했다. 본문 스크롤·하단 고정·생성 잠금 유지, 모의 재생성 1회/취소 1회·설정 저장 0회. JS 오류·외부 요청·디자인 위반 0. 전체 구현 이후 같은 16상태도 다시 통과했고 최초 게이트 결과는 gate-result.json/gate-design-audit.json으로 보존했다.
+
+2. **DV-01 완료:** 템플릿 성공/오류 및 커스텀 Provider 오류에 공통 banner를 연결하고 관리자 상태 글자색을 보완했다. 27개 측정(4테마/두 폭의 3종 알림 24 + 긴 문구 3)에서 여백 12px 15px·1px 테두리·의미 색·role/aria-live·실패 초안 보존·가로 넘침 없음을 확인했다. Web build·타입·형식 통과, JS 오류·외부 요청·대상 알림 디자인 위반 0. 전체 화면 감사에는 기존 라이트 템플릿 비활성 span.account-status 대비 3.91:1 문제가 4회 관찰됐다. 해당 배지·배경·규칙은 이번 변경 대상이 아니며 DF-X1로 기록했다. 검사를 완화하거나 숨기지 않았다.
+
+3. **DV-02 완료:** 설명을 독립 행으로 분리하고 기존 row-actions로 저장→취소를 묶었다. 최초 모바일 검사에서 공통 규칙의 왼쪽 정렬을 확인해 이 폼에 오른쪽 정렬을 명시했다. 수정 후 4테마/두 폭의 8화면에서 같은 y 위치·44px 높이·비겹침·오른쪽 정렬 통과. 모의 저장 실패의 초안 유지, 취소 후 원본 복원, 성공 저장 시 다른 모델 값 보존까지 총 9개 기록을 확인했다. Web build·타입·형식 통과, JS 오류·외부 요청·디자인 위반 0.
+
+4. **DV-03 완료:** 커스텀 Provider 제출 버튼에 align-self:end를 적용했다. 4테마 × 두 폭 × 등록/수정 × 목적지 2종 × 인증 2종의 64상태에서 높이 44px·입력과 비겹침·가로 넘침 없음·옵션 전환 시 이름 초안 유지·수정 취소 시 원본 연결 보존을 확인했다. Web build·타입·CSS 형식 통과, JS 오류·외부 요청·디자인 위반 0. Provider 저장·실제 호출 0.
+
+5. **BA-02 완료:** 내보내기의 직계 margin을 정리했다. 기존 select 라벨 :has 규칙의 우선순위를 확인해 .chat-confirm-dialog .chat-export 범위로 적용했다. 기본 8화면(4테마/두 폭), 긴 안내 2화면, 실패/재시도 1건의 총 11개 기록에서 다크 높이 436.2→347px·44px 조작영역·가로 잘림 없음·긴 내용 스크롤·JSON 다운로드 옵션·자동 닫기·포커스 복귀를 확인했다. 실패 시험 중 기존 메뉴 blur가 비활성화된 다운로드 버튼에서 발생해 dialog.open=true/details.open=false로 오류를 숨기는 문제를 발견했다. 열린 dialog가 있는 동안만 blur 닫기를 보류하도록 수정하고 정식 R3에 실패 후 재시도 회귀를 추가했다. Web build·타입·형식 및 R3 92상태 통과. 원본 회귀 결과는 stage-5/r3-result.json 및 r3-design-audit.json에 보존했다.
+
+6. **BA-03 완료:** 기본 false인 compact 표시를 ProviderParameterFields에 추가하고 대화 설정 한 곳에서만 사용했다. 4테마/두 폭 8화면 + 저장·복원/정책 제한/생성 잠금/템플릿 보존 4기록, 요약 관리 8상태를 확인했다. 기본 최대 토큰 카드 218→122px, native details의 키보드 펼침·접힘, 직접 설정 입력 표시·미설정 숨김을 검증했다. 0/none/전송 문자열/중지 문자열 목록 보존, 해제한 키만 제거, 최소값 검증, 저장 실패 초안 보존, 다른 대화 설정 보존, 생성 잠금 통과. 안내만 펼치면 변경으로 취급하지 않으며 실제 입력 변경의 기존 미저장 확인 정책은 유지한다. 템플릿·요약 관리의 전체 필드 표시와 요약 필수 최소값 128을 보존했다. Web build·타입·형식·lint, 단위 시험 11파일/51개, 최종 R3 92상태 및 비교 20상태 통과. JS 오류·외부 요청·해당 디자인 위반 0.
+
+합계는 집중 측정 147개 기록/145개 성공 캡처다. 중간 실패 화면 및 최종 1단계 재실행은 중복 집계하지 않는다. 요청한 대상은 모두 통과했으며 DF-X1 기존 배지 대비 1종만 후속 관찰로 남는다. 최종 변경·보존 확인은 final-verification.json, 개선 화면은 승인된 시각화 폴더 dark-ui-fixes-20261201/implemented-changes.png다. 운영 배포·실데이터/실제 Provider 호출·실기기는 검증 범위 밖이다.
+
+## UI-DV 다크 조사 후보의 실제 재현 검증 (2026-12-01, 완료)
+
+계약은 IMPLEMENTATION_PLAN UI-DV, 결과 원장은 UI_UX_AUDIT UI-DV다. 기존 production build를 재사용하고 제품/정식 시험을 수정하지 않았다. UI-DR 원시 관찰에서 과도한 버튼 높이/알림 여백0 후보를 추리고 관련 실제 캡처·현행 CSS/TSX를 확인했다. 전체163상태 재실행이 아닌 dark1440×900/390×844 집중 검증이다.
+
+tmp/ui-dark-validation-20261201의 chat-browser.mjs는 기존 R3 loopback fixture, admin-browser.mjs는 N11 fixture/기존 tsx 실행기를 사용한다. 두 하네스 최종 종료0,18개 측정 기록(chat8/admin10),성공 PNG20개(chat12/admin8). page screenshot에 연결된 기존 디자인 감사8상태 위반0은 이번5개 시각 결함/개선 후보를 검출하지 못하므로 무결함 근거로 사용하지 않는다. JS/외부 요청0,실제 Provider/운영API/실DB/배포0. 대화 생성/설정 적용0,Provider 저장 성공0. 템플릿 비활성화와500실패는 메모리 가짜 API/로컬 route에만 적용했다.
+
+웹 검색 행44/내용58의 상하7px 넘침→임시 flex-shrink0에서84/58과내용 포함, 내보내기 외곽436.2→직계 margin0에서347을 두 폭에서 확인했다. 데스크톱 모델 버튼윗변58px 차이→설명 전체 열 임시 적용에서0, Provider 버튼68px→align-self:end에서44px; 모바일 기존44px를 확인했다. 템플릿 성공·오류와 커스텀 Provider 오류의padding/border/radius0 및role를 실측했다. 로그인 입력50px/가로 넘침0. 임시 스타일은 원인 확인 후 제거했고 제품 패치를 만들지 않았다.
+
+중간 admin 실행1회는 select의 option 텍스트까지 포함한 label에 exact 이름을 가정한 조사 선택자 때문에 실패했다. 기존 테스트와 같은 비정확 label/^인증 combobox를 사용해 하네스만 수정하고 최종 성공했다. 남은 failure PNG/JSON은 완료 증거에서 제외한다. 로컬 이미지 콜라주 시도 시 PIL 부재를 확인해 설치하지 않고 HTML/Edge 렌더를 사용했다.
+
+주석 보고서1200×1800의5개 카드·실제 캡처/글자·가로 넘침0·JS/외부 요청0을 렌더/육안 확인했다. 제품273파일 SHA256 및 UI-DR manifest178개 아티팩트의 원본 보존, JSON 파싱·보고 이미지/문서 참조를 검사한다. 결과는 tmp/ui-dark-validation-20261201/final-verification.json이다. 새로운 제품 변경이 없어 build/전체회귀를 반복하지 않았으며 다른 테마·실기기·모든 내용/상태 조합과 극단 비율은 미검증/보류다.
+
+## UI-DR 다크 UI 기준 자료 수집·열람 검증 (2026-12-01, 완료)
+
+기준은 IMPLEMENTATION_PLAN UI-DR, 조사 자료 원장은 UI_DARK_REFERENCE.md다. 기존 UI-LC/UI-MC 로컬 production build를 변경하지 않고 사용했다. 정식 n10/n11/r3/comparison 하네스를 ignored tmp/ui-dark-reference-20261201에 복사해 다크/주 비교 폭390·1440으로 수집 범위를 정하고, 첨부/공통 컨트롤/생성·충돌/진단/관리자 고급·진입의5개 하네스를 보충했다. 기존 작은 높이/320·360/720/1024 등 일부 경계는 원래 동작 확인 흐름에 남겨 정확한 viewport를 기록했다. 이번은 제품 수정 회귀가 아닌 스냅샷 수집이므로 복사본의 테마/폭 순회와 가짜 응답을 조정했으며 정식 테스트의 인수값을 변경하지 않았다.
+
+최종9하네스는 모두 완료했고 JS/외부 요청0, 실제 운영API/Provider/실DB 접근0이다. 생성·설정·진단·삭제 등 기능 실행은 loopback 메모리 fixture에서만 일어났다. n11은 기존 apps/api의 tsx 실행기를 사용했으며 패키지를 설치하지 않았다.163개의 최종 성공 감사 이름과 state JSON/PNG를 교차 대조해 다크 외/실패/이전 실행 잔여 캡처를 자료에서 제외했다. 기존 디자인 감사 규칙 위반0이나 BA-01 같은 내용 넘침을 포함한 모든 UI 결함 부재를 뜻하지 않는다.
+
+수집 결과:40TSX/1,382JSX 선언/144button 선언/ChatIcon17 path,163실제 캡처·14,804요소 관찰·14계열/1,130스타일·상태 패턴·47값 있는 root CSS변수. 소스의6클래스는 정적만 확인했으며 기준 문서에 숨김/미사용/미재현을 구분했다. 기본/hover/focus-visible/active12개 집중 샘플과 disabled/checked/selected/expanded/invalid/open·오류/로딩을 기록했다. 원본 값은 CSS px이며 동적 내용·viewport에 의존한다. input.value와 실제 비밀값을 수집하지 않는다.
+
+중간 조사 실패는 R3의 라이트 선택 잔여/메뉴 마운트 초기 system 값, n11의 일반 Node로 TS import 실행, controls의 누락 trace fixture·잘못된 jobs 경로·로딩 후 빈 화면 가정, admin-extra의 잘못된 guest 활성 변수에서 발생했다. 실제 계약/기존 실행기/상태 대기를 사용하도록 임시 하네스만 고쳤다. 최종 자료는 각 성공 실행의 design-audit 이름으로 한정하며 이전 result/failure를 완료 근거로 사용하지 않는다. 제품에서 발견한 사항은 기존 BA-01~03과 별도로 혼동하지 않는다.
+
+열람 자료 검증:6탭, 화면 검색, 요소 분류/상태/문자열 검색, 결과0/60→120 더 보기, 아이콘17·소스40,390px 개요 가로 넘침 없음, 외부 요청/JS오류0. 대표1320×1600 PNG의10개 실제 발췌와17원본 아이콘을 렌더링하고 육안으로 캡처/치수/상태를 대조했다. 로그인 입력50px와 일반 선택44px의 차이를 표기했다. JSON/CSV/gzip 파싱, 전체163이미지/문서 링크·원본 스타일 hash, 제품/정식 시험 사전/사후 SHA256과 git diff --check를 확인했다. 최종 자료는 docs/ui-dark-reference/2026-12-01에 있으며 임시 하네스 없이 열람할 수 있다.
+
+미검증: 다른 테마·실운영/실API, OS 네이티브 파일/option 창, 실기기 IME·낭독기·모든 동적 데이터/오류 조합. 제품 변경이 없어 Web build/타입/lint를 반복하지 않았다. sourceHints는 정적 클래스/라벨 연관 후보이며 수정 전 소스를 확인해야 한다. UI 구현 및 배포는 별도 후속 요청이다.
+
+## UI-BA 박스 실측·주석 이미지 검증 (2026-12-01, 완료)
+
+기존 UI-LC/UI-MC 로컬 production build와 R3 loopback fixture를 재사용했다. 계약은 IMPLEMENTATION_PLAN UI-BA, 결과·제안 원장은 UI_UX_AUDIT UI-BA다. 새 기능/제품/정식 시험 변경이 없어 전체 build/회귀는 반복하지 않았다. dark1440×900 및390×844/deviceScaleFactor1에서26상태의 DOM 치수·padding/margin·자식 요소를 JSON에 기록하고28정상 PNG(상태26+전체 화면2)를 캡처했다. 대상은 일반 대화 카드/작성창/메뉴/선택창/설정/검색/확인/비교다. 각 창을 실제 UI로 열고 닫았으며 생성·설정 적용·다운로드를 실행하지 않았다.
+
+보충 조사에서 내보내기 직계 h2/p/label margin만 임시 DOM으로0 처리해440×436.1875→440×347을 확인했다. 웹 검색 안내는 두 viewport 모두 행44/내용58/상하7px 넘침이며 flex-shrink1→0 임시 변경 시 행84/넘침0이다. 보충 캡처3개. 이는 제품 패치가 아닌 디자인/원인 확인용 실험이다. 루프백 fixture 결과 starts0/applyCalls0/JS오류0/외부요청0, 운영 서버 접근·실DB·Provider 호출 없음.
+
+최종 주석 보고서 PNG2개는1040×1461,1320×1348이다. 실제 캡처를 HTML/CSS 보드에 배치해 렌더링했으며 이미지 모두 로드/가로 넘침0, 육안으로 문구·치수·시안 표기와 원본 대응을 확인했다. 새 제품 이미지나 AI 생성 화면이 아니다. 코드/테마/N10시험4파일의 SHA256이 조사 전과 동일하며 기존 미커밋 변경을 보존했다.
+
+ignored 증거는 `tmp/ui-box-audit-20261201`의 raw/measurements·result, supplement/result, report-verification 및 product-before/after다. 중간 failure 파일은 잘못된 카드 선택자, 미저장 draft로 비교 비활성, 열린 모바일 모델창의 클릭 가림, 임시 addStyleTag의 CSP 거부 이력이다. 실제 선택자·정상 닫기/새로고침·직접 DOM 속성의 임시 변경으로 조사 스크립트만 보완했으며 제품/CSP 정책은 변경하지 않았다. 최종 결과만 인수 근거로 사용한다. 유한 예시 내용/다크2뷰포트에 대한 비율 조사이며4테마 전체·실기기/키보드·운영 UI/실API 검증을 완료했다고 주장하지 않는다. BA-01~03 실제 제품 수정은 별도 사용자 요청 대상이다.
+
+## UI-MC 대화 더보기 메뉴 폭 축소 (2026-12-01, 로컬 검증 완료)
+
+UI-LC 미커밋 결과를 보존한 채 styles.css의 메뉴 최대 폭280→240px와 동일 테마 줄 flex-wrap:wrap만 추가 변경했다. 계약은 DESIGN_SYSTEM/WEB_UI_SPEC/IMPLEMENTATION_PLAN UI-MC다. CSS Prettier·Web production build/타입 검사를 통과했다. 다른 제품 파일/테스트·의존성/운영 설정은 이번 작업에서 변경하지 않았다.
+
+로컬 Web+가짜 API에서4테마×320/390/768/1440px×상단/계정 메뉴32상태를 측정했고 최종 디자인 위반/JS/외부 요청/오류 토스트0이다. 실제 상단 폭240px·계정 메뉴 기존 가용 폭100%, padding12px/gap8px·조작영역44px 이상·viewport 안쪽/가로 넘침 없음 통과. 테마 옵션 선택/저장·초안 보존·내보내기 확인창 열기/닫기·Escape/호출 버튼 포커스 복귀·바깥 클릭 닫기를 확인했다. PNG는 상태32개+메뉴 요소4개이며 최종 dark 메뉴와 paper768 계정 배치를 육안 대조했다. 실제 로그아웃/내보내기 파일 생성은 이번 CSS 범위 밖이므로 반복하지 않았다.
+
+초기 검사는 모바일 목록에서 숨겨진 textbox 역할을 조회해 중단됐으며 대화 복귀 후 초안을 확인하도록 시험 흐름을 수정했다. 이어768px 계정 메뉴에서 기존 nowrap의 가로 넘침을 발견해 같은 메뉴에 wrap을 추가하고 기준을 유지한 채 통과했다. fixture의 비교 없음 endpoint 누락은 실제 계약의 comparison:null 응답으로 보완했다. 이는 제품 API 변경이 아니다. 기존 failure 파일은 중간 기록이며 최종 근거는 ignored tmp/ui-menu-compact-20261201/results의 result/design-audit.json 및 최종 PNG다.
+
+실기기 Safari/모바일 키보드는 미검증이며 운영 접근/배포·실데이터/설정/키·유료 호출은 없다. UI-LC 축소 결과와 HA-01~03/HC-01 보류 유지. 기존 전체 회귀는 UI-LC 결과를 재사용하고 이번 메뉴 영향 범위만 검증했다.
+
+## UI-LC 대화 목록 카드 축소 (2026-12-01, 로컬 검증 완료)
+
+clean HEAD0f42ea8에서 시작했다. 계약은 IMPLEMENTATION_PLAN/WEB_UI_SPEC/DESIGN_SYSTEM UI-LC다. 제품 변경은 chat-workspace.tsx의 메타 위치/선택 aria-label 및 styles.css의 카드 grid·정렬뿐이다. 제목 한 줄 정보와44px 조작영역을 한 행으로 묶는 요구에 맞춰 기존 N10의 카드 인수 높이를104~112→60~68px, 긴 제목 상한112→68px로 갱신했다. 동작·다른 검사 기준을 완화하지 않았다.
+
+- Web production build/타입 검사, 제품2파일·N10 하네스 Prettier 및 TSX/N10 ESLint --max-warnings=0 통과. 의존성 변경/추가 단위시험 없음.
+- 기존 N10을 로컬 가짜 API와4테마로 실행해98측정 상태·96PNG, 디자인 위반/JS/외부 요청0. 생성3회/취소1회·SSE 재구독6회·대화 전환/검색/설정·기존 회귀 통과. 이미 같은 경로로 캡처하는 상태가 있어 파일 수와 측정 수가 다르다.
+- 목록을 실제 연 상태에서4테마×320/390/768/1024/1440px 집중20상태·24PNG(카드 요소4장 포함)를 확인했다. 모든 카드 높이62px,3버튼 각각44×44px 이상·서로 비겹침·카드/viewport 밖으로 나가지 않음. 제목 한 줄 말줄임/전체 title·aria-label·메타 aria-describedby 일치·메타와 제목 비겹침 통과.
+- 키보드2px focus-visible, 대화 전환/초안 복원, 고정→해제, 삭제 확인 취소 시 DELETE 없음, 모바일 선택 후 대화로 복귀와 초안 보존을 검증했다. 다크 데스크톱 카드와 소프트390px 목록을 육안 확인했다. 집중 검사는 모델 생성0회다.
+
+증거는 ignored tmp/ui-list-compact-20261201의 regression/focused result·design-audit JSON과 PNG다. 기존 설치된 Playwright/Edge와 로컬 production Web만 사용하며 운영 서버 접근/배포·실DB·유료 Provider 호출 없음. 데이터/설정/첨부·테마 색상 및 보류 HA-01~03/HC-01은 변경하지 않았다. 실기기 Safari/모바일 키보드는 미검증이며 운영 반영은 별도 요청 대상이다.
+
 ## UI-TBFD 안내 여백·관리자 버튼 운영 배포 검증 (2026-12-01, 완료)
 
 승인된 범위는 IMPLEMENTATION_PLAN UI-TBFD, 시각 계약은 WEB_UI_SPEC UI-TB/TBF다. 운영 baseline a7faed2 clean/Web cd16a29·API c978f24 healthy에서 Web 제품 f2ad25a668fc5875bf6a13db33a3566b28a5ad4a를 배포했다. 운영 제품 변경은 Web3파일뿐이며 API/DB/migration/의존성/설정·키를 변경하지 않았다. Git archive/bundle415항목에 실제 설정/키/데이터/임시 파일이 없는지 확인하고 전송 SHA256을 대조했다.

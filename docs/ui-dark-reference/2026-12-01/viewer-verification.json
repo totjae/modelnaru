@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "filters": true,
+  "incrementalList": true,
+  "screenSearch": true,
+  "sourceFiles": 40,
+  "icons": 17,
+  "mobileWidth": 390,
+  "atlas": {
+    "width": 1320,
+    "scrollWidth": 1320,
+    "height": 1600,
+    "crops": 10,
+    "icons": 17
+  },
+  "errors": [],
+  "external": []
+}

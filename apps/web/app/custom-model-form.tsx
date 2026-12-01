@@ -81,10 +81,12 @@ export function CustomModelForm({
           수정한 정보는 모델 목록을 다시 조회해도 유지됩니다. 한도를 비우면
           미설정으로 저장합니다.
         </small>
-        <button type="submit">모델 저장</button>
-        <button type="button" onClick={onCancel}>
-          취소
-        </button>
+        <div className="row-actions">
+          <button type="submit">모델 저장</button>
+          <button type="button" onClick={onCancel}>
+            취소
+          </button>
+        </div>
       </fieldset>
     </form>
   );
