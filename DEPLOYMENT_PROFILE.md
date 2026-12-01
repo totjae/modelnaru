@@ -14,6 +14,8 @@
 
 ## Git 배포 대상 (2026-10-02 전환 작업)
 
+2026-12-01부터 이 체크아웃의 추적 브랜치는 `origin/main`이다. 아래 브랜치명과 초기화 내용은 최초 설치 당시 기록이다.
+
 새 root /home/totquf4171/modelnaru-git, project modelnaru-git, branch codex/refactor-v2. 상태는 IMPLEMENTATION_STATUS.md GIT-RESET, 운영 명령은 README.md Git 절을 따른다. 기존 N14 자원 한도는 deploy/compose.production.yaml로 버전 관리한다. host Nginx/TLS·loopback32432는 유지하고 DB/admin/Provider key를 새로 생성한다. 기존 ModelNaru2곳과 N04 시험 DB는 새 인수 후 제거 대상이다.
 
 ## 2026-10-02 N14 현재 운영 환경

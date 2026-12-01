@@ -180,9 +180,9 @@ Web 제품 ccb10da에 A안 대화창과 아래 템플릿 UI 보완을 운영 반
 
 재생성 답변은 같은 박스의 이전/다음으로 확인합니다. 실패·중지 답변을 보고 있어도 다음 질문의 문맥은 활성 완료 답변을 기준으로 합니다. 복사 아이콘은 성공 시 체크로 바뀌고 실패하면 안내합니다. 업데이트·보존 절차는 DEPLOYMENT_RUNBOOK의 R3 절과 기존 Git 업데이트 절차를 따릅니다.
 
-## 현재 운영: Git 기반 설치 (2026-10-02 전환 완료)
+## Git 기반 설치와 운영 업데이트
 
-새 배포는 `codex/refactor-v2`의 Git checkout이다. 대상은 `/home/totquf4171/modelnaru-git`, project `modelnaru-git`, 공인 주소 `https://chat.mihoservice.xyz`, loopback32432다. Git 운영 전환은 완료했으며 이전 설치/백업의 sudo 삭제만 남았다. 실제 상태는 IMPLEMENTATION_STATUS.md GIT-RESET을 따른다. 아래 N14 archive 설명은 이전 기록이다.
+설치·업데이트 기준은 GitHub 기본 브랜치 `main`이다. `legacy`는 v2 리팩토링 전 마지막 버전(`9926625`)을 보존한다. 운영 경로는 `/home/totquf4171/modelnaru-git`, Compose 프로젝트는 `modelnaru-git`, 공인 주소는 `https://chat.mihoservice.xyz`, 루프백 포트는 32432다.
 
 사용자 요청으로 DB·업로드·Provider 키·관리자 비밀번호/TOTP를 새로 생성한다. 이전 계정/대화/Provider를 이전하지 않는다. 이번 자동 초기화의 관리자 정보는 서버 `secrets/bootstrap-admin.json`에서 본인이 확인한다. ID·비밀번호 변경, TOTP 등록·복구와 초기 정보 파일 삭제는 아래 [관리자 계정 관리](#관리자-계정-관리)를 따른다. 비밀값을 Git/채팅에 붙여넣지 않는다. config.yaml·secrets/·data/·.env·.runtime.env·deployment-state.json은 Git 제외다.
 
@@ -190,7 +190,7 @@ Git/Docker Engine/Compose plugin, Docker 실행 권한, host Nginx/공인 인증
 
 ```bash
 cd /home/totquf4171
-git clone --branch codex/refactor-v2 --single-branch https://github.com/totjae/modelnaru.git modelnaru-git
+git clone --branch main --single-branch https://github.com/totjae/modelnaru.git modelnaru-git
 cd modelnaru-git
 cat > .env <<'ENV'
 COMPOSE_PROJECT_NAME=modelnaru-git
@@ -219,8 +219,8 @@ init에서 관리자 ID·HTTPS 주소·비밀번호를 입력하고 TOTP를 등�
 cd /home/totquf4171/modelnaru-git
 git status --short
 git fetch origin
-git log --oneline HEAD..origin/codex/refactor-v2
-git pull --ff-only origin codex/refactor-v2
+git log --oneline HEAD..origin/main
+git pull --ff-only origin main
 ./bin/modelnaru update
 git rev-parse HEAD
 ./bin/modelnaru health

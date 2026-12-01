@@ -1,5 +1,9 @@
 # ModelNaru 새 버전 구현 인계
 
+## 테마 리팩토링 시작 기준 (2026-12-01)
+
+다음 테마 작업은 GitHub `main`에서 분기한다. 운영 검증을 마친 기준은 `4900466`(Web 제품 `a556615`)이며 `legacy`에는 v2 직전 버전 `9926625`를 보존한다. UI 기준은 DESIGN_SYSTEM.md와 UI_DARK_REFERENCE.md를 따른다. 운영 체크아웃 전환 및 일반 업데이트 절차는 DEPLOYMENT_RUNBOOK.md와 README.md에 있다.
+
 ## 운영 기준 갱신 (2026-12-01)
 
 최신 Web은 `a556615`다. 아래 로컬 밀도 조정이 운영 검증까지 끝났다. 현재 치수는 DESIGN_SYSTEM의 대화 목록·생성 설정 기준을, 운영 계정/모의 API 검증 범위는 TEST_PLAN을 따른다. 첫 교체 자동 복귀와 재배포, 백업·롤백 태그·검증 자료 위치는 DEPLOYMENT_RUNBOOK의 대화 목록·생성 파라미터 배포 절에 기록했다.

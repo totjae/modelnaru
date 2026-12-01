@@ -1,5 +1,21 @@
 # ModelNaru 배포 실행서
 
+## GitHub 기본 브랜치와 기존 단일 브랜치 설치 (2026-12-01)
+
+설치 및 업데이트 기준은 `main`이다. `legacy`는 기존 main의 마지막 v1 커밋 `9926625`를 가리킨다. v2 승격 기준은 운영 검증 기록 `4900466`이며 이후 브랜치 전환 문서는 제품 소스를 바꾸지 않는다.
+
+예전 README의 `--single-branch`로 설치한 체크아웃은 옛 브랜치만 가져온다. 기존 체크아웃에서 `git status --short --branch`로 작업 트리가 깨끗하고 현재 로컬 브랜치가 `codex/refactor-v2`인지 확인한다. 로컬에 별도의 `main`이 없는 해당 설치에서는 아래 순서로 한 번 전환한다. 로컬 커밋이 `origin/main`의 조상이 아니면 멈추고 이력을 대조한다.
+
+```bash
+git remote set-branches origin main &&
+git fetch origin &&
+git merge-base --is-ancestor HEAD origin/main &&
+git branch -m main &&
+git branch --set-upstream-to=origin/main main
+```
+
+브랜치 전환 후 최신 커밋과 실제 배포 이미지의 대응은 운영 기록에서 확인한다. 일반 업데이트는 README의 Git 기반 설치와 운영 업데이트 절을 따른다.
+
 ## 대화 목록·생성 파라미터 Web 배포 (2026-12-01, 운영 검증 완료)
 
 기준 커밋 `beed119`에서 Web `a5566154465678e93aea4f1c8cd63c6c82052b7b`로 반영했다. 실행 이미지 ID는 `sha256:a650b6aa3b30d6fbc6385a031c112e14bd4eb421dabca77e0e4389fdef01095f`, 직전 Web의 복귀 태그는 `modelnaru-ui-density-rollback-web:20261201`이다. 최종 교체 직전 백업은 서버의 `data/backups/backup-20261201T133531Z-cd62c963`에 있다. 백업 복구·보존 대조·시험 결과는 TEST_PLAN의 같은 날짜 운영 검증 절을 따른다.
