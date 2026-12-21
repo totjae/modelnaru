@@ -1,5 +1,11 @@
 # ModelNaru
 
+## RAG 검색 비교 실험
+
+[1–11차 연구 결과와 비교표](./docs/research/README.md) · [대화형 HTML 내려받기](https://github.com/totjae/modelnaru/raw/refs/heads/main/docs/research/ModelNaru-RAG-Comparison.html)
+
+코드·문서와 대화·기억 344문항으로 검색과 근거 선별을 검증했습니다. 검색 방식별 회수율과 오탐, 선별 모델 7종의 비용과 응답 시간을 비교할 수 있습니다.
+
 ## 안내 여백·관리자 버튼 배포 (UI-TBFD, 2026-12-01, 운영 반영·검증 완료)
 
 생성 중 대화 설정 안내의 좌우16px 여백과 Provider 진단3개·로그 조회/이전/다음의 공통 버튼 디자인을 Web f2ad25a로 [운영 서비스](https://chat.mihoservice.xyz)에 반영했습니다. 기존 데이터/설정·첨부와 API c978f24를 유지했고 사전 백업/격리복구·실제 API/UI·4테마/모바일·보존 검증을 완료했습니다. 일반 설치·운영 명령은 바뀌지 않았습니다. 백업/복구 기록은 [DEPLOYMENT_RUNBOOK.md](./DEPLOYMENT_RUNBOOK.md)의 UI-TBFD, 검증 범위/한계는 [TEST_PLAN.md](./TEST_PLAN.md)의 UI-TBFD를 따릅니다. 아래 배포 버전은 당시 이력입니다.
