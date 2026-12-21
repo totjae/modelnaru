@@ -1,6 +1,6 @@
 # ModelNaru RAG 검색 비교 실험
 
-[대화형 비교표 내려받기](https://github.com/totjae/modelnaru/raw/refs/heads/main/docs/research/ModelNaru-RAG-Comparison.html) · [HTML 파일 보기](./ModelNaru-RAG-Comparison.html) · [프로젝트로 돌아가기](../../README.md)
+[**대화형 비교표 바로 보기**](https://totjae.github.io/modelnaru/) · [오프라인용 HTML 내려받기](https://github.com/totjae/modelnaru/raw/refs/heads/main/docs/research/ModelNaru-RAG-Comparison.html) · [프로젝트로 돌아가기](../../README.md)
 
 모델나루에서 개인 자료를 찾을 때 **어떤 검색 방식이 필요한 근거를 잘 찾고, 자료에 답이 없을 때는 근거를 돌려주지 않는지** 비교했습니다. 1–8차에서 검색 구조를 정하고, 9차에서 답변과 인용을 검증한 뒤 10–11차에서 선별 모델을 바꿔 같은 후보로 다시 평가했습니다.
 
@@ -8,7 +8,7 @@
 - **대화·기억**에서는 같은 처리를 추가하자 Recall@6이 99.03%에서 98.38%로 낮아졌습니다. 불필요하게 근거를 반환한 문항은 15건에서 1건으로 줄었습니다.
 - **선별 모델**은 연구 기준으로 Jev 1.16을 선택했습니다. 1.14와 문항별 회수율·오탐이 같았고, 같은 입력에서 선별 비용은 절반이었습니다.
 
-> HTML을 저장한 뒤 브라우저로 열면 27개 실험 질문에 대한 152행을 오프라인에서 비교할 수 있습니다. **10차 → 10B → 문항 비교 → Jev 근거 변경 38건**에서 답변과 인용이 어떻게 달라졌는지 확인할 수 있습니다.
+> [대화형 비교표](https://totjae.github.io/modelnaru/)에서 27개 실험 질문과 152개 비교 조건을 바로 살펴볼 수 있습니다. **10차 → 10B → 문항 비교 → Jev 근거 변경 38건**을 선택하면 두 버전의 답변·인용 검사 결과가 표시됩니다.
 
 ## 9차 · 검색 방식에 따른 차이
 

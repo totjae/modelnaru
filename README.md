@@ -2,7 +2,7 @@
 
 ## RAG 검색 비교 실험
 
-[1–11차 연구 결과와 비교표](./docs/research/README.md) · [대화형 HTML 내려받기](https://github.com/totjae/modelnaru/raw/refs/heads/main/docs/research/ModelNaru-RAG-Comparison.html)
+[**대화형 비교표 바로 보기**](https://totjae.github.io/modelnaru/) · [1–11차 연구 결과 요약](./docs/research/README.md)
 
 코드·문서와 대화·기억 344문항으로 검색과 근거 선별을 검증했습니다. 검색 방식별 회수율과 오탐, 선별 모델 7종의 비용과 응답 시간을 비교할 수 있습니다.
 
